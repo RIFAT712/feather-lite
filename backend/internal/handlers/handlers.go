@@ -358,7 +358,7 @@ func (h *Handler) checkAndPromoteUser(username string) {
 		return
 	}
 	if hasAdmin, err := mwclient.CheckIsAdminOnAnyWiki(clean); err == nil && hasAdmin {
-		_, _ = h.db.Exec("UPDATE users SET role = 'admin' WHERE wiki_username = ? COLLATE NOCASE AND role != 'owner'", clean)
+		_, _ = h.db.Exec("UPDATE users SET role = 'admin' WHERE LOWER(wiki_username) = LOWER(?) AND role != 'owner'", clean)
 	}
 }
 
@@ -461,7 +461,7 @@ func (h *Handler) GetUserRole(w http.ResponseWriter, r *http.Request) {
 	// 3. Database check
 	var dbRole string
 	var userID int64
-	err := h.db.QueryRow("SELECT id, role FROM users WHERE wiki_username = ? COLLATE NOCASE", username).Scan(&userID, &dbRole)
+	err := h.db.QueryRow("SELECT id, role FROM users WHERE LOWER(wiki_username) = LOWER(?)", username).Scan(&userID, &dbRole)
 	if err == nil && (dbRole == "admin" || dbRole == "steward" || dbRole == "owner") {
 		jsonResponse(w, http.StatusOK, map[string]any{"username": username, "role": dbRole})
 		return
@@ -1530,7 +1530,7 @@ func (h *Handler) GetAvailableContests(w http.ResponseWriter, r *http.Request) {
 			  AND c.status = 'active'
 			  AND c.is_draft = 0
 			  AND c.id != ?
-			  AND (c.name LIKE ? OR c.code LIKE ? OR c.wiki_dbname LIKE ?)
+			  AND (LOWER(c.name) LIKE LOWER(?) OR LOWER(c.code) LIKE LOWER(?) OR LOWER(c.wiki_dbname) LIKE LOWER(?))
 			GROUP BY c.id
 			ORDER BY c.id DESC LIMIT 30
 		`
@@ -1598,7 +1598,7 @@ func (h *Handler) ListGlobalAvailableContests(w http.ResponseWriter, r *http.Req
 
 	if search != "" {
 		likePattern := "%" + search + "%"
-		baseWhere += " AND (c.name LIKE ? OR c.code LIKE ? OR c.wiki_dbname LIKE ?) "
+		baseWhere += " AND (LOWER(c.name) LIKE LOWER(?) OR LOWER(c.code) LIKE LOWER(?) OR LOWER(c.wiki_dbname) LIKE LOWER(?)) "
 		args = append(args, likePattern, likePattern, likePattern)
 	}
 
@@ -1964,6 +1964,33 @@ func normalizeWikiUsername(name string) string {
 	return name
 }
 
+// execer is satisfied by *sql.DB, *sql.Tx and *database.DB.
+type execer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+// upsertReview records reviewerID's decision on articleID, replacing an
+// earlier one. Written as UPDATE-then-INSERT so the same SQL runs on SQLite
+// and MariaDB (instead of SQLite's ON CONFLICT ... DO UPDATE). On MariaDB
+// the DSN sets clientFoundRows, so RowsAffected counts matched rows.
+func upsertReview(ex execer, articleID, reviewerID any, status, comment string) error {
+	res, err := ex.Exec(`
+		UPDATE reviews SET status = ?, comment = ?, timestamp = CURRENT_TIMESTAMP
+		WHERE article_id = ? AND reviewer_id = ?
+	`, status, comment, articleID, reviewerID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		return nil
+	}
+	_, err = ex.Exec(`
+		INSERT INTO reviews (article_id, reviewer_id, status, comment, timestamp)
+		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+	`, articleID, reviewerID, status, comment)
+	return err
+}
+
 // canonicalTitle is the page title as MediaWiki normalized it, or the
 // submitted title when the page info has none.
 func canonicalTitle(pageInfo *mwclient.PageInfo, submitted string) string {
@@ -2319,7 +2346,7 @@ func syncContestRoleUsers(tx *sql.Tx, table string, contestID int64, usernames [
 	}
 	for uName := range desired {
 		var uID int64
-		err := tx.QueryRow("SELECT id FROM users WHERE wiki_username = ? COLLATE NOCASE", uName).Scan(&uID)
+		err := tx.QueryRow("SELECT id FROM users WHERE LOWER(wiki_username) = LOWER(?)", uName).Scan(&uID)
 		if err == sql.ErrNoRows {
 			res, insErr := tx.Exec("INSERT INTO users (wiki_username, role) VALUES (?, ?)", uName, defaultRole)
 			if insErr != nil {
@@ -2332,7 +2359,12 @@ func syncContestRoleUsers(tx *sql.Tx, table string, contestID int64, usernames [
 			continue
 		}
 		if uID > 0 {
-			_, _ = tx.Exec("INSERT OR IGNORE INTO "+table+" (contest_id, user_id) VALUES (?, ?)", contestID, uID)
+			// Portable "insert if missing" (SQLite INSERT OR IGNORE / MySQL INSERT IGNORE).
+			var exists int
+			_ = tx.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE contest_id = ? AND user_id = ?", contestID, uID).Scan(&exists)
+			if exists == 0 {
+				_, _ = tx.Exec("INSERT INTO "+table+" (contest_id, user_id) VALUES (?, ?)", contestID, uID)
+			}
 		}
 	}
 }
@@ -2362,7 +2394,7 @@ func (h *Handler) isUserJuryOrOrganizer(contestID int64, userID int64, role stri
 			SELECT 1 FROM contest_juries cj
 			JOIN contests sub ON sub.parent_contest_id = cj.contest_id
 			WHERE sub.id = ? AND cj.user_id = ?
-		)
+		) AS t
 	`, contestID, userID, contestID, userID, contestID, userID, contestID, userID, contestID, userID, contestID, userID).Scan(&count)
 	return count > 0
 }
@@ -2412,7 +2444,7 @@ func (h *Handler) isUserOrganizer(contestID int64, userID int64, role string) bo
 			SELECT 1 FROM contest_organizers co
 			JOIN contests sub ON sub.parent_contest_id = co.contest_id
 			WHERE sub.id = ? AND co.user_id = ?
-		)
+		) AS t
 	`, contestID, userID, contestID, userID, contestID, userID, contestID, userID).Scan(&count)
 	return count > 0
 }
@@ -2640,14 +2672,7 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = h.db.Exec(`
-		INSERT INTO reviews(article_id, reviewer_id, status, comment, timestamp)
-		VALUES(?, ?, ?, ?, CURRENT_TIMESTAMP)
-		ON CONFLICT(article_id, reviewer_id) DO UPDATE SET
-			status = excluded.status,
-			comment = excluded.comment,
-			timestamp = CURRENT_TIMESTAMP
-	`, articleID, reviewerID, req.Status, req.Comment)
+	err = upsertReview(h.db, articleID, reviewerID, req.Status, req.Comment)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to record review")
 		return
@@ -3032,14 +3057,7 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		_, err = tx.Exec(`
-			INSERT INTO reviews(article_id, reviewer_id, status, comment, timestamp)
-			VALUES(?, ?, ?, ?, CURRENT_TIMESTAMP)
-			ON CONFLICT(article_id, reviewer_id) DO UPDATE SET
-				status = excluded.status,
-				comment = excluded.comment,
-				timestamp = CURRENT_TIMESTAMP
-		`, articleID, currentUser.UserID, req.Status, req.Comment)
+		err = upsertReview(tx, articleID, currentUser.UserID, req.Status, req.Comment)
 		if err != nil {
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": err.Error()})
 			continue
@@ -3389,18 +3407,18 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	var subRows *sql.Rows
 	if isUmbrella == 1 {
 		subRows, err = h.db.Query(`
-			SELECT DATE(submitted_at) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
+			SELECT SUBSTR(submitted_at, 1, 10) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
 			FROM articles
 			WHERE (contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
 			  AND submitted_at IS NOT NULL
-			GROUP BY DATE(submitted_at)
+			GROUP BY SUBSTR(submitted_at, 1, 10)
 		`, contestID, contestID)
 	} else {
 		subRows, err = h.db.Query(`
-			SELECT DATE(submitted_at) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
+			SELECT SUBSTR(submitted_at, 1, 10) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
 			FROM articles
 			WHERE contest_id = ? AND submitted_at IS NOT NULL
-			GROUP BY DATE(submitted_at)
+			GROUP BY SUBSTR(submitted_at, 1, 10)
 		`, contestID)
 	}
 	if err == nil {
@@ -3424,23 +3442,23 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	var jRows *sql.Rows
 	if isUmbrella == 1 {
 		jRows, err = h.db.Query(`
-			SELECT DATE(r.timestamp) as rday, COUNT(r.id)
+			SELECT SUBSTR(r.timestamp, 1, 10) as rday, COUNT(r.id)
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
 			WHERE (a.contest_id = ? OR a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
 			  AND r.status != 'skipped'
 			  AND r.timestamp IS NOT NULL
-			GROUP BY DATE(r.timestamp)
+			GROUP BY SUBSTR(r.timestamp, 1, 10)
 		`, contestID, contestID)
 	} else {
 		jRows, err = h.db.Query(`
-			SELECT DATE(r.timestamp) as rday, COUNT(r.id)
+			SELECT SUBSTR(r.timestamp, 1, 10) as rday, COUNT(r.id)
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
 			WHERE a.contest_id = ?
 			  AND r.status != 'skipped'
 			  AND r.timestamp IS NOT NULL
-			GROUP BY DATE(r.timestamp)
+			GROUP BY SUBSTR(r.timestamp, 1, 10)
 		`, contestID)
 	}
 	if err == nil {
@@ -3653,7 +3671,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COUNT(r.id) as total_reviews,
 				COUNT(CASE WHEN r.status = 'accepted' THEN 1 END) as accepted_count,
 				COUNT(CASE WHEN r.status = 'rejected' THEN 1 END) as rejected_count,
-				COUNT(DISTINCT DATE(r.timestamp)) as active_days,
+				COUNT(DISTINCT SUBSTR(r.timestamp, 1, 10)) as active_days,
 				COALESCE(MAX(r.timestamp), '') as last_reviewed_at
 			FROM reviews r
 			JOIN users u ON r.reviewer_id = u.id
@@ -3670,7 +3688,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COUNT(r.id) as total_reviews,
 				COUNT(CASE WHEN r.status = 'accepted' THEN 1 END) as accepted_count,
 				COUNT(CASE WHEN r.status = 'rejected' THEN 1 END) as rejected_count,
-				COUNT(DISTINCT DATE(r.timestamp)) as active_days,
+				COUNT(DISTINCT SUBSTR(r.timestamp, 1, 10)) as active_days,
 				COALESCE(MAX(r.timestamp), '') as last_reviewed_at
 			FROM reviews r
 			JOIN users u ON r.reviewer_id = u.id
@@ -3953,7 +3971,7 @@ func (h *Handler) GetUserGlobalProfile(w http.ResponseWriter, r *http.Request) {
 	err := h.db.QueryRow(`
 		SELECT id, wiki_username, role 
 		FROM users 
-		WHERE wiki_username = ? COLLATE NOCASE
+		WHERE LOWER(wiki_username) = LOWER(?)
 	`, username).Scan(&userID, &dbUsername, &role)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "User not found")
@@ -4125,7 +4143,7 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 	err = h.db.QueryRow(`
 		SELECT id, wiki_username, role 
 		FROM users 
-		WHERE wiki_username = ? COLLATE NOCASE
+		WHERE LOWER(wiki_username) = LOWER(?)
 	`, username).Scan(&userID, &dbUsername, &role)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "User not found")
@@ -4304,14 +4322,14 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 			SELECT 1 FROM contest_organizers WHERE contest_id = ? AND user_id = ?
 			UNION
 			SELECT 1 FROM contest_organizers co JOIN contests sub ON sub.parent_contest_id = co.contest_id WHERE sub.id = ? AND co.user_id = ?
-		)
+		) AS t
 	`, contestID, userID, contestID, userID).Scan(&contestOrgCount)
 	_ = h.db.QueryRow(`
 		SELECT COUNT(1) FROM (
 			SELECT 1 FROM contest_juries WHERE contest_id = ? AND user_id = ?
 			UNION
 			SELECT 1 FROM contest_juries cj JOIN contests sub ON sub.parent_contest_id = cj.contest_id WHERE sub.id = ? AND cj.user_id = ?
-		)
+		) AS t
 	`, contestID, userID, contestID, userID).Scan(&contestJuryCount)
 
 	profile := models.ContestUserProfile{
@@ -4350,7 +4368,7 @@ func (h *Handler) SuggestUsers(w http.ResponseWriter, r *http.Request) {
 	var result []string
 
 	// 1. Local users from database
-	rows, err := h.db.Query("SELECT wiki_username FROM users WHERE wiki_username LIKE ? LIMIT 8", prefix+"%")
+	rows, err := h.db.Query("SELECT wiki_username FROM users WHERE LOWER(wiki_username) LIKE LOWER(?) LIMIT 8", prefix+"%")
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {

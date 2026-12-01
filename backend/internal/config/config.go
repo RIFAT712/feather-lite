@@ -41,8 +41,10 @@ func Load() *Config {
 	dbType := "sqlite"
 	if dbURL == "" {
 		dbURL = "feather.db"
-	} else if os.Getenv("DB_TYPE") == "mysql" || (len(dbURL) > 5 && dbURL[:5] == "mysql") {
+	}
+	if os.Getenv("DB_TYPE") == "mysql" || strings.HasPrefix(dbURL, "mysql") {
 		dbType = "mysql"
+		dbURL = mysqlDSN(dbURL)
 	}
 
 	oauthCallback := os.Getenv("OAUTH_CALLBACK_URL")
@@ -143,4 +145,65 @@ func loadOrCreateSecret(path string) string {
 		log.Printf("[Config] SESSION_SECRET not set; generated one and saved it to %s", path)
 	}
 	return secret
+}
+
+// mysqlParams are required for Feather on MariaDB/MySQL: DATETIME columns
+// scan into time.Time, every timestamp is UTC (CURRENT_TIMESTAMP included),
+// text is utf8mb4 with exact (binary) comparisons like SQLite, and
+// RowsAffected counts matched rows like SQLite (clientFoundRows).
+const mysqlParams = "parseTime=true&loc=UTC&charset=utf8mb4&collation=utf8mb4_bin&clientFoundRows=true&timeout=10s&readTimeout=30s&writeTimeout=30s&time_zone=%27%2B00%3A00%27"
+
+// mysqlDSN returns the go-sql-driver DSN to use when DB_TYPE=mysql:
+//   - MYSQL_DSN if set (used as is, required params appended if missing);
+//   - a DATABASE_URL that already is a DSN ("user:pass@tcp(host)/db" or
+//     "mysql://..."), with the params appended;
+//   - otherwise built from Toolforge's ToolsDB credentials
+//     (TOOL_TOOLSDB_USER / TOOL_TOOLSDB_PASSWORD), host MYSQL_HOST
+//     (default tools.db.svc.wikimedia.cloud) and database MYSQL_DATABASE
+//     (default "<user>__feather_lite"). DATABASE_URL may then still hold the
+//     SQLite path, which keeps a rollback to SQLite a one-variable change.
+func mysqlDSN(dbURL string) string {
+	withParams := func(dsn string) string {
+		if strings.Contains(dsn, "parseTime=") {
+			return dsn
+		}
+		if strings.Contains(dsn, "?") {
+			return dsn + "&" + mysqlParams
+		}
+		return dsn + "?" + mysqlParams
+	}
+	if dsn := os.Getenv("MYSQL_DSN"); dsn != "" {
+		return withParams(dsn)
+	}
+	dbURL = strings.TrimPrefix(dbURL, "mysql://")
+	if strings.Contains(dbURL, "@") && strings.Contains(dbURL, "/") {
+		return withParams(dbURL)
+	}
+	user, pass := os.Getenv("TOOL_TOOLSDB_USER"), os.Getenv("TOOL_TOOLSDB_PASSWORD")
+	host := os.Getenv("MYSQL_HOST")
+	if host == "" {
+		host = "tools.db.svc.wikimedia.cloud"
+	}
+	name := os.Getenv("MYSQL_DATABASE")
+	if name == "" {
+		name = user + "__feather_lite"
+	}
+	return withParams(user + ":" + pass + "@tcp(" + host + ":3306)/" + name)
+}
+
+// RedactDSN hides the password in a MySQL DSN for logging.
+func RedactDSN(dsn string) string {
+	at := strings.LastIndex(dsn, "@")
+	if at < 0 {
+		return dsn
+	}
+	creds := dsn[:at]
+	if c := strings.Index(creds, ":"); c >= 0 {
+		creds = creds[:c] + ":***"
+	}
+	rest := dsn[at:]
+	if q := strings.Index(rest, "?"); q >= 0 {
+		rest = rest[:q]
+	}
+	return creds + rest
 }

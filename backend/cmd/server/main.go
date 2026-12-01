@@ -41,14 +41,21 @@ func main() {
 	defer cancel()
 
 	talkQueue := worker.NewTalkQueueWorker(db.DB, cfg)
-	talkQueue.Start(ctx)
-
-	// Keep submitted articles' word/byte counts current from the
-	// Wikimedia edit stream while their contest runs.
-	livecount.New(db.DB).Start(ctx)
-
 	h := handlers.New(cfg, db, talkQueue)
-	go h.SyncUnverifiedUsers()
+
+	// FEATHER_DISABLE_BACKGROUND=1 serves the API only: no talk page edits,
+	// no EventStreams word counts, no rights sync. For verification runs on a
+	// copy of production data, which holds real OAuth tokens: the talk
+	// worker would otherwise make real wiki edits from the copy.
+	if os.Getenv("FEATHER_DISABLE_BACKGROUND") == "1" {
+		log.Println("[Feather] FEATHER_DISABLE_BACKGROUND=1: talk queue worker, live word counts and rights sync are OFF")
+	} else {
+		talkQueue.Start(ctx)
+		// Keep submitted articles' word/byte counts current from the
+		// Wikimedia edit stream while their contest runs.
+		livecount.New(db.DB).Start(ctx)
+		go h.SyncUnverifiedUsers()
+	}
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)

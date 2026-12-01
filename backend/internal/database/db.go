@@ -20,6 +20,32 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
+//go:embed schema_mysql.sql
+var schemaMySQL string
+
+// sqlStatements splits a schema file into single statements (the MySQL
+// driver runs one statement per Exec unless multiStatements is enabled).
+func sqlStatements(script string) []string {
+	var out []string
+	var cur strings.Builder
+	for _, line := range strings.Split(script, "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "--") {
+			continue
+		}
+		cur.WriteString(line)
+		cur.WriteString("\n")
+		if strings.HasSuffix(t, ";") {
+			out = append(out, strings.TrimSpace(cur.String()))
+			cur.Reset()
+		}
+	}
+	if strings.TrimSpace(cur.String()) != "" {
+		out = append(out, strings.TrimSpace(cur.String()))
+	}
+	return out
+}
+
 type DB struct {
 	*sql.DB
 	DBType string
@@ -71,13 +97,17 @@ func Connect(cfg *config.Config) (*DB, error) {
 	unlock := func() {}
 
 	if cfg.DBType == "mysql" {
+		log.Printf("[DB] Connecting to MariaDB/MySQL: %s", config.RedactDSN(cfg.DatabaseURL))
 		db, err = sql.Open("mysql", cfg.DatabaseURL)
 		if err != nil {
 			return nil, fmt.Errorf("failed to open mysql: %w", err)
 		}
-		db.SetMaxOpenConns(25)
-		db.SetMaxIdleConns(10)
-		db.SetConnMaxLifetime(5 * time.Minute)
+		// ToolsDB is shared and does not allow holding idle connection pools:
+		// keep the pool small and let idle connections close quickly.
+		db.SetMaxOpenConns(10)
+		db.SetMaxIdleConns(2)
+		db.SetConnMaxLifetime(1 * time.Minute)
+		db.SetConnMaxIdleTime(30 * time.Second)
 	} else {
 		// SQLite with modernc.org/sqlite (pure Go, zero CGO)
 		dbPath := cfg.DatabaseURL
@@ -118,12 +148,30 @@ func Connect(cfg *config.Config) (*DB, error) {
 	}
 
 	// Auto-run schema migrations on startup
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if cfg.DBType == "mysql" {
+		failed := 0
+		for _, stmt := range sqlStatements(schemaMySQL) {
+			if _, err := db.Exec(stmt); err != nil {
+				failed++
+				log.Printf("[DB] Warning during MariaDB schema initialization: %v\n%s", err, stmt)
+			}
+		}
+		if failed > 0 {
+			// Never start against a half-created schema (every query would fail).
+			_ = db.Close()
+			return nil, fmt.Errorf("MariaDB schema initialization failed (%d statement(s)); see log", failed)
+		}
+		log.Println("[DB] MariaDB schema initialized successfully.")
+	} else if _, err := db.Exec(schemaSQL); err != nil {
 		log.Printf("[DB] Warning during schema initialization: %v", err)
 	} else {
 		log.Println("[DB] Schema initialized successfully with 50k keyset indexes.")
 	}
 
+	// SQLite only: graceful column/table additions for databases created by
+	// older versions. The MariaDB schema is created complete; when adding a
+	// column, add it to schema_mysql.sql AND below.
+	if cfg.DBType != "mysql" {
 	// Graceful column additions for custom creation window and multi-community campaigns
 	_, _ = db.Exec("ALTER TABLE users ADD COLUMN oauth_refresh_token TEXT;")
 	_, _ = db.Exec("ALTER TABLE contests ADD COLUMN custom_creation_start_date DATETIME;")
@@ -216,6 +264,8 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_contest_dates ON articles(contest_id, submitted_at);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_assigned_status ON articles(contest_id, assigned_to_id, status);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_contest ON reviews(reviewer_id, article_id);")
+	_, _ = db.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP);")
+	}
 
 	// Recover any orphaned jobs stuck in 'processing' state back to 'queued' on startup
 	_, _ = db.Exec("UPDATE talk_page_jobs SET status = 'queued' WHERE status = 'processing';")
@@ -225,7 +275,6 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("UPDATE articles SET locked_until = NULL, locked_by_id = NULL WHERE locked_until LIKE '%m=+%';")
 
 	// One-time migration: Clean up legacy default-added platform owner from contest_juries and unassign articles
-	_, _ = db.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP);")
 	var migApplied int
 	_ = db.QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE id = 'cleanup_legacy_owner_juries_v3'").Scan(&migApplied)
 	if migApplied == 0 {
@@ -343,7 +392,7 @@ func (d *DB) GetArticlesKeysetWithJudge(contestID int64, beforeID int64, status 
 		args = append(args, strings.TrimSpace(assignedToUsername))
 	}
 	if strings.TrimSpace(submitterUsername) != "" {
-		baseQuery += " AND u.wiki_username = ? COLLATE NOCASE"
+		baseQuery += " AND LOWER(u.wiki_username) = LOWER(?)"
 		args = append(args, strings.TrimSpace(submitterUsername))
 	}
 	if len(searchQuery) > 0 && strings.TrimSpace(searchQuery[0]) != "" {
@@ -516,3 +565,7 @@ func (d *DB) GetArticleCursors(contestID int64, beforeID int64, status string, p
 	}
 	return cursors, rows.Err()
 }
+
+// MySQLSchemaStatements returns the MariaDB schema as single statements
+// (used by cmd/migrate-mysql to create the target database).
+func MySQLSchemaStatements() []string { return sqlStatements(schemaMySQL) }

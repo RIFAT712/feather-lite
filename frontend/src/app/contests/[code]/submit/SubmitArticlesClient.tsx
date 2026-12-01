@@ -490,17 +490,27 @@ export default function SubmitArticlesClient({
     setResults(allResults);
     setIsSubmitting(false);
 
-    const successCount = allResults.filter((r) => r.status === "pending" || r.status === "accepted").length;
-    toast.success(t("feather-submit-success", successCount));
+    const okTitles = allResults
+      .filter((r) => r.status === "pending" || r.status === "accepted")
+      .map((r) => r.title);
+    const failed = allResults.filter((r) => r.status !== "pending" && r.status !== "accepted");
+    if (okTitles.length > 0) {
+      toast.success(t("feather-submit-success", okTitles.length));
+    }
+    // Rejected titles used to be marked as submitted too, so they vanished
+    // from the list with a success toast and reappeared after a refresh.
+    if (failed.length > 0) {
+      toast.error(t("feather-submit-failed-toast", failed.length, failed[0].error || ""));
+    }
 
     // Refresh queries and re-fetch existing submissions
     queryClient.invalidateQueries({ queryKey: ["contest", code] });
     queryClient.invalidateQueries({ queryKey: ["standings", code] });
     queryClient.invalidateQueries({ queryKey: ["articles", code] });
 
-    // Mark submitted titles in state
-    setAlreadySubmitted((prev) => [...prev, ...titlesToSubmit]);
-    setSelectedArticles([]);
+    // Only titles the server accepted count as submitted; failed ones stay selectable.
+    setAlreadySubmitted((prev) => [...prev, ...okTitles]);
+    setSelectedArticles((prev) => prev.filter((title) => !okTitles.includes(title)));
   };
 
   const submitProgress = totalToSubmit > 0 ? Math.round((processedCount / totalToSubmit) * 100) : 0;

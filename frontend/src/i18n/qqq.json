@@ -236,6 +236,7 @@
     "feather-submit-btn": "Button to submit entries. $1 is count.",
     "feather-submit-submitting": "Button label while submitting.",
     "feather-submit-success": "Toast notification on successful submission. $1 is count.",
+    "feather-submit-failed-toast": "Error toast after submitting articles when some were rejected. $1 is the number of rejected articles, $2 is the reason the server gave for the first one.",
     "feather-home-search-placeholder": "Placeholder text in the search input on the home page.",
     "feather-home-filter-all": "Filter button label to show all contests (single-word, e.g. All / সকল / الكل).",
     "feather-home-filter-active": "Filter button label to show active contests.",

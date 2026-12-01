@@ -236,6 +236,7 @@
     "feather-submit-btn": "Submit $1 articles",
     "feather-submit-submitting": "Submitting...",
     "feather-submit-success": "Submitted $1 articles successfully!",
+    "feather-submit-failed-toast": "$1 article(s) could not be submitted: $2",
     "feather-home-search-placeholder": "Search...",
     "feather-home-filter-all": "All",
     "feather-home-filter-active": "Active",

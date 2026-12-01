@@ -2191,6 +2191,7 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if status == "validation_failed" {
+			log.Printf("[Submit] %s rejected %q for %s in contest %s: %s", currentUser.WikiUsername, cleanTitle, submitter, code, validationErr)
 			// Do NOT insert into articles table. Failed validation articles are not contest submissions.
 			results = append(results, SubmitResult{
 				Title:  cleanTitle,

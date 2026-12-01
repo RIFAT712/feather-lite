@@ -3355,7 +3355,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		statusRows, err = h.db.Query(`
 			SELECT status, COUNT(id) FROM articles
-			WHERE contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted')
+			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 			GROUP BY status
 		`, contestID, contestID)
 	} else {
@@ -3391,7 +3391,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COALESCE(SUM(CASE WHEN status = 'rejected' THEN word_count ELSE 0 END), 0),
 				COALESCE(AVG(word_count), 0.0)
 			FROM articles
-			WHERE (contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND status != 'validation_failed'
 		`, contestID, contestID)
 	} else {
@@ -3416,7 +3416,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 		subRows, err = h.db.Query(`
 			SELECT SUBSTR(submitted_at, 1, 10) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
 			FROM articles
-			WHERE (contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND submitted_at IS NOT NULL
 			GROUP BY SUBSTR(submitted_at, 1, 10)
 		`, contestID, contestID)
@@ -3452,7 +3452,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			SELECT SUBSTR(r.timestamp, 1, 10) as rday, COUNT(r.id)
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
-			WHERE (a.contest_id = ? OR a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND r.status != 'skipped'
 			  AND r.timestamp IS NOT NULL
 			GROUP BY SUBSTR(r.timestamp, 1, 10)
@@ -3558,7 +3558,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(id) FROM articles 
-			WHERE (contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND submitted_at >= ?
 		`, contestID, contestID, sevenDaysAgoStr).Scan(&thisWeekSubmissions)
 	} else {
@@ -3576,7 +3576,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COUNT(DISTINCT submitter_id),
 				COUNT(DISTINCT CASE WHEN status = 'accepted' THEN submitter_id END)
 			FROM articles 
-			WHERE contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted')
+			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 		`, contestID, contestID).Scan(&totalParticipants, &acceptedParticipants)
 	} else {
 		_ = h.db.QueryRow(`
@@ -3602,7 +3602,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COALESCE(SUM(a.word_count), 0) as words
 			FROM articles a
 			JOIN users u ON a.submitter_id = u.id
-			WHERE (a.contest_id = ? OR a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND a.status != 'validation_failed'
 			GROUP BY a.submitter_id
 			ORDER BY accepted DESC, words DESC, total DESC
@@ -3643,7 +3643,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			SELECT a.id, a.title, a.word_count, a.byte_count, COALESCE(u.wiki_username, 'Unknown'), a.status
 			FROM articles a
 			JOIN users u ON a.submitter_id = u.id
-			WHERE (a.contest_id = ? OR a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND a.status != 'validation_failed'
 			ORDER BY a.word_count DESC
 			LIMIT 5
@@ -3683,7 +3683,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			FROM reviews r
 			JOIN users u ON r.reviewer_id = u.id
 			JOIN articles a ON r.article_id = a.id
-			WHERE (a.contest_id = ? OR a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted'))
+			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND r.status != 'skipped'
 			GROUP BY r.reviewer_id
 			ORDER BY total_reviews DESC
@@ -3725,7 +3725,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(DISTINCT user_id) FROM contest_juries
-			WHERE contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted')
+			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 		`, contestID, contestID).Scan(&totalJuries)
 	} else {
 		_ = h.db.QueryRow(`SELECT COUNT(DISTINCT user_id) FROM contest_juries WHERE contest_id = ?`, contestID).Scan(&totalJuries)
@@ -3735,7 +3735,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(DISTINCT user_id) FROM contest_organizers
-			WHERE contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted')
+			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 		`, contestID, contestID).Scan(&organizersCount)
 	} else {
 		_ = h.db.QueryRow(`SELECT COUNT(DISTINCT user_id) FROM contest_organizers WHERE contest_id = ?`, contestID).Scan(&organizersCount)
@@ -3779,12 +3779,12 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COALESCE(MAX(id), 0) FROM articles 
-			WHERE contest_id = ? OR contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted')
+			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 		`, contestID, contestID).Scan(&latestArticleID)
 		_ = h.db.QueryRow(`
 			SELECT COALESCE(MAX(r.id), 0) FROM reviews r
 			JOIN articles a ON r.article_id = a.id
-			WHERE a.contest_id = ? OR a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = ? AND status != 'deleted')
+			WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 		`, contestID, contestID).Scan(&latestReviewID)
 	} else {
 		_ = h.db.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM articles WHERE contest_id = ?`, contestID).Scan(&latestArticleID)
@@ -3912,7 +3912,7 @@ func (h *Handler) GetStandings(w http.ResponseWriter, r *http.Request) {
 		FROM articles a
 		JOIN contests c ON a.contest_id = c.id
 		JOIN users u ON a.submitter_id = u.id
-		WHERE (c.id = ? OR c.parent_contest_id = ?) AND a.status != 'validation_failed'
+		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR parent_contest_id = ?) AND a.status != 'validation_failed'
 	`
 	args := []any{contestID, contestID}
 	if wikiFilter != "" {
@@ -4441,14 +4441,18 @@ func (h *Handler) GetAdminContests(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(c.is_umbrella, 0) as is_umbrella,
 		       c.parent_contest_id,
 		       (SELECT COUNT(*) FROM contests sub WHERE sub.parent_contest_id = c.id AND sub.status != 'deleted') as sub_contest_count,
-		       COUNT(DISTINCT a.id) as total_articles,
-		       COUNT(DISTINCT CASE WHEN a.status = 'accepted' THEN a.id END) as accepted_articles,
-		       COUNT(DISTINCT cj.user_id) as total_juries,
+		       -- Indexed per-contest subqueries (see ListContests); a campaign
+		       -- counts all of its editions here, deleted ones included, as before.
+		       (SELECT COUNT(*) FROM articles a WHERE a.contest_id = c.id)
+		         + CASE WHEN c.is_umbrella = 1 THEN (SELECT COUNT(*) FROM articles a JOIN contests s ON s.id = a.contest_id
+		                                             WHERE s.parent_contest_id = c.id) ELSE 0 END as total_articles,
+		       (SELECT COUNT(*) FROM articles a WHERE a.contest_id = c.id AND a.status = 'accepted')
+		         + CASE WHEN c.is_umbrella = 1 THEN (SELECT COUNT(*) FROM articles a JOIN contests s ON s.id = a.contest_id
+		                                             WHERE s.parent_contest_id = c.id AND a.status = 'accepted') ELSE 0 END as accepted_articles,
+		       (SELECT COUNT(DISTINCT cj.user_id) FROM contest_juries cj WHERE cj.contest_id = c.id) as total_juries,
 		       COALESCE(u.wiki_username, '') as created_by_username,
 		       c.created_at
 		FROM contests c
-		LEFT JOIN articles a ON (c.id = a.contest_id OR (c.is_umbrella = 1 AND a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = c.id)))
-		LEFT JOIN contest_juries cj ON c.id = cj.contest_id
 		LEFT JOIN users u ON c.created_by_id = u.id
 		WHERE c.parent_contest_id IS NULL AND c.is_draft = 0
 	`
@@ -4458,7 +4462,6 @@ func (h *Handler) GetAdminContests(w http.ResponseWriter, r *http.Request) {
 		args = append(args, statusFilter)
 	}
 	query += `
-		GROUP BY c.id
 		ORDER BY CASE WHEN c.status = 'pending_approval' THEN 0 ELSE 1 END, c.created_at DESC
 	`
 

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"feather-backend/internal/datagen"
 	"feather-backend/internal/mwclient"
 )
 
@@ -292,5 +293,6 @@ func (w *Watcher) refresh(tg target) error {
 			return err
 		}
 	}
+	datagen.Bump() // cached statistics/standings must pick up the new counts
 	return nil
 }

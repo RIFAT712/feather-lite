@@ -193,3 +193,9 @@ CREATE INDEX IF NOT EXISTS idx_talk_jobs_queue ON talk_page_jobs(status, attempt
 CREATE INDEX IF NOT EXISTS idx_talk_jobs_contest ON talk_page_jobs(contest_id, status, id DESC);
 CREATE INDEX IF NOT EXISTS idx_contests_parent ON contests(parent_contest_id);
 CREATE INDEX IF NOT EXISTS idx_contests_is_umbrella ON contests(is_umbrella);
+-- Covering indexes for the statistics/standings aggregates (answered from
+-- the index alone instead of reading every wide article row).
+CREATE INDEX IF NOT EXISTS idx_articles_stats_status ON articles(contest_id, status, word_count);
+CREATE INDEX IF NOT EXISTS idx_articles_stats_day ON articles(contest_id, submitted_at, word_count, status);
+CREATE INDEX IF NOT EXISTS idx_articles_stats_submitter2 ON articles(contest_id, submitter_id, status, word_count, byte_count);
+CREATE INDEX IF NOT EXISTS idx_reviews_article_time ON reviews(article_id, timestamp, reviewer_id, status);

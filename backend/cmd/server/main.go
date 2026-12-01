@@ -86,6 +86,8 @@ func main() {
 	})
 
 	r.Route("/api", func(api chi.Router) {
+		// Any write invalidates the cached contest aggregates (see aggcache.go).
+		api.Use(handlers.InvalidateOnWrite)
 		api.Get("/me", h.GetMe)
 		api.Get("/overview", h.GetOverview)
 		api.Get("/contests", h.ListContests)
@@ -106,10 +108,10 @@ func main() {
 		api.Get("/contests/{code}/articles/{id}/preview", h.GetArticlePreview)
 		api.Get("/contests/{code}/user-created-articles", h.GetUserCreatedArticles)
 		api.Post("/contests/{code}/submit", h.SubmitArticles)
-		api.Get("/contests/{code}/standings", h.GetStandings)
-		api.Get("/contests/{code}/stats", h.GetContestStats)
-		api.Get("/contests/{code}/statistics", h.GetContestStats)
-		api.Get("/contests/{code}/jury-stats", h.GetJuryStats)
+		api.Get("/contests/{code}/standings", handlers.CachedAggregate(h.GetStandings))
+		api.Get("/contests/{code}/stats", handlers.CachedAggregate(h.GetContestStats))
+		api.Get("/contests/{code}/statistics", handlers.CachedAggregate(h.GetContestStats))
+		api.Get("/contests/{code}/jury-stats", handlers.CachedAggregate(h.GetJuryStats))
 		api.Post("/contests/{code}/redistribute", h.RedistributeQueues)
 		api.Get("/contests/{code}/users/{username}", h.GetContestUserProfile)
 		api.Get("/contests/{code}/talk-queue", h.GetTalkQueue)

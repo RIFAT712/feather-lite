@@ -424,7 +424,7 @@ export async function fetchUserCreatedArticles(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to fetch user created articles");
+    throw new Error(err.error || err.message || "Failed to fetch user created articles");
   }
   return res.json();
 }
@@ -442,7 +442,7 @@ export async function submitArticles(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to submit articles");
+    throw new Error(err.error || err.message || "Failed to submit articles");
   }
   return res.json();
 }
@@ -612,7 +612,7 @@ export async function createSubContest(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to add community sub-contest");
+    throw new Error(err.error || err.message || "Failed to add community sub-contest");
   }
   return res.json();
 }
@@ -818,7 +818,7 @@ export async function attachContestToCampaign(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to attach contest to campaign");
+    throw new Error(err.error || err.message || "Failed to attach contest to campaign");
   }
   return res.json();
 }
@@ -835,7 +835,7 @@ export async function detachContestFromCampaign(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to detach contest from campaign");
+    throw new Error(err.error || err.message || "Failed to detach contest from campaign");
   }
   return res.json();
 }

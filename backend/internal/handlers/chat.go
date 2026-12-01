@@ -241,6 +241,9 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 		LIMIT 1
 	`
 	err = h.db.QueryRow(checkQuery, currentUser.UserID, targetContestID).Scan(&modAction, &timeoutUntilStr, &modReason)
+	if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
+		err, modAction, modReason = nil, "ban", why
+	}
 	if err == nil {
 		if modAction == "ban" {
 			jsonResponse(w, http.StatusForbidden, map[string]any{
@@ -409,6 +412,18 @@ func (h *Handler) DeleteChatMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !h.canModerateContest(currentUser, contestID) {
+		jsonError(w, http.StatusForbidden, "Only juries and organizers can delete chat messages")
+		return
+	}
+	// Authorize against the contest the message was actually posted in:
+	// the URL's contest alone let a moderator of contest A delete any
+	// message of contest B by its id.
+	var msgContestID int
+	if err := h.db.QueryRow("SELECT contest_id FROM community_chat_messages WHERE id = ?", messageID).Scan(&msgContestID); err != nil {
+		jsonError(w, http.StatusNotFound, "Message not found")
+		return
+	}
+	if msgContestID != contestID && !h.canModerateContest(currentUser, msgContestID) {
 		jsonError(w, http.StatusForbidden, "Only juries and organizers can delete chat messages")
 		return
 	}
@@ -646,6 +661,9 @@ func (h *Handler) GetMyChatStatus(w http.ResponseWriter, r *http.Request) {
 		ORDER BY id DESC
 		LIMIT 1
 	`, currentUser.UserID, targetContestID).Scan(&action, &timeoutUntilStr, &reason)
+	if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
+		err, action, reason = nil, "ban", why
+	}
 
 	var warningCount int
 	_ = h.db.QueryRow(
@@ -677,4 +695,18 @@ func (h *Handler) GetMyChatStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	jsonResponse(w, http.StatusOK, status)
+}
+
+// activeChatBan reports whether the user's latest ban/unban record in
+// this chat (or globally) is a ban. Only the newest moderation row used
+// to be read, so any later warning or timeout silently lifted a ban.
+func (h *Handler) activeChatBan(userID int64, contestID int) (bool, string) {
+	var action, reason string
+	err := h.db.QueryRow(`
+		SELECT action, reason FROM user_chat_moderation
+		WHERE user_id = ? AND (contest_id = ? OR contest_id IS NULL) AND action IN ('ban', 'unban')
+		ORDER BY id DESC
+		LIMIT 1
+	`, userID, contestID).Scan(&action, &reason)
+	return err == nil && action == "ban", reason
 }

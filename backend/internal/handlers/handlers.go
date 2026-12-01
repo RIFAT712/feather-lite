@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -101,6 +103,13 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DevLogin(w http.ResponseWriter, r *http.Request) {
+	// Passwordless login as any user/role: never on a real deployment.
+	// It used to be reachable at https://<tool>.toolforge.org/auth/dev-login
+	// and, with no parameters, issued a platform-owner session.
+	if !h.cfg.DevLoginEnabled {
+		http.NotFound(w, r)
+		return
+	}
 	username := r.URL.Query().Get("username")
 	if username == "" {
 		username = h.cfg.OwnerUsername
@@ -711,12 +720,16 @@ func (h *Handler) CreateContest(w http.ResponseWriter, r *http.Request) {
 		for _, cCode := range req.ExistingContestCodes {
 			cCode = strings.TrimSpace(cCode)
 			if cCode != "" {
-				_, _ = tx.Exec("UPDATE contests SET parent_contest_id = ? WHERE code = ? AND is_umbrella = 0", contestID, cCode)
+				if targetID, ok := h.canLinkToCampaign(currentUser, "code = ?", cCode, contestID); ok {
+					_, _ = tx.Exec("UPDATE contests SET parent_contest_id = ? WHERE id = ? AND is_umbrella = 0", contestID, targetID)
+				}
 			}
 		}
 		for _, cID := range req.ExistingContestIDs {
 			if cID > 0 {
-				_, _ = tx.Exec("UPDATE contests SET parent_contest_id = ? WHERE id = ? AND is_umbrella = 0", contestID, cID)
+				if targetID, ok := h.canLinkToCampaign(currentUser, "id = ?", cID, contestID); ok {
+					_, _ = tx.Exec("UPDATE contests SET parent_contest_id = ? WHERE id = ? AND is_umbrella = 0", contestID, targetID)
+				}
 			}
 		}
 	}
@@ -1149,6 +1162,14 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 	if status != "active" && status != "ended" && status != "draft" {
 		status = "active"
 	}
+	// Only platform admins decide approval: an organizer saving the
+	// settings of a contest that is awaiting approval (or was rejected)
+	// must not make it live. This used to coerce it to "active".
+	var currentStatus string
+	_ = h.db.QueryRow("SELECT status FROM contests WHERE id = ?", contestID).Scan(&currentStatus)
+	if (currentStatus == "pending_approval" || currentStatus == "rejected") && !h.isPlatformAdminOrOwner(currentUser) {
+		status = currentStatus
+	}
 
 	tx, err := h.db.Begin()
 	if err != nil {
@@ -1285,9 +1306,13 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				seenCodes[cCode] = true
+				targetID, ok := h.canLinkToCampaign(currentUser, "code = ?", cCode, contestID)
+				if !ok {
+					continue
+				}
 				_, _ = tx.Exec(
-					"UPDATE contests SET parent_contest_id = ? WHERE code = ? AND is_umbrella = 0 AND id != ? AND status != 'deleted'",
-					contestID, cCode, contestID,
+					"UPDATE contests SET parent_contest_id = ? WHERE id = ? AND is_umbrella = 0 AND id != ? AND status != 'deleted'",
+					contestID, targetID, contestID,
 				)
 			}
 		}
@@ -1928,6 +1953,26 @@ type BulkSubmitRequest struct {
 	Username string   `json:"username"`
 }
 
+// normalizeWikiUsername returns the canonical form of a MediaWiki user
+// name: spaces instead of underscores, first letter upper-cased. Without
+// it, "otheruser" typed in the on-behalf box became a second user row.
+func normalizeWikiUsername(name string) string {
+	name = strings.Join(strings.Fields(strings.ReplaceAll(name, "_", " ")), " ")
+	for i, r := range name {
+		return string(unicode.ToUpper(r)) + name[i+utf8.RuneLen(r):]
+	}
+	return name
+}
+
+// canonicalTitle is the page title as MediaWiki normalized it, or the
+// submitted title when the page info has none.
+func canonicalTitle(pageInfo *mwclient.PageInfo, submitted string) string {
+	if pageInfo != nil && strings.TrimSpace(pageInfo.Title) != "" {
+		return pageInfo.Title
+	}
+	return submitted
+}
+
 func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
 
@@ -1938,7 +1983,8 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 		SELECT id, name, status, wiki_url, min_bytes, min_words, min_refs, max_submissions_per_user,
 		       rule_must_be_creator, rule_no_redirect, COALESCE(rule_no_disambig, 1), rule_created_in_window,
 		       custom_creation_start_date, custom_creation_end_date, start_date, end_date,
-		       COALESCE(distribute_jury_queue, 0)
+		       COALESCE(distribute_jury_queue, 0),
+		       COALESCE(add_talk_template, 0), COALESCE(talk_template_name, '')
 		FROM contests WHERE code = ?
 	`, code).Scan(
 		&contest.ID, &contest.Name, &contest.Status, &contest.WikiURL, &contest.MinBytes,
@@ -1946,9 +1992,16 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 		&contest.RuleMustBeCreator, &contest.RuleNoRedirect, &ruleNoDisambigInt, &contest.RuleCreatedInWindow,
 		&contest.CustomCreationStartDate, &contest.CustomCreationEndDate,
 		&contest.StartDate, &contest.EndDate, &distributeJuryQueueInt,
+		// These two were missing from the query, so AddTalkTemplate was
+		// always false here and no submission ever queued a talk page
+		// edit: only the organizer's "enqueue missing" button did.
+		&contest.AddTalkTemplate, &contest.TalkTemplateName,
 	)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "Contest not found")
+		return
+	} else if err != nil {
+		jsonError(w, http.StatusInternalServerError, "Database query error")
 		return
 	}
 	contest.DistributeJuryQueue = distributeJuryQueueInt == 1
@@ -1974,15 +2027,40 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Resolve submitter username: preference to authenticated session, fallback to body
-	submitter := strings.TrimSpace(req.Username)
-	if currentUser := auth.GetUser(r.Context()); currentUser != nil {
-		if submitter == "" || (currentUser.Role != "owner" && currentUser.Role != "jury") {
-			submitter = currentUser.WikiUsername
-		}
+	// Submissions require a logged-in Wikimedia user. Previously an
+	// unauthenticated request fell through to the username in the body,
+	// so anyone could submit articles as anyone.
+	currentUser := auth.GetUser(r.Context())
+	if currentUser == nil {
+		jsonError(w, http.StatusUnauthorized, "Authentication required")
+		return
 	}
-	if submitter == "" {
-		submitter = "Anonymous"
+
+	// Submitting on behalf of another user is an organizer-only action
+	// (contest organizers, plus platform owner/admin). It used to be
+	// allowed for any user whose global role was "jury" in any contest,
+	// and silently re-attributed the articles to the caller for
+	// everyone else.
+	submitter := currentUser.WikiUsername
+	if target := strings.TrimSpace(req.Username); target != "" && !strings.EqualFold(target, currentUser.WikiUsername) {
+		if !h.isUserOrganizer(contest.ID, currentUser.UserID, currentUser.Role) {
+			jsonError(w, http.StatusForbidden, "Only contest organizers can submit articles on behalf of another user")
+			return
+		}
+		submitter = normalizeWikiUsername(target)
+	}
+
+	// The submit page hides the form outside the contest window, but the
+	// API accepted submissions to deleted and finished contests. Organizers
+	// may still add entries (e.g. to fix a missed submission).
+	if contest.Status == "deleted" {
+		jsonError(w, http.StatusNotFound, "Contest not found")
+		return
+	}
+	if now := time.Now(); (now.Before(contest.StartDate) || now.After(contest.EndDate)) &&
+		!h.isUserOrganizer(contest.ID, currentUser.UserID, currentUser.Role) {
+		jsonError(w, http.StatusForbidden, "This contest is not accepting submissions right now")
+		return
 	}
 
 	var submitterID int64
@@ -2044,54 +2122,72 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		// Validation rules are independent checks, applied in order; the
+		// first failing one is reported. (They used to be a single
+		// if/else-if chain in which the custom creation-date branch
+		// swallowed every contest without the "created in window" rule,
+		// so min words/bytes/refs and the per-user limit were never
+		// checked there.)
+		validationErr := func() string {
+			if batchErr != nil && pageInfo == nil {
+				return "Failed to communicate with MediaWiki Action API"
+			}
+			if pageInfo == nil || !pageInfo.Exists {
+				return "Page does not exist on " + contest.WikiURL
+			}
+			if contest.RuleNoRedirect && pageInfo.IsRedirect {
+				return "Page is a redirect"
+			}
+			if contest.RuleNoDisambig && pageInfo.IsDisambig {
+				return "Page is a disambiguation page"
+			}
+			if contest.RuleMustBeCreator && !strings.EqualFold(pageInfo.Creator, submitter) {
+				return fmt.Sprintf("Author mismatch: creator is '%s', submitted by '%s'", pageInfo.Creator, submitter)
+			}
+			created := pageInfo.CreationDate
+			if contest.RuleCreatedInWindow {
+				if !created.IsZero() && (created.Before(contest.StartDate) || created.After(contest.EndDate)) {
+					return fmt.Sprintf("Article created outside contest timeframe: created on %s (window: %s to %s)",
+						created.Format("2006-01-02"), contest.StartDate.Format("2006-01-02"), contest.EndDate.Format("2006-01-02"))
+				}
+			} else if !created.IsZero() {
+				if contest.CustomCreationStartDate != nil && created.Before(*contest.CustomCreationStartDate) {
+					return fmt.Sprintf("Article created before required start date: created on %s (minimum creation date: %s)",
+						created.Format("2006-01-02"), contest.CustomCreationStartDate.Format("2006-01-02"))
+				}
+				if contest.CustomCreationEndDate != nil && created.After(*contest.CustomCreationEndDate) {
+					return fmt.Sprintf("Article created after required end date: created on %s (maximum creation date: %s)",
+						created.Format("2006-01-02"), contest.CustomCreationEndDate.Format("2006-01-02"))
+				}
+			}
+			if contest.MinWords > 0 && pageInfo.WordCount < contest.MinWords {
+				return fmt.Sprintf("Word count too low: %d words (min: %d required)", pageInfo.WordCount, contest.MinWords)
+			}
+			if contest.MinBytes > 0 && pageInfo.ByteSize < contest.MinBytes {
+				return fmt.Sprintf("Byte size too low: %d bytes (min: %d required)", pageInfo.ByteSize, contest.MinBytes)
+			}
+			if contest.MinRefs > 0 && pageInfo.RefCount < contest.MinRefs {
+				return fmt.Sprintf("Too few references: %d found (min: %d required)", pageInfo.RefCount, contest.MinRefs)
+			}
+			// The same article can be entered in a contest only once.
+			var dup int
+			_ = h.db.QueryRow("SELECT COUNT(*) FROM articles WHERE contest_id = ? AND (title = ? OR title = ?)",
+				contest.ID, cleanTitle, canonicalTitle(pageInfo, cleanTitle)).Scan(&dup)
+			if dup > 0 {
+				return "Article has already been submitted to this contest"
+			}
+			if contest.MaxSubmissionsPerUser > 0 {
+				var userSubCount int
+				_ = h.db.QueryRow("SELECT COUNT(*) FROM articles WHERE contest_id = ? AND submitter_id = ?", contest.ID, submitterID).Scan(&userSubCount)
+				if userSubCount >= contest.MaxSubmissionsPerUser {
+					return fmt.Sprintf("Submission limit reached: maximum %d articles per participant allowed", contest.MaxSubmissionsPerUser)
+				}
+			}
+			return ""
+		}()
 		status := "pending"
-		validationErr := ""
-
-		if batchErr != nil && pageInfo == nil {
+		if validationErr != "" {
 			status = "validation_failed"
-			validationErr = "Failed to communicate with MediaWiki Action API"
-		} else if pageInfo == nil || !pageInfo.Exists {
-			status = "validation_failed"
-			validationErr = "Page does not exist on " + contest.WikiURL
-		} else if contest.RuleNoRedirect && pageInfo.IsRedirect {
-			status = "validation_failed"
-			validationErr = "Page is a redirect"
-		} else if contest.RuleNoDisambig && pageInfo.IsDisambig {
-			status = "validation_failed"
-			validationErr = "Page is a disambiguation page"
-		} else if contest.RuleMustBeCreator && !strings.EqualFold(pageInfo.Creator, submitter) {
-			status = "validation_failed"
-			validationErr = fmt.Sprintf("Author mismatch: creator is '%s', submitted by '%s'", pageInfo.Creator, submitter)
-		} else if contest.RuleCreatedInWindow && !pageInfo.CreationDate.IsZero() && (pageInfo.CreationDate.Before(contest.StartDate) || pageInfo.CreationDate.After(contest.EndDate)) {
-			status = "validation_failed"
-			validationErr = fmt.Sprintf("Article created outside contest timeframe: created on %s (window: %s to %s)",
-				pageInfo.CreationDate.Format("2006-01-02"), contest.StartDate.Format("2006-01-02"), contest.EndDate.Format("2006-01-02"))
-		} else if !contest.RuleCreatedInWindow {
-			if contest.CustomCreationStartDate != nil && !pageInfo.CreationDate.IsZero() && pageInfo.CreationDate.Before(*contest.CustomCreationStartDate) {
-				status = "validation_failed"
-				validationErr = fmt.Sprintf("Article created before required start date: created on %s (minimum creation date: %s)",
-					pageInfo.CreationDate.Format("2006-01-02"), contest.CustomCreationStartDate.Format("2006-01-02"))
-			} else if contest.CustomCreationEndDate != nil && !pageInfo.CreationDate.IsZero() && pageInfo.CreationDate.After(*contest.CustomCreationEndDate) {
-				status = "validation_failed"
-				validationErr = fmt.Sprintf("Article created after required end date: created on %s (maximum creation date: %s)",
-					pageInfo.CreationDate.Format("2006-01-02"), contest.CustomCreationEndDate.Format("2006-01-02"))
-			}
-		} else if contest.MinWords > 0 && pageInfo.WordCount < contest.MinWords {
-			status = "validation_failed"
-			validationErr = fmt.Sprintf("Word count too low: %d words (min: %d required)", pageInfo.WordCount, contest.MinWords)
-		} else if contest.MinBytes > 0 && pageInfo.ByteSize < contest.MinBytes {
-			status = "validation_failed"
-			validationErr = fmt.Sprintf("Byte size too low: %d bytes (min: %d required)", pageInfo.ByteSize, contest.MinBytes)
-		} else if contest.MinRefs > 0 && pageInfo.RefCount < contest.MinRefs {
-			status = "validation_failed"
-			validationErr = fmt.Sprintf("Too few references: %d found (min: %d required)", pageInfo.RefCount, contest.MinRefs)
-		} else if contest.MaxSubmissionsPerUser > 0 {
-			var userSubCount int
-			_ = h.db.QueryRow("SELECT COUNT(*) FROM articles WHERE contest_id = ? AND submitter_id = ?", contest.ID, submitterID).Scan(&userSubCount)
-			if userSubCount >= contest.MaxSubmissionsPerUser {
-				status = "validation_failed"
-				validationErr = fmt.Sprintf("Submission limit reached: maximum %d articles per participant allowed", contest.MaxSubmissionsPerUser)
-			}
 		}
 
 		if status == "validation_failed" {
@@ -2113,10 +2209,13 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 			creator = pageInfo.Creator
 		}
 
+		// Store MediaWiki's canonical title ("foo_bar" -> "Foo bar"), so the
+		// duplicate check, talk page edit and live word counts all use it.
+		storedTitle := canonicalTitle(pageInfo, cleanTitle)
 		res, err := h.db.Exec(`
 			INSERT INTO articles (contest_id, title, submitter_id, status, validation_error, byte_count, word_count, wiki_creator)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		`, contest.ID, cleanTitle, submitterID, status, validationErr, byteSize, wordCount, creator)
+		`, contest.ID, storedTitle, submitterID, status, validationErr, byteSize, wordCount, creator)
 
 		if err == nil {
 			submittedCount++
@@ -2128,10 +2227,14 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 				})
 			}
 			if (status == "pending" || status == "accepted") && contest.AddTalkTemplate && strings.TrimSpace(contest.TalkTemplateName) != "" && h.talkQueue != nil {
+				// The talk page edit is made by whoever submitted: the
+				// participant themself, or the organizer acting on their
+				// behalf (whose session is the one known to be live).
 				h.talkQueue.Enqueue(models.TalkPageJob{
-					ContestID: contest.ID,
-					ArticleID: articleID,
-					Title:     cleanTitle,
+					ContestID:     contest.ID,
+					ArticleID:     articleID,
+					Title:         storedTitle,
+					RequestedByID: currentUser.UserID,
 				})
 			}
 		}
@@ -2263,6 +2366,31 @@ func (h *Handler) isUserJuryOrOrganizer(contestID int64, userID int64, role stri
 	return count > 0
 }
 
+// canLinkToCampaign reports whether user may make the contest matched by
+// where/arg a community edition of campaignID, and returns its id. Being
+// a campaign's organizer grants organizer rights over every linked
+// contest, so linking someone else's contest used to hand its full
+// control (settings, reviews, deletion) to whoever created a campaign.
+// Allowed for platform owners/admins and for organizers of the target
+// contest, and only while it belongs to no other campaign.
+func (h *Handler) canLinkToCampaign(user *auth.Claims, where string, arg any, campaignID int64) (int64, bool) {
+	if user == nil {
+		return 0, false
+	}
+	var targetID int64
+	var parentID sql.NullInt64
+	if err := h.db.QueryRow("SELECT id, parent_contest_id FROM contests WHERE "+where, arg).Scan(&targetID, &parentID); err != nil {
+		return 0, false
+	}
+	if targetID == campaignID || (parentID.Valid && parentID.Int64 != campaignID) {
+		return 0, false
+	}
+	if user.Role == "owner" || user.Role == "admin" {
+		return targetID, true
+	}
+	return targetID, h.isUserOrganizer(targetID, user.UserID, user.Role)
+}
+
 // isUserOrganizer verifies if a user has contest creator, organizer, or platform owner/admin rights for a contest (including via parent umbrella campaign).
 // Plain contest juries are intentionally excluded so only organizers/creators/admins can modify contest settings.
 func (h *Handler) isUserOrganizer(contestID int64, userID int64, role string) bool {
@@ -2322,13 +2450,23 @@ func (h *Handler) balanceArticles(contestID int64, items []balancer.ArticleItem)
 		GROUP BY assigned_to_id
 	`, contestID)
 	if err == nil {
-		defer loadRows.Close()
 		for loadRows.Next() {
 			var jid int64
 			var cnt int
 			if err := loadRows.Scan(&jid, &cnt); err == nil {
 				loads[jid] = cnt
 			}
+		}
+		loadRows.Close()
+	}
+
+	// The items being (re)distributed must not also count as load of
+	// the jury that currently holds them: on a full redistribution every
+	// pending article was counted twice, so the busiest jury looked even
+	// busier and the idle one received everything.
+	for _, it := range items {
+		if it.CurrentOwnerID > 0 && loads[it.CurrentOwnerID] > 0 {
+			loads[it.CurrentOwnerID]--
 		}
 	}
 
@@ -2851,6 +2989,7 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 
 	reviewedCount := 0
+	var afterCommit []func()
 	succeeded := make([]int64, 0)
 	failed := make([]map[string]any, 0)
 
@@ -2911,29 +3050,27 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		// Automated notification on bulk evaluation
+		// Automated notification on bulk evaluation. Sent after the
+		// commit: createNotification writes through another pooled
+		// connection, which on SQLite has to wait for this transaction's
+		// write lock (busy_timeout) and then fails, so notifications
+		// written here were lost and each one stalled the request.
 		var artTitle, cCode, cName string
 		_ = tx.QueryRow("SELECT a.title, c.code, c.name FROM articles a JOIN contests c ON a.contest_id = c.id WHERE a.id = ?", articleID).Scan(&artTitle, &cCode, &cName)
+		aid, sid, cid := articleID, submitterID, contestID
+		link := fmt.Sprintf("/contests/%s?article=%d", cCode, articleID)
 		if req.Status == "rejected" {
-			h.createNotification(
-				submitterID,
-				contestID,
-				&articleID,
-				"article_rejected",
-				fmt.Sprintf("Article rejected: %s", artTitle),
-				fmt.Sprintf("Your article '%s' was rejected in %s.", artTitle, cName),
-				fmt.Sprintf("/contests/%s?article=%d", cCode, articleID),
-			)
+			afterCommit = append(afterCommit, func() {
+				h.createNotification(sid, cid, &aid, "article_rejected",
+					fmt.Sprintf("Article rejected: %s", artTitle),
+					fmt.Sprintf("Your article '%s' was rejected in %s.", artTitle, cName), link)
+			})
 		} else if req.Status == "accepted" {
-			h.createNotification(
-				submitterID,
-				contestID,
-				&articleID,
-				"article_accepted",
-				fmt.Sprintf("Article accepted: %s", artTitle),
-				fmt.Sprintf("Congratulations! Your article '%s' was approved in %s.", artTitle, cName),
-				fmt.Sprintf("/contests/%s?article=%d", cCode, articleID),
-			)
+			afterCommit = append(afterCommit, func() {
+				h.createNotification(sid, cid, &aid, "article_accepted",
+					fmt.Sprintf("Article accepted: %s", artTitle),
+					fmt.Sprintf("Congratulations! Your article '%s' was approved in %s.", artTitle, cName), link)
+			})
 		}
 
 		reviewedCount++
@@ -2943,6 +3080,9 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(); err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to commit reviews")
 		return
+	}
+	for _, notify := range afterCommit {
+		notify()
 	}
 
 	jsonResponse(w, http.StatusOK, map[string]any{
@@ -3670,20 +3810,21 @@ func (h *Handler) RedistributeQueues(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := h.db.Query("SELECT id, submitter_id FROM articles WHERE contest_id = ? AND status = 'pending'", contestID)
+	rows, err := h.db.Query("SELECT id, submitter_id, COALESCE(assigned_to_id, 0) FROM articles WHERE contest_id = ? AND status = 'pending'", contestID)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to query pending articles")
 		return
 	}
-	defer rows.Close()
-
 	var items []balancer.ArticleItem
 	for rows.Next() {
 		var it balancer.ArticleItem
-		if err := rows.Scan(&it.ArticleID, &it.SubmitterID); err == nil {
+		// CurrentOwnerID lets the balancer keep articles with their
+		// current jury when that jury is within its fair share.
+		if err := rows.Scan(&it.ArticleID, &it.SubmitterID, &it.CurrentOwnerID); err == nil {
 			items = append(items, it)
 		}
 	}
+	rows.Close() // before balanceArticles writes (SQLite)
 
 	var distributeJuryQueue int
 	_ = h.db.QueryRow("SELECT COALESCE(distribute_jury_queue, 0) FROM contests WHERE id = ?", contestID).Scan(&distributeJuryQueue)
@@ -4489,17 +4630,9 @@ func (h *Handler) DeleteContest(w http.ResponseWriter, r *http.Request) {
 	isOwner := h.isPlatformOwner(currentUser)
 	isCreator := createdByID != nil && *createdByID == currentUser.UserID
 
-	var isOrganizerCount int
-	_ = h.db.QueryRow(`
-		SELECT COUNT(1) FROM (
-			SELECT 1 FROM contest_organizers co JOIN users u ON co.user_id = u.id 
-			WHERE co.contest_id = ? AND (co.user_id = ? OR LOWER(u.username) = LOWER(?))
-			UNION
-			SELECT 1 FROM contest_organizers co JOIN contests sub ON sub.parent_contest_id = co.contest_id JOIN users u ON co.user_id = u.id 
-			WHERE sub.id = ? AND (co.user_id = ? OR LOWER(u.username) = LOWER(?))
-		)
-	`, contestID, currentUser.UserID, currentUser.WikiUsername, contestID, currentUser.UserID, currentUser.WikiUsername).Scan(&isOrganizerCount)
-	isOrganizer := isOrganizerCount > 0
+	// (This was a hand-written query on users.username, a column that
+	// does not exist, so it always errored and co-organizers got 403.)
+	isOrganizer := h.isUserOrganizer(contestID, currentUser.UserID, currentUser.Role)
 
 	if !isOwner && !isCreator && !isOrganizer {
 		jsonError(w, http.StatusForbidden, "Permission denied: Only the platform owner and contest organizers can delete this contest")
@@ -4507,7 +4640,12 @@ func (h *Handler) DeleteContest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Soft-delete: mark contest and sub-contests as 'deleted' without wiping articles, reviews, or jobs
-	_, err = h.db.Exec("UPDATE contests SET status = 'deleted' WHERE id = ? OR parent_contest_id = ?", contestID, contestID)
+	// Remember each contest's status so a restore cannot turn a contest
+	// that was awaiting approval (or rejected) into a live one.
+	_, err = h.db.Exec(`
+		UPDATE contests SET pre_delete_status = status, status = 'deleted'
+		WHERE (id = ? OR parent_contest_id = ?) AND status != 'deleted'
+	`, contestID, contestID)
 	if err != nil {
 		log.Printf("[DeleteContest] Error soft-deleting contest %s (%d): %v", code, contestID, err)
 		jsonError(w, http.StatusInternalServerError, "Failed to delete contest")
@@ -4556,10 +4694,17 @@ func (h *Handler) RestoreContest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Restore: if past end_date, set to 'ended', otherwise 'active'
+	// Restore to the status it had before deletion; contests deleted
+	// before that was recorded fall back to ended/active by end date.
 	_, err = h.db.Exec(`
-		UPDATE contests 
-		SET status = CASE WHEN end_date < CURRENT_TIMESTAMP THEN 'ended' ELSE 'active' END 
-		WHERE id = ? OR parent_contest_id = ?
+		UPDATE contests
+		SET status = CASE
+				WHEN pre_delete_status IS NOT NULL AND pre_delete_status != '' AND pre_delete_status != 'deleted' THEN pre_delete_status
+				WHEN end_date < CURRENT_TIMESTAMP THEN 'ended'
+				ELSE 'active'
+			END,
+			pre_delete_status = NULL
+		WHERE (id = ? OR parent_contest_id = ?) AND status = 'deleted'
 	`, contestID, contestID)
 	if err != nil {
 		log.Printf("[RestoreContest] Error restoring contest %s (%d): %v", code, contestID, err)
@@ -4646,18 +4791,17 @@ func (h *Handler) GetTalkQueue(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 3. Check if the SUBMITTERS' OAuth tokens are valid for the
-	// queued jobs in this contest. Talk-page edits are made as the
-	// submitter, so the contest creator's token says nothing about
-	// whether the queue can drain; check each queued job's submitter
-	// instead. auth_valid is false if any queued job's submitter has
-	// no token, or an expired token with no refresh token.
+	// 3. Check the OAuth tokens of the users the queued jobs will edit
+	// as (the user who requested each job, else its submitter; see
+	// worker.processNextJob). The contest creator's token says nothing
+	// about whether the queue can drain. auth_valid is false if any of
+	// them has no token, or an expired token with no refresh token.
 	authValid := true
 	tokenRows, tokenErr := h.db.Query(`
-		SELECT COALESCE(u.oauth_access_token, ''), COALESCE(u.oauth_refresh_token, '')
+		SELECT DISTINCT COALESCE(u.oauth_access_token, ''), COALESCE(u.oauth_refresh_token, '')
 		FROM talk_page_jobs q
 		JOIN articles a ON q.article_id = a.id
-		LEFT JOIN users u ON a.submitter_id = u.id
+		LEFT JOIN users u ON u.id = COALESCE(q.requested_by_id, a.submitter_id)
 		WHERE q.contest_id = ? AND q.status IN ('queued', 'processing')
 	`, contestID)
 	if tokenErr == nil {
@@ -4707,11 +4851,23 @@ func (h *Handler) RetryTalkQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Reset failed or stuck jobs back to 'queued' with attempts reset to 0 and retry_after cleared
+	// Jobs that failed because their user's Wikimedia session expired
+	// would fail again on retry, so the organizer retrying them takes
+	// them over: their session is the one known to be live right now.
+	_, _ = h.db.Exec(`
+		UPDATE talk_page_jobs
+		SET requested_by_id = ?
+		WHERE contest_id = ? AND status IN ('failed', 'queued')
+		  AND error LIKE '%Wikimedia OAuth session expired%'
+	`, currentUser.UserID, contestID)
+
+	// Reset failed or stuck jobs back to 'queued' with attempts reset to 0 and retry_after cleared.
+	// 'processing' is left alone: the worker owns that job right now and
+	// re-queues it itself if it was orphaned.
 	res, err := h.db.Exec(`
 		UPDATE talk_page_jobs
 		SET status = 'queued', attempts = 0, error = '', retry_after = NULL
-		WHERE contest_id = ? AND (status = 'failed' OR status = 'processing' OR attempts > 0)
+		WHERE contest_id = ? AND (status = 'failed' OR (status = 'queued' AND attempts > 0))
 	`, contestID)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to retry jobs")
@@ -4764,9 +4920,10 @@ func (h *Handler) EnqueueMissingTalkJobs(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Insert all pending/accepted articles that are not yet in talk_page_jobs
+	// The organizer who enqueues the jobs is the user they edit as.
 	res, err := h.db.Exec(`
-		INSERT INTO talk_page_jobs (contest_id, article_id, title, status, attempts, error)
-		SELECT a.contest_id, a.id, a.title, 'queued', 0, ''
+		INSERT INTO talk_page_jobs (contest_id, article_id, title, status, attempts, error, requested_by_id)
+		SELECT a.contest_id, a.id, a.title, 'queued', 0, '', ?
 		FROM articles a
 		WHERE a.contest_id = ? 
 		  AND a.status IN ('pending', 'accepted')
@@ -4774,7 +4931,7 @@ func (h *Handler) EnqueueMissingTalkJobs(w http.ResponseWriter, r *http.Request)
 		      SELECT 1 FROM talk_page_jobs j
 		      WHERE j.contest_id = a.contest_id AND j.article_id = a.id
 		  )
-	`, contestID)
+	`, currentUser.UserID, contestID)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to enqueue missing articles")
 		return

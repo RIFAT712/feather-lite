@@ -135,6 +135,18 @@ export default function SubmitArticlesClient({
     }
   }, [me, isLoadingMe, code, router]);
 
+  // Submitting on behalf of another user is organizer-only (the backend
+  // enforces the same rule and answers 403 for anyone else).
+  const isOrganizer = useMemo(() => {
+    if (!me?.is_authenticated) return false;
+    if (me.role === "owner" || me.role === "admin" || me.is_owner || me.is_admin) return true;
+    if (contest?.created_by_id && me.user_id && contest.created_by_id === me.user_id) return true;
+    const meLower = me.wiki_username?.trim().toLowerCase();
+    if (!meLower) return false;
+    if (contest?.created_by_username?.trim().toLowerCase() === meLower) return true;
+    return !!contest?.organizers?.some((o) => o.trim().toLowerCase() === meLower);
+  }, [me, contest]);
+
   // 2. Behalf & Target User State
   const [isOnBehalf, setIsOnBehalf] = useState(false);
   const [onBehalfUsername, setOnBehalfUsername] = useState("");
@@ -152,11 +164,11 @@ export default function SubmitArticlesClient({
   const effectiveDbName = activeSubContest?.wiki_dbname || contest?.wiki_dbname || "bnwiki";
 
   const targetUsername = useMemo(() => {
-    if (isOnBehalf && onBehalfUsername.trim()) {
+    if (isOrganizer && isOnBehalf && onBehalfUsername.trim()) {
       return onBehalfUsername.trim();
     }
     return me?.wiki_username || "";
-  }, [isOnBehalf, onBehalfUsername, me]);
+  }, [isOrganizer, isOnBehalf, onBehalfUsername, me]);
 
   // 3. Fetched Articles & Selection
   const [fetchedArticles, setFetchedArticles] = useState<UserArticleItem[]>([]);
@@ -670,7 +682,8 @@ export default function SubmitArticlesClient({
         </Card>
       )}
 
-      {/* Jury: Submit on Behalf of Another User Banner */}
+      {/* Organizers only: Submit on Behalf of Another User */}
+      {isOrganizer && (
       <Card className="border-border shadow-2xs">
         <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <label className="flex items-center gap-3 cursor-pointer select-none">
@@ -721,6 +734,7 @@ export default function SubmitArticlesClient({
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Mode Switch Tabs: Auto-Detected Articles vs Manual Input */}
       <div className="flex items-center gap-1.5 border-b border-border pb-1">

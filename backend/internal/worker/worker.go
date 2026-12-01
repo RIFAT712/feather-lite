@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -89,10 +90,16 @@ func (w *TalkQueueWorker) Enqueue(job models.TalkPageJob) bool {
 		return true // already queued, processing, or done
 	}
 
+	// requested_by_id is the user whose Wikimedia account makes the
+	// edit (see processNextJob); NULL falls back to the submitter.
+	var requestedBy any
+	if job.RequestedByID > 0 {
+		requestedBy = job.RequestedByID
+	}
 	_, err := w.db.Exec(`
-		INSERT INTO talk_page_jobs (contest_id, article_id, title, status, attempts, error)
-		VALUES (?, ?, ?, 'queued', 0, '')
-	`, job.ContestID, job.ArticleID, job.Title)
+		INSERT INTO talk_page_jobs (contest_id, article_id, title, status, attempts, error, requested_by_id)
+		VALUES (?, ?, ?, 'queued', 0, '', ?)
+	`, job.ContestID, job.ArticleID, job.Title, requestedBy)
 	if err != nil {
 		log.Printf("[TalkQueueWorker] Failed to enqueue job: %v", err)
 		return false
@@ -180,30 +187,45 @@ func (w *TalkQueueWorker) processNextJob() {
 		return
 	}
 
+	// 0. Only this goroutine ever moves a job to 'processing', and it
+	// always moves it on before returning. Any job still 'processing'
+	// here was orphaned by a status write that failed (e.g. SQLITE_BUSY)
+	// or by a crash, and would otherwise sit there forever: the worker
+	// only picks 'queued' jobs and Enqueue() skips articles that have a
+	// 'processing' job. Put such jobs back in the queue.
+	if res, err := w.db.Exec("UPDATE talk_page_jobs SET status = 'queued' WHERE status = 'processing'"); err == nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			log.Printf("[TalkQueueWorker] Re-queued %d orphaned 'processing' job(s)", n)
+		}
+	}
+
 	// 1. Fetch the oldest queued job that is eligible for retry (retry_after is past or null)
 	// Order by attempts ASC first so failed jobs do not starve fresh jobs, then id ASC
 	//
-	// The talk-page edit is made with the SUBMITTER's OAuth token, not
-	// the contest creator's and never another user's: the edit must
-	// appear as the person who submitted the article. The submitter's
-	// username is only used to fill $USER/$SUBMITTER placeholders in
-	// the template.
+	// The talk-page edit is made with the OAuth token of the user who
+	// caused the job (q.requested_by_id: the participant submitting
+	// their own article, or the organizer who submitted on someone's
+	// behalf / enqueued it). Jobs created before requested_by_id
+	// existed fall back to the submitter. Never any other user's token.
+	// The submitter's username fills $USER/$SUBMITTER placeholders.
 	row := w.db.QueryRow(`
 		SELECT q.id, q.contest_id, q.article_id, q.title, q.attempts,
-		       c.name, c.wiki_url, c.wiki_lang, c.add_talk_template, c.talk_template_name,
+		       c.name, c.wiki_url, c.wiki_lang, c.add_talk_template, COALESCE(c.talk_template_name, ''),
 		       COALESCE(u.id, 0),
 		       COALESCE(u.oauth_access_token, ''),
 		       COALESCE(u.oauth_refresh_token, ''),
-		       COALESCE(u.wiki_username, '')
+		       COALESCE(u.wiki_username, ''),
+		       COALESCE(sub.wiki_username, '')
 		FROM talk_page_jobs q
 		JOIN contests c ON q.contest_id = c.id
 		LEFT JOIN articles a ON q.article_id = a.id
-		LEFT JOIN users u ON a.submitter_id = u.id
-		WHERE q.status = 'queued' AND c.status != 'deleted' 
-		  AND (q.retry_after IS NULL OR q.retry_after <= CURRENT_TIMESTAMP)
+		LEFT JOIN users sub ON a.submitter_id = sub.id
+		LEFT JOIN users u ON u.id = COALESCE(q.requested_by_id, a.submitter_id)
+		WHERE q.status = 'queued' AND c.status != 'deleted'
+		  AND (q.retry_after IS NULL OR q.retry_after <= ?)
 		ORDER BY q.attempts ASC, q.id ASC
 		LIMIT 1
-	`)
+	`, sqlTime(time.Now()))
 
 	var (
 		jobID             int64
@@ -216,18 +238,20 @@ func (w *TalkQueueWorker) processNextJob() {
 		wikiLang          string
 		addTalkTemplate   int
 		talkTemplateName  string
-		submitterUserID   int64
+		editorUserID      int64
 		oauthToken        string
 		refreshToken      string
+		editorUsername    string
 		submitterUsername string
 	)
 
 	err := row.Scan(
 		&jobID, &contestID, &articleID, &title, &attempts,
 		&contestName, &wikiURL, &wikiLang, &addTalkTemplate, &talkTemplateName,
-		&submitterUserID,
+		&editorUserID,
 		&oauthToken,
 		&refreshToken,
+		&editorUsername,
 		&submitterUsername,
 	)
 	if err == sql.ErrNoRows {
@@ -240,45 +264,34 @@ func (w *TalkQueueWorker) processNextJob() {
 	}
 
 	// No fallback to the contest creator's token or to any other
-	// user's token: the talk-page edit must be made by the submitter,
-	// and only by the submitter. If their token is missing or expired,
-	// the job is held/failed below instead of being edited as someone
-	// else.
-
-	// 2. Refresh the SUBMITTER's OAuth access token if expired and a refresh token is available
-	if mwclient.IsTokenExpired(oauthToken) && refreshToken != "" && w.cfg != nil {
-		log.Printf("[TalkQueueWorker] OAuth token expired for submitter ID %d (%s), refreshing via refresh_token...", submitterUserID, submitterUsername)
-		newAccess, newRefresh, refErr := mwclient.RefreshAccessToken(w.cfg, refreshToken)
-		if refErr == nil {
-			oauthToken = newAccess
-			refreshToken = newRefresh
-			_, _ = w.db.Exec("UPDATE users SET oauth_access_token = ?, oauth_refresh_token = ? WHERE id = ?", newAccess, newRefresh, submitterUserID)
-			log.Printf("[TalkQueueWorker] Successfully refreshed OAuth token for submitter ID %d (%s)", submitterUserID, submitterUsername)
-		} else {
-			log.Printf("[TalkQueueWorker] Token refresh failed for submitter ID %d (%s): %v", submitterUserID, submitterUsername, refErr)
-		}
-	}
+	// user's token. If the editor's token is missing or expired, the
+	// job is held/failed below instead of being edited as someone else.
 
 	// If talk template is disabled or template name is empty, mark done immediately
 	if addTalkTemplate == 0 || strings.TrimSpace(talkTemplateName) == "" {
-		_, _ = w.db.Exec("UPDATE talk_page_jobs SET status = 'done', processed_at = CURRENT_TIMESTAMP WHERE id = ?", jobID)
+		w.setJobStatus(jobID, "UPDATE talk_page_jobs SET status = 'done', processed_at = CURRENT_TIMESTAMP WHERE id = ?", jobID)
 		return
 	}
 
-	// If the submitter's token is missing or still expired (no valid
+	// 2. Refresh the editor's OAuth access token if expired and a refresh token is available
+	if mwclient.IsTokenExpired(oauthToken) && refreshToken != "" && w.cfg != nil {
+		log.Printf("[TalkQueueWorker] OAuth token expired for user ID %d (%s), refreshing via refresh_token...", editorUserID, editorUsername)
+		if newAccess, newRefresh, ok := w.refreshUserToken(editorUserID, refreshToken); ok {
+			oauthToken, refreshToken = newAccess, newRefresh
+		}
+	}
+
+	// If the editor's token is missing or still expired (no valid
 	// refresh token), hold the job — never edit as someone else.
 	// After maxAuthHolds holds, mark it failed so it stops looping
-	// forever in 'queued' and the submitter can see it and re-login;
-	// a failed job can be retried after they re-login.
+	// forever in 'queued' and shows up in the Talk Queue Monitor;
+	// a failed job can be retried after the user logs in again.
 	if oauthToken == "" || mwclient.IsTokenExpired(oauthToken) {
-		authErr := fmt.Sprintf("Wikimedia OAuth session expired. Submitter %s needs to re-login to authorize their talk page edit.", submitterUsername)
-		if submitterUsername == "" {
-			authErr = "Wikimedia OAuth session expired. The submitter needs to re-login to authorize their talk page edit."
-		}
+		authErr := authExpiredError(editorUsername)
 		nextAttempt := attempts + 1
 		if authHoldShouldFail(nextAttempt) {
-			log.Printf("[TalkQueueWorker] [Attempt %d Failed] %s: %s (submitter auth expired, marking failed)", nextAttempt, title, authErr)
-			_, _ = w.db.Exec(`
+			log.Printf("[TalkQueueWorker] [Attempt %d Failed] %s: %s (auth expired, marking failed)", nextAttempt, title, authErr)
+			w.setJobStatus(jobID, `
 				UPDATE talk_page_jobs
 				SET status = 'failed', attempts = ?, error = ?, processed_at = CURRENT_TIMESTAMP
 				WHERE id = ?
@@ -286,22 +299,24 @@ func (w *TalkQueueWorker) processNextJob() {
 			return
 		}
 		log.Printf("[TalkQueueWorker] [Attempt %d Held] %s: %s (backing off 300s)", nextAttempt, title, authErr)
-		retryAfter := time.Now().Add(300 * time.Second)
-		_, _ = w.db.Exec(`
+		w.setJobStatus(jobID, `
 			UPDATE talk_page_jobs
 			SET status = 'queued', attempts = ?, error = ?, retry_after = ?
 			WHERE id = ?
-		`, nextAttempt, authErr, retryAfter, jobID)
+		`, nextAttempt, authErr, sqlTime(time.Now().Add(300*time.Second)), jobID)
 		return
 	}
 
-	// 3. Mark job as processing
-	_, _ = w.db.Exec("UPDATE talk_page_jobs SET status = 'processing' WHERE id = ?", jobID)
+	// 3. Mark job as processing. If this write fails the job is still
+	// 'queued'; skip it this round rather than edit untracked.
+	if !w.setJobStatus(jobID, "UPDATE talk_page_jobs SET status = 'processing' WHERE id = ?", jobID) {
+		return
+	}
 
 	// 4. Format templates (support multiple templates newline-separated or JSON array) and substitute dynamic parameters
 	templates := FormatTemplates(talkTemplateName)
 	if len(templates) == 0 {
-		_, _ = w.db.Exec("UPDATE talk_page_jobs SET status = 'done', processed_at = CURRENT_TIMESTAMP WHERE id = ?", jobID)
+		w.setJobStatus(jobID, "UPDATE talk_page_jobs SET status = 'done', processed_at = CURRENT_TIMESTAMP WHERE id = ?", jobID)
 		return
 	}
 
@@ -309,41 +324,34 @@ func (w *TalkQueueWorker) processNextJob() {
 	templates = SubstitutePlaceholders(templates, submitterUsername, title, contestName, currentYear)
 	templatesBlock := strings.Join(templates, "\n")
 
-	// 5. Determine Talk Page Title (MediaWiki canonical namespace Talk: resolves across all languages)
-	talkTitle := title
-	if !strings.HasPrefix(strings.ToLower(talkTitle), "talk:") && !strings.Contains(talkTitle, ":") {
-		talkTitle = "Talk:" + talkTitle
-	}
+	// 5. Determine Talk Page Title
+	talkTitle := TalkPageTitle(title)
 
 	// 6. Prepend templates to talk page via MediaWiki API, as the
-	// submitter. Enforce the 3-second rate limit first, so a Notify()
+	// editor. Enforce the 3-second rate limit first, so a Notify()
 	// wake-up right after a submission never edits too soon after
 	// the previous edit.
 	summary := GetTalkEditSummary(wikiLang, wikiURL, templates)
 	w.waitForRateLimit()
-	editErr := mwclient.PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oauthToken)
+	editErr := prependTemplates(wikiURL, talkTitle, templatesBlock, summary, oauthToken)
 	w.markEditAttempted()
 
 	// If edit returned 401/expired, try a refresh on the fly once
 	if editErr != nil && refreshToken != "" && w.cfg != nil &&
 		(strings.Contains(editErr.Error(), "401") || strings.Contains(strings.ToLower(editErr.Error()), "expired")) {
-		log.Printf("[TalkQueueWorker] Edit 401 unauthorized, attempting token refresh for submitter ID %d (%s)...", submitterUserID, submitterUsername)
-		newAccess, newRefresh, refErr := mwclient.RefreshAccessToken(w.cfg, refreshToken)
-		if refErr == nil {
-			oauthToken = newAccess
-			refreshToken = newRefresh
-			_, _ = w.db.Exec("UPDATE users SET oauth_access_token = ?, oauth_refresh_token = ? WHERE id = ?", newAccess, newRefresh, submitterUserID)
+		log.Printf("[TalkQueueWorker] Edit 401 unauthorized, attempting token refresh for user ID %d (%s)...", editorUserID, editorUsername)
+		if newAccess, _, ok := w.refreshUserToken(editorUserID, refreshToken); ok {
 			// Retry edit with refreshed token
 			w.waitForRateLimit()
-			editErr = mwclient.PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oauthToken)
+			editErr = prependTemplates(wikiURL, talkTitle, templatesBlock, summary, newAccess)
 			w.markEditAttempted()
 		}
 	}
 
 	if editErr == nil {
 		// Success!
-		log.Printf("[TalkQueueWorker] [Success] Added templates to %s on %s", talkTitle, wikiURL)
-		_, _ = w.db.Exec(`
+		log.Printf("[TalkQueueWorker] [Success] Added templates to %s on %s as %s", talkTitle, wikiURL, editorUsername)
+		w.setJobStatus(jobID, `
 			UPDATE talk_page_jobs
 			SET status = 'done', processed_at = CURRENT_TIMESTAMP, error = '', retry_after = NULL
 			WHERE id = ?
@@ -357,23 +365,95 @@ func (w *TalkQueueWorker) processNextJob() {
 
 		if nextAttempt >= 8 {
 			// After 8 attempts, mark as failed so organizers see it highlighted with error in UI
-			_, _ = w.db.Exec(`
+			w.setJobStatus(jobID, `
 				UPDATE talk_page_jobs
 				SET status = 'failed', attempts = ?, error = ?, processed_at = CURRENT_TIMESTAMP
 				WHERE id = ?
 			`, nextAttempt, errStr, jobID)
 		} else {
 			// Keep in queue and schedule retry with exponential backoff.
-			// retry_after is computed in Go, not with SQLite's
-			// datetime(), so it also works on MariaDB/MySQL.
-			retryAfter := time.Now().Add(time.Duration(backoffSec) * time.Second)
-			_, _ = w.db.Exec(`
+			w.setJobStatus(jobID, `
 				UPDATE talk_page_jobs
 				SET status = 'queued', attempts = ?, error = ?, retry_after = ?
 				WHERE id = ?
-			`, nextAttempt, errStr, retryAfter, jobID)
+			`, nextAttempt, errStr, sqlTime(time.Now().Add(time.Duration(backoffSec)*time.Second)), jobID)
 		}
 	}
+}
+
+// prependTemplates is the MediaWiki edit call; a variable so tests can
+// exercise the queue without network access.
+var prependTemplates = mwclient.PrependTemplatesToTalkPage
+
+// sqlTime formats t as a UTC "YYYY-MM-DD HH:MM:SS" string: the format
+// SQLite's CURRENT_TIMESTAMP and datetime() produce, and a literal
+// MariaDB/MySQL accept for DATETIME columns. Passing a time.Time
+// directly does not work with modernc.org/sqlite, which stores
+// time.Time.String() ("... +0600 +06 m=+300.0"): that compares wrongly
+// as text whenever the server's zone is not UTC.
+func sqlTime(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04:05")
+}
+
+// TalkPageTitle returns the talk page of an article title. Submitted
+// articles are main-namespace pages, so their talk page is always
+// "Talk:<title>" (the canonical name works on every language wiki),
+// even when the title itself contains a colon, e.g. "Star Wars: Andor".
+func TalkPageTitle(title string) string {
+	title = strings.TrimSpace(title)
+	if strings.HasPrefix(strings.ToLower(title), "talk:") {
+		return title
+	}
+	return "Talk:" + title
+}
+
+// authExpiredError is the job error shown when the editor's Wikimedia
+// session cannot be used. It must keep the "Wikimedia OAuth session
+// expired" prefix: startup recovery and the monitor UI match on it.
+func authExpiredError(username string) string {
+	if username == "" {
+		return "Wikimedia OAuth session expired. The user who submitted this article needs to log in to Feather again to authorize the talk page edit."
+	}
+	return fmt.Sprintf("Wikimedia OAuth session expired. %s needs to log in to Feather again to authorize the talk page edit.", username)
+}
+
+// refreshUserToken exchanges a refresh token for a new access token and
+// saves both to that user's row. When Wikimedia rejects the refresh
+// token itself (revoked, already used, consumer changed), the dead
+// token is cleared, so the user shows as needing to log in again
+// instead of every job being held forever behind a token that can
+// never work.
+func (w *TalkQueueWorker) refreshUserToken(userID int64, refreshToken string) (string, string, bool) {
+	newAccess, newRefresh, err := mwclient.RefreshAccessToken(w.cfg, refreshToken)
+	if err != nil {
+		log.Printf("[TalkQueueWorker] Token refresh failed for user ID %d: %v", userID, err)
+		if errors.Is(err, mwclient.ErrRefreshTokenRejected) {
+			_, _ = w.db.Exec("UPDATE users SET oauth_refresh_token = '' WHERE id = ? AND oauth_refresh_token = ?", userID, refreshToken)
+		}
+		return "", "", false
+	}
+	if _, err := w.db.Exec("UPDATE users SET oauth_access_token = ?, oauth_refresh_token = ? WHERE id = ?", newAccess, newRefresh, userID); err != nil {
+		log.Printf("[TalkQueueWorker] Could not save refreshed token for user ID %d: %v", userID, err)
+	} else {
+		log.Printf("[TalkQueueWorker] Refreshed OAuth token for user ID %d", userID)
+	}
+	return newAccess, newRefresh, true
+}
+
+// setJobStatus runs a job status UPDATE, retrying briefly on failure
+// (e.g. SQLITE_BUSY while a request handler holds the write lock).
+// The old code ignored these errors, which is how jobs got stranded in
+// 'processing'. Reports whether the write succeeded.
+func (w *TalkQueueWorker) setJobStatus(jobID int64, query string, args ...any) bool {
+	var err error
+	for attempt := 0; attempt < 5; attempt++ {
+		if _, err = w.db.Exec(query, args...); err == nil {
+			return true
+		}
+		time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
+	}
+	log.Printf("[TalkQueueWorker] Failed to update status of job %d: %v", jobID, err)
+	return false
 }
 
 // FormatTemplates parses raw template configuration (newline-delimited or JSON array) and wraps in {{...}}

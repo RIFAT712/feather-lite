@@ -25,6 +25,36 @@ type DB struct {
 	DBType string
 }
 
+// sqlitePragmas are applied by modernc.org/sqlite to EVERY connection it
+// opens. busy_timeout, synchronous, cache_size, mmap_size, temp_store
+// and wal_autocheckpoint are per-connection settings: running
+// "PRAGMA busy_timeout" once through db.Exec only configured whichever
+// pooled connection ran it, so the other connections (up to 25) failed
+// instantly with SQLITE_BUSY ("database is locked") whenever two writes
+// overlapped. The talk-page worker ignored those errors, which left
+// jobs stuck in 'processing' until the next restart.
+var sqlitePragmas = []string{
+	"busy_timeout(10000)",
+	"synchronous(NORMAL)",
+	"cache_size(-64000)",   // 64MB page cache
+	"mmap_size(268435456)", // 256MB memory-mapped I/O
+	"temp_store(MEMORY)",   // in-memory temp tables, sorting, aggregations
+	"wal_autocheckpoint(500)",
+}
+
+// sqliteDSN appends the per-connection pragmas to a SQLite path or DSN.
+func sqliteDSN(path string) string {
+	params := make([]string, 0, len(sqlitePragmas))
+	for _, p := range sqlitePragmas {
+		params = append(params, "_pragma="+p)
+	}
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return path + sep + strings.Join(params, "&")
+}
+
 func Connect(cfg *config.Config) (*DB, error) {
 	var db *sql.DB
 	var err error
@@ -55,7 +85,7 @@ func Connect(cfg *config.Config) (*DB, error) {
 			dbPath = filepath.ToSlash(dbPath)
 		}
 		log.Printf("[DB] Connecting to sqlite dbPath: %q", dbPath)
-		db, err = sql.Open("sqlite", dbPath)
+		db, err = sql.Open("sqlite", sqliteDSN(dbPath))
 		if err != nil {
 			return nil, fmt.Errorf("failed to open sqlite: %w", err)
 		}
@@ -64,12 +94,6 @@ func Connect(cfg *config.Config) (*DB, error) {
 		db.SetConnMaxLifetime(1 * time.Hour)
 
 		_, _ = db.Exec("PRAGMA journal_mode(WAL);")
-		_, _ = db.Exec("PRAGMA busy_timeout(10000);")
-		_, _ = db.Exec("PRAGMA synchronous(NORMAL);")
-		_, _ = db.Exec("PRAGMA cache_size = -64000;")  // 64MB memory page cache
-		_, _ = db.Exec("PRAGMA mmap_size = 268435456;") // 256MB memory-mapped I/O
-		_, _ = db.Exec("PRAGMA temp_store = MEMORY;")   // In-memory temp tables, sorting, aggregations
-		_, _ = db.Exec("PRAGMA wal_autocheckpoint(500);")
 		_, _ = db.Exec("PRAGMA wal_checkpoint(TRUNCATE);")
 	}
 
@@ -92,7 +116,9 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("ALTER TABLE contests ADD COLUMN parent_contest_id INTEGER REFERENCES contests(id) ON DELETE SET NULL;")
 	_, _ = db.Exec("ALTER TABLE contests ADD COLUMN distribute_jury_queue INTEGER NOT NULL DEFAULT 0;")
 	_, _ = db.Exec("ALTER TABLE contests ADD COLUMN onwiki_page_url TEXT;")
+	_, _ = db.Exec("ALTER TABLE contests ADD COLUMN pre_delete_status TEXT;")
 	_, _ = db.Exec("ALTER TABLE talk_page_jobs ADD COLUMN retry_after DATETIME;")
+	_, _ = db.Exec("ALTER TABLE talk_page_jobs ADD COLUMN requested_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL;")
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_review_requested INTEGER NOT NULL DEFAULT 0;")
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_review_note TEXT DEFAULT '';")
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_reviewed_at DATETIME;")

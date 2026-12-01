@@ -18,6 +18,7 @@ import (
 	"feather-backend/internal/config"
 	"feather-backend/internal/database"
 	"feather-backend/internal/handlers"
+	"feather-backend/internal/livecount"
 	"feather-backend/internal/worker"
 )
 
@@ -41,6 +42,10 @@ func main() {
 
 	talkQueue := worker.NewTalkQueueWorker(db.DB, cfg)
 	talkQueue.Start(ctx)
+
+	// Keep submitted articles' word/byte counts current from the
+	// Wikimedia edit stream while their contest runs.
+	livecount.New(db.DB).Start(ctx)
 
 	h := handlers.New(cfg, db, talkQueue)
 	go h.SyncUnverifiedUsers()

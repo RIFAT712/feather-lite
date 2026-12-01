@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -150,6 +151,12 @@ func ExchangeCodeForToken(cfg *config.Config, code string) (string, string, erro
 	return res.AccessToken, res.RefreshToken, nil
 }
 
+// ErrRefreshTokenRejected is wrapped by RefreshAccessToken when the
+// OAuth server answered and refused the refresh token itself (HTTP 400/
+// 401 or an OAuth error such as invalid_grant), as opposed to a network
+// failure. Such a token will never work again.
+var ErrRefreshTokenRejected = errors.New("refresh token rejected")
+
 func RefreshAccessToken(cfg *config.Config, refreshToken string) (string, string, error) {
 	if strings.TrimSpace(refreshToken) == "" {
 		return "", "", errors.New("empty refresh token")
@@ -175,6 +182,9 @@ func RefreshAccessToken(cfg *config.Config, refreshToken string) (string, string
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized {
+			return "", "", fmt.Errorf("%w: token refresh endpoint returned HTTP %d: %s", ErrRefreshTokenRejected, resp.StatusCode, string(body))
+		}
 		return "", "", fmt.Errorf("token refresh endpoint returned HTTP %d: %s", resp.StatusCode, string(body))
 	}
 
@@ -192,7 +202,7 @@ func RefreshAccessToken(cfg *config.Config, refreshToken string) (string, string
 	}
 
 	if res.Error != "" {
-		return "", "", fmt.Errorf("oauth refresh error: %s - %s", res.Error, res.ErrorDesc)
+		return "", "", fmt.Errorf("%w: oauth refresh error: %s - %s", ErrRefreshTokenRejected, res.Error, res.ErrorDesc)
 	}
 
 	if res.AccessToken == "" {
@@ -669,6 +679,20 @@ func FetchPagesBatch(wikiURL string, titles []string) (map[string]*PageInfo, err
 			defer func() { <-sem }()
 
 			info, err := FetchPageInfo(wikiURL, title)
+			// FetchPageInfo reads the FIRST revision (for creator and
+			// creation date), so its word/ref counts describe the page
+			// as it was created, while ByteSize is the current length.
+			// Count words and refs on the current revision, which is
+			// what min_words/min_refs and the leaderboard are about.
+			if err == nil && info != nil && info.Exists {
+				if latest, lerr := FetchLatestPageMetrics(wikiURL, title); lerr == nil && latest != nil && latest.Exists {
+					info.WordCount = latest.WordCount
+					info.RefCount = latest.RefCount
+					info.ByteSize = latest.ByteSize
+					info.IsRedirect = latest.IsRedirect
+					info.IsDisambig = info.IsDisambig || latest.IsDisambig
+				}
+			}
 			mu.Lock()
 			if err != nil {
 				results[title] = &PageInfo{Title: title, Exists: false}
@@ -1232,31 +1256,16 @@ func FetchPageWikitext(wikiURL, title, oauthToken string) (string, bool, error) 
 }
 
 // PrependTemplatesToTalkPage prepends the given templates to the talk page, skipping any already present.
+// It uses the edit API's prependtext, so MediaWiki inserts the templates
+// into the current revision itself: a talk-page edit made by someone
+// between our read and our write is never overwritten.
 func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oauthToken string) error {
 	existingWikitext, _, err := FetchPageWikitext(wikiURL, talkTitle, oauthToken)
 	if err != nil {
 		return fmt.Errorf("failed checking talk page: %w", err)
 	}
 
-	// Parse individual template names from block to check for duplicates
-	var linesToAdd []string
-	for _, line := range strings.Split(templatesBlock, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		// Extract core template name: e.g. "{{Wiki Loves Earth}}" -> "Wiki Loves Earth", or "{{WLE|2026}}" -> "WLE"
-		coreName := strings.Trim(trimmed, "{}")
-		coreName = strings.TrimSpace(coreName)
-		templateName := coreName
-		if pipeIdx := strings.Index(templateName, "|"); pipeIdx != -1 {
-			templateName = strings.TrimSpace(templateName[:pipeIdx])
-		}
-		if templateName != "" && !strings.Contains(strings.ToLower(existingWikitext), strings.ToLower(templateName)) {
-			linesToAdd = append(linesToAdd, trimmed)
-		}
-	}
-
+	linesToAdd := MissingTemplates(existingWikitext, templatesBlock)
 	if len(linesToAdd) == 0 {
 		// All templates already exist on the talk page
 		return nil
@@ -1267,13 +1276,11 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 		return fmt.Errorf("failed fetching edit token: %w", err)
 	}
 
-	newContent := strings.Join(linesToAdd, "\n") + "\n\n" + existingWikitext
-
 	apiURL := fmt.Sprintf("%s/w/api.php", strings.TrimRight(wikiURL, "/"))
 	form := url.Values{}
 	form.Set("action", "edit")
 	form.Set("title", talkTitle)
-	form.Set("text", strings.TrimSpace(newContent))
+	form.Set("prependtext", strings.Join(linesToAdd, "\n")+"\n")
 	form.Set("summary", summary)
 	form.Set("token", csrfToken)
 	form.Set("bot", "1")
@@ -1296,6 +1303,10 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusUnauthorized {
+		return errors.New("wikimedia oauth token expired or invalid (HTTP 401)")
+	}
+
 	var editRes struct {
 		Edit struct {
 			Result   string `json:"result"`
@@ -1311,7 +1322,7 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&editRes); err != nil {
-		return fmt.Errorf("failed to decode edit response: %w", err)
+		return fmt.Errorf("failed to decode edit response (HTTP %d): %w", resp.StatusCode, err)
 	}
 	if editRes.Error.Code != "" {
 		return fmt.Errorf("mediawiki edit error: %s (%s)", editRes.Error.Info, editRes.Error.Code)
@@ -1323,3 +1334,37 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	return nil
 }
 
+// MissingTemplates returns the template lines of templatesBlock (one
+// "{{Name|...}}" per line) that are not yet transcluded in wikitext.
+// A template counts as present when "{{Name" is followed by "|", "}"
+// or whitespace, ignoring case, "_" vs " " and a "Template:"-style
+// prefix. The old check looked for the bare name anywhere in the page,
+// so a template named e.g. "WLE" was skipped whenever "WLE" appeared in
+// any discussion text.
+func MissingTemplates(wikitext, templatesBlock string) []string {
+	normalize := func(s string) string {
+		return strings.ToLower(strings.ReplaceAll(s, "_", " "))
+	}
+	page := normalize(wikitext)
+
+	var missing []string
+	for _, line := range strings.Split(templatesBlock, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		name := strings.TrimSpace(strings.Trim(trimmed, "{}"))
+		if i := strings.Index(name, "|"); i != -1 {
+			name = strings.TrimSpace(name[:i])
+		}
+		if name == "" {
+			continue
+		}
+		pattern := `\{\{\s*(?:[^{}|:]+:\s*)?` + regexp.QuoteMeta(normalize(name)) + `\s*(?:\||\}|$)`
+		if re, err := regexp.Compile(pattern); err == nil && re.MatchString(page) {
+			continue
+		}
+		missing = append(missing, trimmed)
+	}
+	return missing
+}

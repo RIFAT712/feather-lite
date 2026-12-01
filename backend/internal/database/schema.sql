@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS contests (
     add_talk_template INTEGER NOT NULL DEFAULT 0,
     talk_template_name TEXT DEFAULT '',
     onwiki_page_url TEXT DEFAULT '',
+    pre_delete_status TEXT,
     distribute_jury_queue INTEGER NOT NULL DEFAULT 0,
     is_umbrella INTEGER NOT NULL DEFAULT 0,
     parent_contest_id INTEGER REFERENCES contests(id) ON DELETE SET NULL,
@@ -113,7 +114,8 @@ CREATE TABLE IF NOT EXISTS talk_page_jobs (
     error TEXT DEFAULT '',
     retry_after DATETIME,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    processed_at DATETIME
+    processed_at DATETIME,
+    requested_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS notifications (

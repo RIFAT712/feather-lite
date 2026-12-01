@@ -114,6 +114,10 @@ type TalkPageJob struct {
 	RetryAfter  *time.Time `json:"retry_after,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	ProcessedAt *time.Time `json:"processed_at,omitempty"`
+	// RequestedByID is the user whose Wikimedia account makes the talk
+	// page edit: the participant for their own submission, or the
+	// organizer who submitted on someone's behalf. 0 = the submitter.
+	RequestedByID int64 `json:"-"`
 }
 
 type KeysetPaginationResult struct {

@@ -23,6 +23,16 @@ var schemaSQL string
 type DB struct {
 	*sql.DB
 	DBType string
+	unlock func() // releases the single-writer lock (SQLite files)
+}
+
+// Close closes the pool, then releases the single-writer lock.
+func (d *DB) Close() error {
+	err := d.DB.Close()
+	if d.unlock != nil {
+		d.unlock()
+	}
+	return err
 }
 
 // sqlitePragmas are applied by modernc.org/sqlite to EVERY connection it
@@ -37,7 +47,7 @@ var sqlitePragmas = []string{
 	"busy_timeout(10000)",
 	"synchronous(NORMAL)",
 	"cache_size(-64000)",   // 64MB page cache
-	"mmap_size(268435456)", // 256MB memory-mapped I/O
+	"mmap_size(0)",         // no memory-mapped I/O: the production file is on NFS
 	"temp_store(MEMORY)",   // in-memory temp tables, sorting, aggregations
 	"wal_autocheckpoint(500)",
 }
@@ -58,6 +68,7 @@ func sqliteDSN(path string) string {
 func Connect(cfg *config.Config) (*DB, error) {
 	var db *sql.DB
 	var err error
+	unlock := func() {}
 
 	if cfg.DBType == "mysql" {
 		db, err = sql.Open("mysql", cfg.DatabaseURL)
@@ -85,8 +96,12 @@ func Connect(cfg *config.Config) (*DB, error) {
 			dbPath = filepath.ToSlash(dbPath)
 		}
 		log.Printf("[DB] Connecting to sqlite dbPath: %q", dbPath)
+		if dbPath != ":memory:" && !strings.HasPrefix(dbPath, "file:") && os.Getenv("FEATHER_DB_LOCK") != "0" {
+			unlock = acquireWriterLock(dbPath, 3*time.Minute)
+		}
 		db, err = sql.Open("sqlite", sqliteDSN(dbPath))
 		if err != nil {
+			unlock()
 			return nil, fmt.Errorf("failed to open sqlite: %w", err)
 		}
 		db.SetMaxOpenConns(25)
@@ -98,6 +113,7 @@ func Connect(cfg *config.Config) (*DB, error) {
 	}
 
 	if err := db.Ping(); err != nil {
+		unlock()
 		return nil, fmt.Errorf("database ping failed: %w", err)
 	}
 
@@ -238,7 +254,16 @@ func Connect(cfg *config.Config) (*DB, error) {
 		}()
 	}
 
-	return &DB{DB: db, DBType: cfg.DBType}, nil
+	if cfg.DBType != "mysql" {
+		// Early warning for a damaged file (cheap; stops at the first problem).
+		var check string
+		if err := db.QueryRow("PRAGMA quick_check(1)").Scan(&check); err != nil || check != "ok" {
+			log.Printf("[DB] ALERT: SQLite quick_check failed (%q, %v). The database file is damaged; "+
+				"stop the webservice and rebuild it with scripts/repair_sqlite.py.", check, err)
+		}
+	}
+
+	return &DB{DB: db, DBType: cfg.DBType, unlock: unlock}, nil
 }
 
 func ParseFlexTime(s string) *time.Time {

@@ -27,6 +27,34 @@ type TalkQueueWorker struct {
 	// when it wakes up immediately on a new submission.
 	lastEditMu sync.Mutex
 	lastEditAt time.Time
+
+	// Circuit breaker for database errors (only touched by the worker
+	// goroutine). A job whose status cannot be written is parked so it
+	// does not stay at the head of the queue and starve every other job;
+	// repeated failures pause the whole worker.
+	parked      map[int64]time.Time // job id -> parked until
+	dbErrStreak int
+	pausedUntil time.Time
+	lastAlarmAt time.Time
+	now         func() time.Time // time source (tests)
+}
+
+const (
+	parkDuration   = 15 * time.Minute // how long a job whose status write failed is skipped
+	pauseAfterErrs = 3                // consecutive database failures before pausing the worker
+	pauseDuration  = 5 * time.Minute
+	alarmEvery     = 10 * time.Minute // throttle for the corruption alarm log line
+)
+
+// isCorruptionError reports whether err is SQLite reporting a damaged
+// database file (SQLITE_CORRUPT, e.g. "database disk image is malformed
+// (779)"). Retrying such a write can never succeed.
+func isCorruptionError(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "malformed") || strings.Contains(s, "corrupt")
 }
 
 // maxAuthHolds is how many times a job may be held for an expired
@@ -62,6 +90,8 @@ func NewTalkQueueWorker(db *sql.DB, cfg *config.Config) *TalkQueueWorker {
 		db:       db,
 		cfg:      cfg,
 		notifyCh: make(chan struct{}, 100),
+		parked:   map[int64]time.Time{},
+		now:      time.Now,
 	}
 }
 
@@ -186,6 +216,22 @@ func (w *TalkQueueWorker) processNextJob() {
 	if w.db == nil {
 		return
 	}
+	now := w.now()
+	if now.Before(w.pausedUntil) {
+		return // circuit breaker open: the database keeps failing
+	}
+	var parkedIDs []any
+	for id, until := range w.parked {
+		if now.After(until) {
+			delete(w.parked, id)
+		} else {
+			parkedIDs = append(parkedIDs, id)
+		}
+	}
+	skipParked := ""
+	if len(parkedIDs) > 0 {
+		skipParked = "AND q.id NOT IN (?" + strings.Repeat(", ?", len(parkedIDs)-1) + ")"
+	}
 
 	// 0. Only this goroutine ever moves a job to 'processing', and it
 	// always moves it on before returning. Any job still 'processing'
@@ -223,9 +269,10 @@ func (w *TalkQueueWorker) processNextJob() {
 		LEFT JOIN users u ON u.id = COALESCE(q.requested_by_id, a.submitter_id)
 		WHERE q.status = 'queued' AND c.status != 'deleted'
 		  AND (q.retry_after IS NULL OR q.retry_after <= ?)
+		  `+skipParked+`
 		ORDER BY q.attempts ASC, q.id ASC
 		LIMIT 1
-	`, sqlTime(time.Now()))
+	`, append([]any{sqlTime(now)}, parkedIDs...)...)
 
 	var (
 		jobID             int64
@@ -260,6 +307,7 @@ func (w *TalkQueueWorker) processNextJob() {
 	}
 	if err != nil {
 		log.Printf("[TalkQueueWorker] Error querying queue: %v", err)
+		w.noteDBFailure(0, err)
 		return
 	}
 
@@ -448,12 +496,42 @@ func (w *TalkQueueWorker) setJobStatus(jobID int64, query string, args ...any) b
 	var err error
 	for attempt := 0; attempt < 5; attempt++ {
 		if _, err = w.db.Exec(query, args...); err == nil {
+			w.dbErrStreak = 0
 			return true
+		}
+		if isCorruptionError(err) {
+			break // a damaged file never accepts the write; don't retry
 		}
 		time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
 	}
 	log.Printf("[TalkQueueWorker] Failed to update status of job %d: %v", jobID, err)
+	w.noteDBFailure(jobID, err)
 	return false
+}
+
+// noteDBFailure is the circuit breaker. The job whose status could not be
+// stored is parked for parkDuration: its attempts/retry_after were not
+// saved, so it would otherwise be picked again on the next 3-second tick
+// forever and block every job behind it (this is what happened with
+// "database disk image is malformed (779)" on 1 Dec 2026). After
+// pauseAfterErrs consecutive failures the worker pauses for pauseDuration.
+// A corrupt database gets one loud, throttled alarm instead of log spam.
+func (w *TalkQueueWorker) noteDBFailure(jobID int64, err error) {
+	now := w.now()
+	if jobID > 0 {
+		w.parked[jobID] = now.Add(parkDuration)
+	}
+	w.dbErrStreak++
+	if isCorruptionError(err) && now.Sub(w.lastAlarmAt) >= alarmEvery {
+		w.lastAlarmAt = now
+		log.Printf("[TalkQueueWorker] ALERT: the database file is corrupt (%v). Talk page jobs cannot be saved. "+
+			"Stop the webservice and rebuild the database with scripts/repair_sqlite.py (see AGENTS.md).", err)
+	}
+	if w.dbErrStreak >= pauseAfterErrs {
+		w.pausedUntil = now.Add(pauseDuration)
+		w.dbErrStreak = 0
+		log.Printf("[TalkQueueWorker] %d database failures in a row; pausing the queue for %s", pauseAfterErrs, pauseDuration)
+	}
 }
 
 // FormatTemplates parses raw template configuration (newline-delimited or JSON array) and wraps in {{...}}

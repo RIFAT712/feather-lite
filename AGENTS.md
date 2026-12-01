@@ -330,6 +330,23 @@ All agents modifying code in this repository must uphold the following rules:
 * **Times as SQL parameters:** `modernc.org/sqlite` stores a `time.Time` parameter as `t.String()` (`2026-12-01 10:00:00 +0600 +06 m=+1.2`), which compares wrongly as text against `CURRENT_TIMESTAMP` and leaves monotonic-clock junk. Pass UTC strings for anything compared in SQL.
 * **Schema changes** are additive only: add the column to `schema.sql` and a guarded `ALTER TABLE ... ADD COLUMN` in `database.Connect`.
 * **Tests on `:memory:`** must call `db.SetMaxOpenConns(1)`; every pooled connection to `:memory:` is a separate empty database.
+* **One writer process only.** The production file is on NFS, and two processes writing one WAL-mode SQLite file from different hosts can corrupt it. A webservice restart can briefly run the old and new pod together. `database.Connect` takes an exclusive flock on `<db>.lock` (`writerlock_unix.go`), so a new process waits for the old one to exit (up to 3 min; set `FEATHER_DB_LOCK=0` to disable). Look for `[DB] Acquired single-writer lock` in the logs. Memory-mapped I/O is off (`mmap_size(0)`). Startup runs `PRAGMA quick_check(1)` and logs `[DB] ALERT` when the file is damaged.
+* **Worker circuit breaker:** when a job's status write fails, the job is parked for 15 min so the rest of the queue keeps moving. After 3 database failures in a row the worker pauses for 5 min. A corrupt file logs `[TalkQueueWorker] ALERT: the database file is corrupt` (throttled). Never let a failed write leave a job eligible on the next tick.
+
+### N.1 Database corruption runbook (`database disk image is malformed`)
+Signs: `[TalkQueueWorker] ALERT ... corrupt`, `[DB] ALERT: SQLite quick_check failed`, or `malformed (779)` errors. Recovery is `scripts/repair_sqlite.py`, which rebuilds every table through the table B-tree into a fresh verified file and never modifies the source. As `tools.feather`:
+```bash
+cd /data/project/feather
+toolforge webservice stop
+python3 -c "import sqlite3; c=sqlite3.connect('file:feather.db?mode=ro', uri=True); print(c.execute('PRAGMA integrity_check(20)').fetchall())"   # confirm the damage
+python3 ~/feather-lite/scripts/repair_sqlite.py feather.db feather-repaired.db   # or wherever the repo checkout / a copy of the script is
+# Only if it prints "REBUILT OK": keep the damaged files, then swap
+mkdir -p corrupt-$(date +%Y%m%d-%H%M) && mv feather.db feather.db-wal feather.db-shm corrupt-$(date +%Y%m%d-%H%M)/ 2>/dev/null
+mv feather-repaired.db feather.db
+toolforge webservice start
+toolforge webservice logs | grep -E "DB\]|ALERT|TalkQueueWorker" | tail -20
+```
+Afterwards, organizers press "Enqueue missing" in the Talk Queue Monitor to recreate any lost `talk_page_jobs` rows (the script lists lost row ids), and users whose sessions expired log in again. Long term, moving to ToolsDB/MariaDB (`DB_TYPE=mysql`) removes this failure mode. That needs a schema port and an SQL audit (e.g. `ON CONFLICT`, derived-table aliases), and must not be done during an outage.
 
 ### O. Auth, Roles & Security Invariants
 * **Session secret:** sessions are HS256 JWTs signed with `SESSION_SECRET` (set on Toolforge). When it is unset outside local dev, `config.Load` generates a random key and keeps it in `.feather_session_secret` beside the database. Never reintroduce a hard-coded fallback key.

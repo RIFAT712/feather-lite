@@ -403,7 +403,8 @@ func (h *Handler) GetElevatedUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 1. Fetch from database
-	rows, err := h.db.Query("SELECT wiki_username, role FROM users WHERE role IN ('owner', 'admin')")
+	// Every role a UserBadge displays, so badges need no per-user lookups.
+	rows, err := h.db.Query("SELECT wiki_username, role FROM users WHERE role IN ('owner', 'admin', 'steward')")
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {

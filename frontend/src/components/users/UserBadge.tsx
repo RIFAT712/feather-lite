@@ -26,7 +26,7 @@ function listContainsUsername(list: string[] | undefined, username: string | nul
 }
 
 export function useElevatedRoles() {
-  const { data: elevatedUsers = {} } = useQuery<Record<string, "owner" | "admin" | "steward">>({
+  const { data: elevatedUsers = {}, isError } = useQuery<Record<string, "owner" | "admin" | "steward">>({
     queryKey: ["elevatedUsers"],
     queryFn: fetchElevatedUsers,
     staleTime: 5 * 60 * 1000,
@@ -43,7 +43,7 @@ export function useElevatedRoles() {
     return null;
   };
 
-  return { elevatedUsers, getRole };
+  return { elevatedUsers, getRole, elevatedFailed: isError };
 }
 
 export default function UserBadge({
@@ -55,16 +55,20 @@ export default function UserBadge({
   className = "",
 }: UserBadgeProps) {
   const { t } = useI18n();
-  const { getRole } = useElevatedRoles();
+  const { getRole, elevatedFailed } = useElevatedRoles();
 
   const knownRole =
     role === "owner" || role === "admin" || role === "steward" ? role : getRole(username);
 
-  // If role is not yet known from props or elevatedUsers, dynamically query backend
+  // The elevated-users list (one request for the whole page) holds every role
+  // this badge displays (owner/admin/steward). Asking the backend per user
+  // made one extra request per badge, 50 on a large contest dashboard, and
+  // fired for every badge while the list was still loading. Only fall back
+  // to the per-user lookup if the list could not be loaded.
   const { data: dynamicRole } = useQuery<string | null>({
     queryKey: ["userRole", username?.toLowerCase()],
     queryFn: () => (username ? fetchUserRole(username) : Promise.resolve(null)),
-    enabled: !!username && !knownRole,
+    enabled: !!username && !knownRole && elevatedFailed,
     staleTime: 10 * 60 * 1000,
   });
 

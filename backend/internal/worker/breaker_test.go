@@ -88,3 +88,35 @@ func itoa(n int64) string {
 	}
 	return string(b)
 }
+
+// An ended contest's large backlog must not delay a running contest's jobs.
+func TestActiveContestJobsGoFirst(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, valid, "", "submitter") // contest 'q1', status active, older job
+	calls := stubEdits(t, nil)
+	var activeContest int64
+	_ = f.db.QueryRow(`SELECT contest_id FROM talk_page_jobs`).Scan(&activeContest)
+
+	res, err := f.db.Exec(`INSERT INTO contests (code, name, wiki_url, wiki_lang, start_date, end_date, status, add_talk_template, talk_template_name, created_by_id)
+		VALUES ('old', 'Old Contest', 'https://bn.wiktionary.org', 'bn', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'ended', 1, 'Old', ?)`, f.organizerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended, _ := res.LastInsertId()
+	// Make the ended contest's backlog OLDER (lower ids) than the active job.
+	if _, err := f.db.Exec(`UPDATE talk_page_jobs SET id = 1000`); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		r, _ := f.db.Exec(`INSERT INTO articles (contest_id, title, submitter_id, status) VALUES (?, ?, ?, 'pending')`, ended, "Old"+itoa(int64(i)), f.submitterID)
+		aid, _ := r.LastInsertId()
+		if _, err := f.db.Exec(`INSERT INTO talk_page_jobs (id, contest_id, article_id, title, status, attempts, error) VALUES (?, ?, ?, ?, 'queued', 0, '')`, int64(i+1), ended, aid, "Old"+itoa(int64(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f.w.processNextJob()
+	if len(*calls) != 1 || (*calls)[0].title != "Talk:Star Wars: Andor" {
+		t.Fatalf("first edit went to %v, want the active contest's job", *calls)
+	}
+}

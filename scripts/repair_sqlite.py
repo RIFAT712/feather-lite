@@ -76,8 +76,13 @@ def read_table(conn, table):
     select = "SELECT rowid, " + ", ".join(quote(c) for c in cols) + f" FROM {quote(table)}"
     rows, note = {}, "full scan ok"
     try:
+        dups = []
         for r in conn.execute(select):
-            rows[r[0]] = r[1:]
+            if r[0] in rows and rows[r[0]] != r[1:]:
+                dups.append(r[0])
+            rows[r[0]] = r[1:]  # a damaged page can hold a stale and a newer copy; the later one wins
+        if dups:
+            note = f"rowids seen twice with different content, kept the later copy: {sorted(set(dups))[:20]}"
         return rows, [], note
     except sqlite3.DatabaseError as e:
         note = f"full scan stopped after {len(rows)} rows ({e}); falling back to rowid lookups"

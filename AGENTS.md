@@ -131,13 +131,16 @@ Feather is deployed to Wikimedia Cloud Services (Toolforge) under tool `feather`
 * **Toolforge envvars** (`toolforge envvars list`): `DATABASE_URL`, `OAUTH_CALLBACK_URL`, `OWNER_USERNAME`, `SESSION_SECRET`, `WIKIMEDIA_CLIENT_ID`, `WIKIMEDIA_CLIENT_SECRET`, plus ToolsDB/replica credentials.
 * **Toolforge Build & Deploy** (run as `tools.feather` after `become feather`):
   ```bash
-  # 0. Back up the live database first (SQLite online backup, safe while running)
-  mkdir -p /data/project/feather/backup && python3 -c "import sqlite3,time; s=sqlite3.connect('/data/project/feather/feather.db'); d=sqlite3.connect('/data/project/feather/backup/feather-'+time.strftime('%Y%m%d-%H%M')+'.db'); s.backup(d); d.close(); print('backup ok')"
-
-  # 1. Build from GitHub main, then restart
+  # 1. Build from GitHub main (the site keeps running meanwhile)
   toolforge build start https://github.com/RIFAT712/feather-lite.git
   toolforge build logs
-  toolforge webservice restart
+
+  # 2. Stop, back up the database files, start. Use stop + start, never `restart`:
+  #    the deployment is RollingUpdate, so `restart` runs the old and new pod side by side.
+  cd /data/project/feather
+  toolforge webservice stop && until [ -z "$(kubectl get pods --no-headers 2>/dev/null)" ]; do sleep 2; done
+  T=$(date -u +%Y%m%d-%H%M); mkdir -p backup/$T && cp -p feather.db feather.db-wal feather.db-shm backup/$T/ 2>/dev/null; ls -la backup/$T
+  toolforge webservice buildservice start --mount=all
 
   # 2. Verify startup and diagnose requests
   toolforge webservice logs | grep -E "DB\]|LiveCount|TalkQueueWorker|listening|panic"
@@ -322,6 +325,7 @@ All agents modifying code in this repository must uphold the following rules:
 * **No stranded jobs:** only the worker goroutine sets `processing`, and it re-queues any leftover `processing` job at the start of each run. All job status writes go through `setJobStatus` (checked and retried). Never ignore an UPDATE error in the worker.
 * **Talk title:** always `worker.TalkPageTitle(title)` (`Talk:` + title, even when the title contains a colon).
 * **Edits** use the edit API's `prependtext` (never resend the whole page), and `mwclient.MissingTemplates` skips templates already transcluded.
+* **Order:** jobs of `active` contests go first, then `attempts ASC, id ASC`. An ended contest's backlog (29k jobs for `86be15` on 1 Dec 2026) must never delay a running contest.
 * **Times:** store and compare `retry_after` with `sqlTime(t)` (UTC `YYYY-MM-DD HH:MM:SS`), never a raw `time.Time` parameter (see N).
 
 ### N. SQLite & Database Rules (production is SQLite)
@@ -330,6 +334,7 @@ All agents modifying code in this repository must uphold the following rules:
 * **Times as SQL parameters:** `modernc.org/sqlite` stores a `time.Time` parameter as `t.String()` (`2026-12-01 10:00:00 +0600 +06 m=+1.2`), which compares wrongly as text against `CURRENT_TIMESTAMP` and leaves monotonic-clock junk. Pass UTC strings for anything compared in SQL.
 * **Schema changes** are additive only: add the column to `schema.sql` and a guarded `ALTER TABLE ... ADD COLUMN` in `database.Connect`.
 * **Tests on `:memory:`** must call `db.SetMaxOpenConns(1)`; every pooled connection to `:memory:` is a separate empty database.
+* **Never open the live database from the bastion while the webservice runs.** The bastion is a different host from the pod, and WAL mode cannot be shared across hosts over NFS: it fails with `disk I/O error` or, worse, corrupts the file. Read data through the API, or stop the webservice first (`kubectl get pods` must be empty). Never run `sqlite3.connect(...)` or `.backup()` against `/data/project/feather/feather.db` while it is up.
 * **One writer process only.** The production file is on NFS, and two processes writing one WAL-mode SQLite file from different hosts can corrupt it. A webservice restart can briefly run the old and new pod together. `database.Connect` takes an exclusive flock on `<db>.lock` (`writerlock_unix.go`), so a new process waits for the old one to exit (up to 3 min; set `FEATHER_DB_LOCK=0` to disable). Look for `[DB] Acquired single-writer lock` in the logs. Memory-mapped I/O is off (`mmap_size(0)`). Startup runs `PRAGMA quick_check(1)` and logs `[DB] ALERT` when the file is damaged.
 * **Worker circuit breaker:** when a job's status write fails, the job is parked for 15 min so the rest of the queue keeps moving. After 3 database failures in a row the worker pauses for 5 min. A corrupt file logs `[TalkQueueWorker] ALERT: the database file is corrupt` (throttled). Never let a failed write leave a job eligible on the next tick.
 
@@ -338,14 +343,16 @@ Signs: `[TalkQueueWorker] ALERT ... corrupt`, `[DB] ALERT: SQLite quick_check fa
 ```bash
 cd /data/project/feather
 toolforge webservice stop
+until [ -z "$(kubectl get pods --no-headers 2>/dev/null)" ]; do sleep 2; done   # nothing may touch the file while we work
 python3 -c "import sqlite3; c=sqlite3.connect('file:feather.db?mode=ro', uri=True); print(c.execute('PRAGMA integrity_check(20)').fetchall())"   # confirm the damage
 python3 ~/feather-lite/scripts/repair_sqlite.py feather.db feather-repaired.db   # or wherever the repo checkout / a copy of the script is
 # Only if it prints "REBUILT OK": keep the damaged files, then swap
 mkdir -p corrupt-$(date +%Y%m%d-%H%M) && mv feather.db feather.db-wal feather.db-shm corrupt-$(date +%Y%m%d-%H%M)/ 2>/dev/null
 mv feather-repaired.db feather.db
-toolforge webservice start
+toolforge webservice buildservice start --mount=all
 toolforge webservice logs | grep -E "DB\]|ALERT|TalkQueueWorker" | tail -20
 ```
+The repair keeps the last copy of a row whose rowid appears twice on a damaged page. Check the script's output and, if needed, compare against the moved originals (on 1 Dec 2026 two talk jobs had a stale `queued` copy next to the real `done` copy; the `done` copies were kept). The 1 Dec 2026 repair found the damage already in the 08:30 backup, dating it to around 26 Nov 16:19 UTC.
 Afterwards, organizers press "Enqueue missing" in the Talk Queue Monitor to recreate any lost `talk_page_jobs` rows (the script lists lost row ids), and users whose sessions expired log in again. Long term, moving to ToolsDB/MariaDB (`DB_TYPE=mysql`) removes this failure mode. That needs a schema port and an SQL audit (e.g. `ON CONFLICT`, derived-table aliases), and must not be done during an outage.
 
 ### O. Auth, Roles & Security Invariants

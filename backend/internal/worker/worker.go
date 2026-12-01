@@ -245,8 +245,11 @@ func (w *TalkQueueWorker) processNextJob() {
 		}
 	}
 
-	// 1. Fetch the oldest queued job that is eligible for retry (retry_after is past or null)
-	// Order by attempts ASC first so failed jobs do not starve fresh jobs, then id ASC
+	// 1. Fetch the oldest queued job that is eligible for retry (retry_after is past or null).
+	// Jobs of active contests go first: a finished contest's backlog
+	// (29k jobs for an ended contest on 1 Dec 2026) must not delay the
+	// talk templates of contests that are running now. Then attempts ASC,
+	// so retried jobs do not starve fresh ones, then id ASC.
 	//
 	// The talk-page edit is made with the OAuth token of the user who
 	// caused the job (q.requested_by_id: the participant submitting
@@ -270,7 +273,7 @@ func (w *TalkQueueWorker) processNextJob() {
 		WHERE q.status = 'queued' AND c.status != 'deleted'
 		  AND (q.retry_after IS NULL OR q.retry_after <= ?)
 		  `+skipParked+`
-		ORDER BY q.attempts ASC, q.id ASC
+		ORDER BY CASE WHEN c.status = 'active' THEN 0 ELSE 1 END, q.attempts ASC, q.id ASC
 		LIMIT 1
 	`, append([]any{sqlTime(now)}, parkedIDs...)...)
 

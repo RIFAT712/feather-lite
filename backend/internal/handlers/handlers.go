@@ -4646,25 +4646,33 @@ func (h *Handler) GetTalkQueue(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 3. Check if OAuth token is valid for this contest or fallback
-	var token, refreshToken string
-	_ = h.db.QueryRow(`
+	// 3. Check if the SUBMITTERS' OAuth tokens are valid for the
+	// queued jobs in this contest. Talk-page edits are made as the
+	// submitter, so the contest creator's token says nothing about
+	// whether the queue can drain; check each queued job's submitter
+	// instead. auth_valid is false if any queued job's submitter has
+	// no token, or an expired token with no refresh token.
+	authValid := true
+	tokenRows, tokenErr := h.db.Query(`
 		SELECT COALESCE(u.oauth_access_token, ''), COALESCE(u.oauth_refresh_token, '')
-		FROM contests c
-		LEFT JOIN users u ON c.created_by_id = u.id
-		WHERE c.id = ?
-	`, contestID).Scan(&token, &refreshToken)
-
-	if token == "" || (mwclient.IsTokenExpired(token) && refreshToken == "") {
-		_ = h.db.QueryRow(`
-			SELECT COALESCE(oauth_access_token, ''), COALESCE(oauth_refresh_token, '')
-			FROM users
-			WHERE oauth_access_token IS NOT NULL AND oauth_access_token != ''
-			ORDER BY CASE WHEN role = 'owner' THEN 0 ELSE 1 END, id DESC
-			LIMIT 1
-		`).Scan(&token, &refreshToken)
+		FROM talk_page_jobs q
+		JOIN articles a ON q.article_id = a.id
+		LEFT JOIN users u ON a.submitter_id = u.id
+		WHERE q.contest_id = ? AND q.status IN ('queued', 'processing')
+	`, contestID)
+	if tokenErr == nil {
+		defer tokenRows.Close()
+		for tokenRows.Next() {
+			var token, refreshToken string
+			if err := tokenRows.Scan(&token, &refreshToken); err != nil {
+				continue
+			}
+			if token == "" || (mwclient.IsTokenExpired(token) && refreshToken == "") {
+				authValid = false
+				break
+			}
+		}
 	}
-	authValid := (token != "" && (!mwclient.IsTokenExpired(token) || refreshToken != ""))
 
 	jsonResponse(w, http.StatusOK, map[string]any{
 		"enabled":            addTalkTemplate == 1,

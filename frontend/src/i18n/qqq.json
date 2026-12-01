@@ -172,7 +172,7 @@
     "feather-talk-queue-move-down": "Accessible button label to move a template down in order.",
     "feather-talk-queue-delete": "Accessible button label to delete a template.",
     "feather-talk-queue-auth-expired-title": "Warning banner title displayed when Wikimedia OAuth access token for talk page edits has expired.",
-    "feather-talk-queue-auth-expired-desc": "Warning message explaining that the organizer needs to re-authorize via Wikimedia OAuth to resume talk page automated edits.",
+    "feather-talk-queue-auth-expired-desc": "Warning message explaining that the submitter needs to re-authorize via Wikimedia OAuth to resume talk page automated edits, because edits are made as the submitter.",
     "feather-talk-queue-auth-renew-btn": "Button label directing the user to Wikimedia OAuth login to renew the session.",
     "feather-talk-queue-edit-summary": "MediaWiki edit summary used when automated talk page templates are added. Parameter $1 is the list of added templates. Do not translate the tool name Feather.",
     "feather-create-submit-btn": "Button label to submit contest creation form.",

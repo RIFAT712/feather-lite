@@ -32,6 +32,7 @@ Welcome to **Feather** (`feather-lite`). This document outlines the system archi
 │   │   ├── handlers/              # Chi HTTP endpoints (auth, contests, articles, review, admin)
 │   │   ├── models/                # Domain models, DTOs, and KeysetPaginationResult
 │   │   ├── mwclient/              # Real MediaWiki Action API & OAuth 2.0 client
+│   │   ├── livecount/             # EventStreams watcher: keeps word/byte counts current
 │   │   ├── wikitext/              # Wikitext cleaner and Unicode word count engine
 │   │   └── worker/                # Throttled talk-page queue worker (1 edit / 3s)
 │   ├── go.mod                     # Go module definitions
@@ -73,7 +74,7 @@ Welcome to **Feather** (`feather-lite`). This document outlines the system archi
 
 | Layer | Technology | Details / Rationale |
 |---|---|---|
-| **Backend Language** | Go 1.22+ | Compiled, low memory, high concurrency |
+| **Backend Language** | Go 1.27 (see `go.mod`) | Compiled, low memory, high concurrency |
 | **HTTP Router** | `go-chi/chi/v5` | Lightweight, idiomatic standard `net/http` compatibility |
 | **Database Engine** | `modernc.org/sqlite` | **Zero CGO** SQLite with WAL mode for local dev; MariaDB driver for Toolforge |
 | **Auth** | Wikimedia OAuth 2.0 + `golang-jwt/jwt/v5` | Secure HTTP-only `feather_token` cookie, Steward/Admin detection |
@@ -123,19 +124,27 @@ pnpm build
 ```
 
 ### Wikimedia Toolforge Deployment
-Feather is deployed to Wikimedia Cloud Services (Toolforge) under tool `feather-lite`.
+Feather is deployed to Wikimedia Cloud Services (Toolforge) under tool `feather` (`become feather`; `feather-lite.toolforge.org` redirects to it).
 * **Live Toolforge URL**: `https://feather.toolforge.org`
 * **Source Repository**: `https://github.com/RIFAT712/feather-lite.git` (`main` branch)
-* **Toolforge Build & Deploy**:
+* **Production database**: SQLite at `/data/project/feather/feather.db` (tool data directory, outside the build image; builds and restarts never touch it). Schema changes must be additive (`ALTER TABLE ... ADD COLUMN` in `database.Connect`), never destructive.
+* **Toolforge envvars** (`toolforge envvars list`): `DATABASE_URL`, `OAUTH_CALLBACK_URL`, `OWNER_USERNAME`, `SESSION_SECRET`, `WIKIMEDIA_CLIENT_ID`, `WIKIMEDIA_CLIENT_SECRET`, plus ToolsDB/replica credentials.
+* **Toolforge Build & Deploy** (run as `tools.feather` after `become feather`):
   ```bash
-  # 1. Trigger build via SSH
-  ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new login.toolforge.org \
-    "become feather toolforge build start https://github.com/RIFAT712/feather-lite.git"
-  
-  # 2. Restart webservice after successful build
-  ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new login.toolforge.org \
-    "become feather toolforge webservice restart"
+  # 0. Back up the live database first (SQLite online backup, safe while running)
+  mkdir -p /data/project/feather/backup && python3 -c "import sqlite3,time; s=sqlite3.connect('/data/project/feather/feather.db'); d=sqlite3.connect('/data/project/feather/backup/feather-'+time.strftime('%Y%m%d-%H%M')+'.db'); s.backup(d); d.close(); print('backup ok')"
+
+  # 1. Build from GitHub main, then restart
+  toolforge build start https://github.com/RIFAT712/feather-lite.git
+  toolforge build logs
+  toolforge webservice restart
+
+  # 2. Verify startup and diagnose requests
+  toolforge webservice logs | grep -E "DB\]|LiveCount|TalkQueueWorker|listening|panic"
+  toolforge webservice logs | grep -a "/submit" | tail -20      # status code per submit request
+  toolforge webservice logs | grep -a "\[Submit\]" | tail -20    # why titles were rejected
   ```
+* Remember: Toolforge runs the committed `backend/feather-server-amd64` binary. A backend change is not live until both Linux binaries are rebuilt, committed, pushed and the build/restart above is done.
 
 ---
 
@@ -161,7 +170,7 @@ All agents modifying code in this repository must uphold the following rules:
   * `idx_articles_jury_queue ON articles(contest_id, assigned_to_id, status, id DESC)`
 
 ### C. Wikimedia API & Rate-Limiting Guardrails
-* **Talk Page Edit Throttle:** Wikimedia policy strictly requires bot edits to be throttled. All talk-page notification jobs MUST pass through `worker.TalkQueueWorker` using a `time.Ticker(3s)` (1 edit per 3 seconds max).
+* **Talk Page Edit Throttle:** Wikimedia policy strictly requires bot edits to be throttled. All talk-page notification jobs MUST pass through `worker.TalkQueueWorker` (1 edit per 3 seconds max). The worker wakes immediately on `Notify()`, and the 3-second gap is enforced at the edit itself (`waitForRateLimit` / `markEditAttempted`). See section M for the queue's other invariants.
 * **Edit Summary Standard:**
   * Clean single-link attribution: `[[:m:Feather|Feather]]`.
   * Localized by target wiki language (e.g., Bengali for `bnwiki`, English default for others).
@@ -180,7 +189,7 @@ All agents modifying code in this repository must uphold the following rules:
   * Desktop features: Resizable drawer (`--rq-panel-w`, 260px–640px, default 340px) with splitter handle, queue tabs (`Queue`, `Re-review`, `Other judges`), search filtering with diacritic normalization, bulk selection with shift-click ranges, sandboxed Wikipedia preview iframe with `LIGHT_CSS` & `COLLAPSIBLE_JS`, split-pane raw wikitext with copy-to-clipboard, flow progress bar (`X of Y judged · Z%`), and 2-second animated undo toast.
   * Mobile features: Fixed bottom docking with `.rq-decision-panel` positioned at `bottom: 60px` immediately above the 60px `.rq-mobile-nav`. 4-column compact touch actions (`Accept`, `Reject`, `Skip`, `Delete`) without obscuring the article preview. Tab switching between `Queue` (with badge count) and `Review`.
   * Top navigation bar and footer are hidden on the review route (`pathname.includes('/review')`) so the review console occupies the entire viewport (`100dvh`).
-* **Scarcity-First Balancer:** Assignment of pending articles to juries is handled via `balancer.PlanScarcityFirst`.
+* **Scarcity-First Balancer:** Assignment of pending articles to juries is handled via `balancer.PlanScarcityFirst`. `balanceArticles` must not count the articles being (re)distributed as load of the jury that currently holds them, and must pass `CurrentOwnerID`, so juries keep articles within their fair share. Double-counting used to send every article to the idlest jury.
 * **Conflict of Interest (COI):** Juries must not review their own articles unless explicitly permitted by contest settings.
 * **Review Locking:** Juries acquire a soft lock on an article (`acquireArticleLock`) while reviewing to prevent collision.
 * **Keyboard Navigation:** Review screen supports rapid customizable keyboard shortcuts (`A` accept, `R` reject, `S` skip, `C` comment, `Q` queue toggle, `U` undo, `W` wikitext toggle, `↑/↓` arrow queue list navigation, `PgUp/PgDn`, `Space` toggle selection, `Ctrl+A` select all, `Enter` open focused article, `Esc` cancel/close, `/` or `?` shortcut modal).
@@ -213,7 +222,7 @@ All agents modifying code in this repository must uphold the following rules:
 ### F. Global Rights & Auth Architecture
 * **OAuth 2.0 Handshake:** Secure token exchange with Wikimedia Meta-Wiki.
 * **Global Rights Recognition:** When fetching user rights, global steward, global sysop, and local admin rights must be recognized without requiring manual role overrides.
-* **Dev Login Bypass:** When Wikimedia OAuth is unavailable locally, use `http://localhost:8080/auth/dev-login?username=YourUsername` to generate a valid JWT session cookie without going through Meta-Wiki.
+* **Dev Login Bypass (local only):** When Wikimedia OAuth is unavailable locally, use `http://localhost:8080/auth/dev-login?username=YourUsername[&role=owner|admin|participant]` to get a JWT session cookie without Meta-Wiki. It is enabled only when `config.DevLoginEnabled` is true: `FEATHER_DEV_LOGIN=1`, or no `WIKIMEDIA_CLIENT_ID` and a localhost `OAUTH_CALLBACK_URL`. Everywhere else it returns 404. Never weaken this gate: `/auth/*` is proxied to the backend in production, and dev-login hands out owner sessions.
 
 ### G. Clean "Feather" Branding
 * Always brand the application simply as **Feather** (never "Feather 2.0" or "Feather New" in user-facing UI or copy).
@@ -293,7 +302,8 @@ All agents modifying code in this repository must uphold the following rules:
 ### L. Contest Lifecycle & Analytics Architecture
 * **Contest Soft-Delete & Restore:**
   * Deleting a contest MUST NEVER wipe submitted articles, jury evaluations, talk-page queue jobs, or historical records.
-  * `DELETE /api/contests/{code}` and `DELETE /api/admin/contests/{code}` perform a non-destructive soft delete (`UPDATE contests SET status = 'deleted' WHERE id = ? OR parent_contest_id = ?`).
+  * `DELETE /api/contests/{code}` and `DELETE /api/admin/contests/{code}` perform a non-destructive soft delete: the current status is saved in `pre_delete_status`, then `status = 'deleted'` (for the contest and its sub-contests). Restore puts back `pre_delete_status`, so a contest awaiting approval or rejected can never come back as `active`. Contests deleted before that column existed fall back to `ended`/`active` by end date.
+  * Allowed: platform owner, contest creator, and contest organizers (`isUserOrganizer`). Restore: platform admin/owner and the creator.
   * Soft-deleted contests are excluded from public discovery queries (`AND c.status != 'deleted'`), home page, and search, but are accessible to platform admins/owners in `/admin` with a "Restore" capability (`POST /api/contests/{code}/restore`).
 * **Zury-Grade Statistics & Analytics (`/contests/[code]/stats` & `/statistics`):**
   * Provides a comprehensive Wikimedia contest analytics suite matching and exceeding Zury (`zury.toolforge.org`):
@@ -305,19 +315,67 @@ All agents modifying code in this repository must uphold the following rules:
     * Reviewer / Jury Performance Table (Reviewer UserBadge, total reviews, accepted count, rejected count, acceptance rate % with visual mini-bar, active days, last review timestamp).
     * Submitter Standings preview table with direct link to leaderboard.
 
+### M. Talk Page Queue Invariants (`internal/worker`)
+* **Jobs are queued at submission time.** `SubmitArticles` must select `add_talk_template` and `talk_template_name` from the contest; when either was missing, no submission ever queued a job. The organizer's "Enqueue missing" button (`POST /contests/{code}/talk-queue/enqueue-all`) backfills older articles.
+* **Whose account edits:** `talk_page_jobs.requested_by_id` is the user who caused the job: the participant for their own submission, or the organizer who submitted on someone's behalf, pressed "Enqueue missing" or retried an auth-failed job. Jobs with `requested_by_id IS NULL` (from before the column existed) use the submitter. Never fall back to the contest creator's or any other user's token. `$USER` / `$SUBMITTER` in templates always mean the submitter.
+* **Expired sessions:** an expired token is refreshed with the refresh token. If Wikimedia rejects the refresh token itself (`mwclient.ErrRefreshTokenRejected`), it is cleared so the monitor shows "log in again". A job whose editor cannot authenticate is held (`maxAuthHolds = 3`, 300s apart) and then marked `failed`. Its error must start with `Wikimedia OAuth session expired`: startup recovery and the monitor UI match on that prefix.
+* **No stranded jobs:** only the worker goroutine sets `processing`, and it re-queues any leftover `processing` job at the start of each run. All job status writes go through `setJobStatus` (checked and retried). Never ignore an UPDATE error in the worker.
+* **Talk title:** always `worker.TalkPageTitle(title)` (`Talk:` + title, even when the title contains a colon).
+* **Edits** use the edit API's `prependtext` (never resend the whole page), and `mwclient.MissingTemplates` skips templates already transcluded.
+* **Times:** store and compare `retry_after` with `sqlTime(t)` (UTC `YYYY-MM-DD HH:MM:SS`), never a raw `time.Time` parameter (see N).
+
+### N. SQLite & Database Rules (production is SQLite)
+* **Per-connection pragmas go in the DSN** (`database.sqliteDSN`, `_pragma=busy_timeout(10000)` etc.). Never set `busy_timeout`, `synchronous`, `cache_size`, `temp_store` or `wal_autocheckpoint` with `db.Exec`: that configures only one pooled connection, and the others fail instantly with `SQLITE_BUSY`.
+* **Never write through `h.db` while a transaction is open** (e.g. `createNotification`, `talkQueue.Enqueue`, `balanceArticles` inside `tx`). The second connection waits for the transaction's write lock until it times out. Collect the work and run it after `tx.Commit()` (see `BulkReview`'s `afterCommit`). Close `rows` before writing.
+* **Times as SQL parameters:** `modernc.org/sqlite` stores a `time.Time` parameter as `t.String()` (`2026-12-01 10:00:00 +0600 +06 m=+1.2`), which compares wrongly as text against `CURRENT_TIMESTAMP` and leaves monotonic-clock junk. Pass UTC strings for anything compared in SQL.
+* **Schema changes** are additive only: add the column to `schema.sql` and a guarded `ALTER TABLE ... ADD COLUMN` in `database.Connect`.
+* **Tests on `:memory:`** must call `db.SetMaxOpenConns(1)`; every pooled connection to `:memory:` is a separate empty database.
+
+### O. Auth, Roles & Security Invariants
+* **Session secret:** sessions are HS256 JWTs signed with `SESSION_SECRET` (set on Toolforge). When it is unset outside local dev, `config.Load` generates a random key and keeps it in `.feather_session_secret` beside the database. Never reintroduce a hard-coded fallback key.
+* **Role model:** platform roles live in `users.role` and the JWT (`owner` from `OWNER_USERNAME`, `admin` for Wikimedia admins, `jury`, `participant`). Per-contest rights come from `isUserOrganizer` (creator, `contest_organizers`, and the organizers of a parent campaign; owner/admin always) and `isUserJuryOrOrganizer`. Use these helpers rather than hand-written role SQL. The JWT role is a snapshot from login time.
+* **Who may do what** (verified by the role-matrix test, see section 7):
+
+  | Action | Allowed |
+  |---|---|
+  | Submit own articles | Any logged-in user (owner, admin, jury, organizer, participant) |
+  | Submit on behalf of another user | Contest organizers + platform owner/admin only (backend 403; the UI toggle is hidden from others) |
+  | Submit outside the contest dates / to a pending contest | Organizers only, for out-of-window; nobody, for pending or deleted contests |
+  | Edit settings, redistribute, talk-queue retry/enqueue, delete articles | Contest organizers (incl. creator) + owner/admin |
+  | Review / bulk review / undo | Contest juries + organizers; never their own article (COI) |
+  | Approve / reject contests, admin pages | Platform admin/owner |
+  | Chat delete / moderate | Juries/organizers of the contest the message belongs to |
+  | Link an existing contest into a campaign | That contest's organizers + owner/admin, and only if it has no other parent campaign |
+* Saving settings never changes `pending_approval` / `rejected` status unless the caller is a platform admin/owner.
+* A chat ban stays in force until an explicit `unban`; later warnings or timeouts never lift it (`activeChatBan`).
+
+### P. Submission Rules (`SubmitArticles`)
+* Login required (401). The username in the body only matters for on-behalf submissions, and is normalized with `normalizeWikiUsername` (spaces, first letter upper-case).
+* Validation rules are **independent checks**, never one `else if` chain (the chain used to skip min words/bytes/refs and the per-user limit). Order: exists, redirect, disambiguation, creator, creation window, min words/bytes/refs, duplicate, per-user limit.
+* An article can be entered in a contest only once. The stored title is MediaWiki's canonical title (`canonicalTitle`). The response keeps the title as submitted, because the UI matches on it.
+* Word/ref counts come from the **current** revision (`FetchPagesBatch` overlays `FetchLatestPageMetrics`). Creator and creation date come from the first revision.
+* Every rejected title is logged as `[Submit] <actor> rejected "<title>" for <submitter> in contest <code>: <reason>`.
+* Frontend: only titles the server accepted are marked submitted; rejected ones stay selectable, and an error toast shows the reason (`feather-submit-failed-toast`). API errors are read as `err.error || err.message` (the backend sends `{"error": ...}`).
+
+### Q. Live Word Counts (`internal/livecount`)
+* `livecount.Watcher` follows `https://stream.wikimedia.org/v2/stream/recentchange` (Server-Sent Events, resumes with `Last-Event-ID`, reconnects with backoff).
+* It tracks the articles of contests that have not ended (reloaded every minute). When a tracked main-namespace article is edited, it re-reads the latest revision after a 20s debounce and updates `byte_count` / `word_count` in those contests only. Counts freeze once a contest ends.
+* Wiki/title matching ignores `https://`, trailing `/` and `_` vs space.
+
 ---
 
 ## 6. Database Schema Summary
 
 Key tables in SQLite (`feather.db`) / MariaDB:
 
-1. **`users`**: Wikimedia users (`wiki_username`, `role` = `participant` | `jury` | `admin` | `owner`, `oauth_access_token`).
-2. **`contests`**: Contest configurations, rules (creator check, byte/word minimums, date windows, talk template options).
+1. **`users`**: Wikimedia users (`wiki_username`, `role` = `participant` | `jury` | `admin` | `owner`, `oauth_access_token`, `oauth_refresh_token`).
+2. **`contests`**: Contest configurations, rules (creator check, byte/word minimums, date windows, talk template options), `parent_contest_id` / `is_umbrella` for multi-community campaigns, `pre_delete_status` (status to restore after a soft delete).
 3. **`contest_juries`**: Association of users acting as juries for a contest.
 4. **`contest_jury_restrictions`**: COI and submitter-jury restrictions.
 5. **`articles`**: Submitted articles with verification metadata (`status` = `pending` | `accepted` | `rejected` | `validation_failed`, word/byte counts, assigned jury).
 6. **`reviews`**: Jury decisions (`accepted`, `rejected`, `skipped`) with optional comments and timestamps.
-7. **`talk_page_jobs`**: Throttled queue for writing talk page templates (`status` = `queued` | `processing` | `done` | `failed`, `retry_count`).
+7. **`talk_page_jobs`**: Throttled queue for writing talk page templates (`status` = `queued` | `processing` | `done` | `failed`, `attempts`, `error`, `retry_after` as a UTC string, `requested_by_id` = the user whose Wikimedia account makes the edit; see 5.M).
+8. **`contest_organizers`**, **`notifications`**, **`article_messages`**, **`community_chat_messages`**, **`user_chat_moderation`**: created or extended in `database.Connect`.
 
 ---
 
@@ -327,3 +385,17 @@ Key tables in SQLite (`feather.db`) / MariaDB:
 * **Toolforge Precompiled Linux Binaries:** `backend/feather-server-amd64` and `backend/feather-server-linux` ARE tracked in Git because Toolforge's Buildpack pipeline relies on them via `start-toolforge.sh`. Always compile and commit both whenever backend Go code changes.
 * **Keep commits clean and focused:** Write descriptive, conventional commit messages (`feat: ...`, `fix: ...`, `refactor: ...`, `docs: ...`).
 * Keep `pnpm-lock.yaml` and `go.sum` consistent when adding dependencies.
+
+---
+
+## 8. Testing & Verification
+
+* **Before every backend commit:** `go vet ./...` and `go test -count=1 ./...` from `backend/`. Regression tests worth knowing:
+  * `database/busy_test.go`: concurrent writers wait instead of failing with SQLITE_BUSY.
+  * `worker/queue_test.go`: the editor's token, orphaned jobs, auth holds, UTC `retry_after`, talk titles (MediaWiki calls stubbed through the `prependTemplates` variable).
+  * `handlers/submit_talk_test.go`: login required, on-behalf for organizers only, talk job queued at submit, dev-login disabled. It uses a local fake MediaWiki via `httptest`.
+  * `handlers/redistribute_test.go`, `mwclient/talk_edit_test.go`, `livecount/livecount_test.go`, `config/config_test.go`.
+* **Prove a regression test:** temporarily restore the old code and confirm the test fails, then restore the fix.
+* **Frontend:** `node node_modules/typescript/bin/tsc --noEmit --incremental false -p tsconfig.json` from `frontend/` (on Windows, `npx tsc` can fail to resolve). ESLint already reports pre-existing `no-explicit-any` errors; don't add new ones.
+* **End-to-end locally:** run the backend with a throwaway `DATABASE_URL` and a localhost `OAUTH_CALLBACK_URL`, then sign in each role with `/auth/dev-login?username=X&role=Y` and exercise the API with `Authorization: Bearer <feather_token>`. Check every protected endpoint as anonymous, participant, contest jury, contest organizer, contest creator, an organizer of a *different* contest, admin and owner. Dev users have no OAuth token, so talk-page jobs are held and never edit a real wiki.
+* **Windows notes:** `gofmt -l` reports every CRLF checkout file. Check formatting on LF content (`tr -d '\r' < f | gofmt -l`). Several files were already unformatted at HEAD; don't reformat unrelated lines. Pass non-ASCII (Bengali) request bodies from UTF-8 files (`curl --data-binary @file`), not as shell arguments.

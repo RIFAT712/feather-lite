@@ -873,20 +873,27 @@ func (h *Handler) ListContests(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(c.is_umbrella, 0) as is_umbrella,
 		       c.parent_contest_id,
 		       (SELECT COUNT(*) FROM contests sub WHERE sub.parent_contest_id = c.id AND sub.status != 'deleted') as sub_contest_count,
-		       COUNT(DISTINCT a.id) as total_articles,
-		       COUNT(DISTINCT CASE WHEN a.status = 'accepted' THEN a.id END) as accepted_articles,
-		       COUNT(DISTINCT cj.user_id) as total_juries,
-		       COALESCE(GROUP_CONCAT(DISTINCT u.wiki_username), '') as jury_names,
+		       -- Per-contest subqueries that use the contest_id indexes. (A join on
+		       -- "contest_id = c.id OR contest_id IN (...)" multiplied by the jury
+		       -- rows scanned every article for every contest: 2.1 s on ToolsDB
+		       -- for 55k articles, vs 0.16 s like this, same results.) A campaign's
+		       -- own articles and its editions' articles are disjoint, so the sum
+		       -- equals the old COUNT(DISTINCT).
+		       (SELECT COUNT(*) FROM articles a WHERE a.contest_id = c.id)
+		         + CASE WHEN c.is_umbrella = 1 THEN (SELECT COUNT(*) FROM articles a JOIN contests s ON s.id = a.contest_id
+		                                             WHERE s.parent_contest_id = c.id AND s.status != 'deleted') ELSE 0 END as total_articles,
+		       (SELECT COUNT(*) FROM articles a WHERE a.contest_id = c.id AND a.status = 'accepted')
+		         + CASE WHEN c.is_umbrella = 1 THEN (SELECT COUNT(*) FROM articles a JOIN contests s ON s.id = a.contest_id
+		                                             WHERE s.parent_contest_id = c.id AND s.status != 'deleted' AND a.status = 'accepted') ELSE 0 END as accepted_articles,
+		       (SELECT COUNT(DISTINCT cj.user_id) FROM contest_juries cj WHERE cj.contest_id = c.id) as total_juries,
+		       COALESCE((SELECT GROUP_CONCAT(DISTINCT u.wiki_username) FROM contest_juries cj JOIN users u ON u.id = cj.user_id
+		                 WHERE cj.contest_id = c.id), '') as jury_names,
 		       c.created_by_id,
 		       COALESCE(creator.wiki_username, '') as created_by_username
 		FROM contests c
-		LEFT JOIN articles a ON (c.id = a.contest_id OR (c.is_umbrella = 1 AND a.contest_id IN (SELECT id FROM contests WHERE parent_contest_id = c.id AND status != 'deleted')))
-		LEFT JOIN contest_juries cj ON c.id = cj.contest_id
-		LEFT JOIN users u ON cj.user_id = u.id
 		LEFT JOIN users creator ON c.created_by_id = creator.id
 		WHERE c.is_draft = 0 AND c.parent_contest_id IS NULL AND c.status != 'deleted'
 		  AND (c.status != 'pending_approval' OR (c.created_by_id = ? AND ? > 0) OR ? = 1)
-		GROUP BY c.id
 		ORDER BY c.id DESC
 	`
 	ownerFlag := 0

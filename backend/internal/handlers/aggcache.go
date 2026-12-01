@@ -19,11 +19,13 @@ import (
 //   - no write happened since it was computed (datagen generation),
 //
 // so a submission, review or delete shows up on the very next request; only
-// the background word-count refresh can be up to aggCacheTTL stale.
+// the background word-count refresh can be up to aggCacheTTL stale (it
+// also bumps the generation, so in practice only changes made outside
+// the API, such as a role update at login, wait for the TTL).
 // Entries are per viewer (user id + role), because some responses depend on
 // who is looking.
 const (
-	aggCacheTTL = 30 * time.Second
+	aggCacheTTL = 5 * time.Minute
 	aggCacheMax = 500
 )
 

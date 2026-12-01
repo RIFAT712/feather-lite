@@ -474,6 +474,9 @@ export default function ContestDashboardClient({
   const { data: juryStats } = useQuery<JuryStatsResponse | null>({
     queryKey: ["jury-stats", code],
     queryFn: () => fetchJuryStats(code),
+    // Campaigns have no central jury statistics (the API answers 400);
+    // each community edition has its own.
+    enabled: !contest?.is_umbrella,
     initialData: initialJuryStats ?? undefined,
     initialDataUpdatedAt: initialJuryStats ? Date.now() : undefined,
     staleTime: 60 * 1000,

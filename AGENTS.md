@@ -326,6 +326,7 @@ All agents modifying code in this repository must uphold the following rules:
 * **Talk title:** always `worker.TalkPageTitle(title)` (`Talk:` + title, even when the title contains a colon).
 * **Edits** use the edit API's `prependtext` (never resend the whole page), and `mwclient.MissingTemplates` skips templates already transcluded.
 * **Order:** jobs of `active` contests go first, then `attempts ASC, id ASC`. An ended contest's backlog (29k jobs for `86be15` on 1 Dec 2026) must never delay a running contest.
+  * On 1 Dec 2026 the 29,379 still-queued jobs of the ended contest `86be15` (উইকিঅভিধান প্রতিযোগিতা ২০২৬) were cancelled: set to `failed` with an error starting "Cancelled on 1 Dec 2026: the contest had already ended". A pre-cancel copy of the database is in `/data/project/feather/backup/pre-cancel-20261201-1105/`. "Retry failed jobs" in that contest's Talk Queue Monitor would queue them all again.
 * **Times:** store and compare `retry_after` with `sqlTime(t)` (UTC `YYYY-MM-DD HH:MM:SS`), never a raw `time.Time` parameter (see N).
 
 ### N. SQLite & Database Rules (production is SQLite)

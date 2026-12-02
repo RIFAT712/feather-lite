@@ -7,10 +7,17 @@ import (
 )
 
 var (
-	reComments           = regexp.MustCompile(`(?s)<!--.*?-->`)
-	reMath               = regexp.MustCompile(`(?is)<math.*?>.*?</math>`)
-	reRefPaired          = regexp.MustCompile(`(?is)<ref.*?>.*?</ref>`)
-	reRefSelf            = regexp.MustCompile(`(?i)<ref.*?/?>`)
+	reComments = regexp.MustCompile(`(?s)<!--.*?-->`)
+	reMath     = regexp.MustCompile(`(?is)<math\b[^>]*>.*?</math\s*>`)
+	// Refs: self-closing ones (<ref name="x" />) must go first and a paired
+	// ref may only open at a tag that is not self-closing. The old pattern
+	// <ref.*?>.*?</ref> started at <ref name="x"/> and deleted all prose up
+	// to the next </ref> (377 instead of 955 words on bnwiki
+	// "যুবসমাজ ও প্রতিবন্ধিতা"). \b keeps <references> out of these.
+	reRefSelf            = regexp.MustCompile(`(?i)<ref\b[^>]*/\s*>`)
+	reRefPaired          = regexp.MustCompile(`(?is)<ref\b[^>]*>.*?</ref\s*>`)
+	reRefStray           = regexp.MustCompile(`(?i)</?ref\b[^>]*>`)
+	reReferences         = regexp.MustCompile(`(?is)<references\b[^>]*/\s*>|<references\b[^>]*>.*?</references\s*>`)
 	reNamespacedLinkLine = regexp.MustCompile(`(?m)^[ \t]*\[\[[^\[\]|\n]+:[^\[\]\n]*\]\][ \t]*$`)
 	reMediaLinks         = regexp.MustCompile(`(?is)\[\[[^\[\]|\n]*?:[^\[\]|\n]*?\.(?:jpe?g|png|gif|svg|webp|tiff?|bmp|xcf|ogg|oga|ogv|mp3|mp4|wav|flac|webm|pdf|djvu).*?\]\]`)
 	reOpaqueBlocks       = regexp.MustCompile(`(?is)<(gallery|timeline|syntaxhighlight|source|score|graph|mapframe|maplink|imagemap)\b[^>]*>.*?</(gallery|timeline|syntaxhighlight|source|score|graph|mapframe|maplink|imagemap)>`)
@@ -89,8 +96,10 @@ func CleanWikitext(raw string) string {
 
 	text := reComments.ReplaceAllString(raw, "")
 	text = reMath.ReplaceAllString(text, " ")
-	text = reRefPaired.ReplaceAllString(text, " ")
+	text = reReferences.ReplaceAllString(text, " ")
 	text = reRefSelf.ReplaceAllString(text, " ")
+	text = reRefPaired.ReplaceAllString(text, " ")
+	text = reRefStray.ReplaceAllString(text, " ")
 	text = reOpaqueBlocks.ReplaceAllString(text, " ")
 	text = reNamespacedLinkLine.ReplaceAllString(text, "")
 	text = reMediaLinks.ReplaceAllString(text, "")

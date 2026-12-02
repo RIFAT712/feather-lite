@@ -101,3 +101,26 @@ It has many people.<ref name=a />
 		t.Fatalf("Expected English text not to be scriptio continua")
 	}
 }
+
+// A self-closing ref used to start a "paired" ref match that ran to the next
+// </ref>, deleting the prose in between (bnwiki "যুবসমাজ ও প্রতিবন্ধিতা":
+// 377 words counted instead of 955).
+func TestSelfClosingRefDoesNotSwallowProse(t *testing.T) {
+	article := "প্রথম বাক্য।<ref name=\"Princeton\"/> দ্বিতীয় বাক্য এখানে আছে।<ref name=\"Princeton\" /> " +
+		"তৃতীয় বাক্য।<ref>{{Cite journal\n|title=Long title\n|journal=Some Journal\n|volume=5\n}}</ref> চতুর্থ বাক্য।\n" +
+		"== তথ্যসূত্র ==\n<references>\n<ref name=\"Princeton\">Princeton source text</ref>\n</references>\n<references/>\n"
+	cleaned := CleanWikitext(article)
+	for _, want := range []string{"প্রথম", "দ্বিতীয়", "তৃতীয়", "চতুর্থ"} {
+		if !strings.Contains(cleaned, want) {
+			t.Fatalf("prose %q was deleted: %q", want, cleaned)
+		}
+	}
+	for _, leak := range []string{"Princeton", "Journal", "title", "volume", "source", "ref"} {
+		if strings.Contains(cleaned, leak) {
+			t.Fatalf("ref/citation text %q leaked into prose: %q", leak, cleaned)
+		}
+	}
+	if got := CountWords(article); got != 10 {
+		t.Errorf("CountWords = %d, want 10 (প্রথম বাক্য, দ্বিতীয় বাক্য এখানে আছে, তৃতীয় বাক্য, চতুর্থ বাক্য)", got)
+	}
+}

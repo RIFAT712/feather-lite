@@ -103,12 +103,21 @@ func (w *Watcher) indexLoop(ctx context.Context) {
 	t := time.NewTicker(w.IndexEvery)
 	defer t.Stop()
 	var lastSweep time.Time
+	refreshed := false
 	for {
 		if err := w.reindex(); err != nil {
 			log.Printf("[LiveCount] Reloading tracked articles failed: %v", err)
-		} else if time.Since(lastSweep) > time.Hour {
-			lastSweep = time.Now()
-			w.sweepMoves()
+		} else {
+			if time.Since(lastSweep) > time.Hour {
+				lastSweep = time.Now()
+				w.sweepMoves()
+			}
+			if !refreshed {
+				// Edits made while the server was down (and counts from an
+				// older counting rule) are only caught by a full refresh.
+				refreshed = true
+				go w.refreshAll(ctx)
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -116,6 +125,35 @@ func (w *Watcher) indexLoop(ctx context.Context) {
 		case <-t.C:
 		}
 	}
+}
+
+// RefreshGap spaces the startup refresh's MediaWiki requests.
+var RefreshGap = 250 * time.Millisecond
+
+// refreshAll re-reads the counts of every tracked article (the articles of
+// contests that have not ended) once, one request at a time.
+func (w *Watcher) refreshAll(ctx context.Context) {
+	w.mu.Lock()
+	all := make([]target, 0, len(w.tracked))
+	for _, tg := range w.tracked {
+		all = append(all, *tg)
+	}
+	w.mu.Unlock()
+
+	start, failed := time.Now(), 0
+	for i, tg := range all {
+		if ctx.Err() != nil {
+			return
+		}
+		if i > 0 && RefreshGap > 0 {
+			time.Sleep(RefreshGap)
+		}
+		if err := w.refresh(tg); err != nil {
+			failed++
+		}
+	}
+	log.Printf("[LiveCount] Startup refresh: re-counted %d articles of running contests in %s (%d failed).",
+		len(all), time.Since(start).Round(time.Second), failed)
 }
 
 // sweepMoves finds tracked articles that were moved while the move event was

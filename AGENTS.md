@@ -191,6 +191,7 @@ All agents modifying code in this repository must uphold the following rules:
 * **Accurate Unicode Bengali Counting:**
   * Wikitext must be stripped of templates, refs, comments, and opaque blocks before counting words (`internal/wikitext/wikitext.go`).
   * Unicode Bengali punctuation (`।`, `॥`, etc.) and multi-script boundaries must be preserved.
+  * Refs: remove self-closing `<ref ... />` first, and only then paired `<ref ...>...</ref>` (`\b` after `ref`; `<references>` blocks handled separately). A paired pattern like `<ref.*?>.*?</ref>` starts at a self-closing ref and deletes all prose up to the next `</ref>` (fixed 2 Dec 2026: 377 instead of 955 words on bnwiki "যুবসমাজ ও প্রতিবন্ধিতা").
 
 ### D. Jury Load Balancing & Review Workflow
 * **1:1 Feather Review Console (`/contests/[code]/review`):**
@@ -397,6 +398,7 @@ Afterwards, organizers press "Enqueue missing" in the Talk Queue Monitor to recr
 * `livecount.Watcher` follows `https://stream.wikimedia.org/v2/stream/recentchange` (Server-Sent Events, resumes with `Last-Event-ID`, reconnects with backoff).
 * It tracks the articles of contests that have not ended (reloaded every minute). When a tracked main-namespace article is edited, it re-reads the latest revision after a 20s debounce and updates `byte_count` / `word_count` in those contests only. Counts freeze once a contest ends.
 * Wiki/title matching ignores `https://`, trailing `/` and `_` vs space.
+* **Startup refresh:** after each start, every article of a running contest is re-counted once (`refreshAll`, one request per 250 ms), so edits made while the server was down, or counts from an older counting rule, are corrected. Look for `[LiveCount] Startup refresh` in the logs.
 * **Moved articles** keep their submitted title in the database; counts are read from where the page lives now. Move events (`type: log`, `log_type: move`) record the new title (`movedTo` / `alias`), so edits there refresh the article. A redirect is never counted: if the submitted title has become a redirect (move missed, e.g. during a restart), `refresh` resolves it (`mwclient.RedirectTargets`) and counts the target, and `sweepMoves` checks all tracked titles for redirects at startup and every hour (50 titles per request).
 * **Ranking:** a campaign's "All communities" leaderboard follows the campaign's own `rank_by_words` (the ranking choice is on the campaign settings page and in the creation wizard). Filtered to one community (`?wiki=`), it follows that community edition's `rank_by_words` / `min_words` / `min_bytes`.
 

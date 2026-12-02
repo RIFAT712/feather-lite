@@ -275,3 +275,29 @@ func TestSweepFindsMissedMoves(t *testing.T) {
 		}
 	}
 }
+
+func TestStartupRefreshRecountsRunningContests(t *testing.T) {
+	db, ids := setup(t)
+	w := New(db.DB)
+	RefreshGap = 0
+	var fetched []string
+	w.fetch = func(_ string, title string) (*mwclient.PageInfo, error) {
+		fetched = append(fetched, title)
+		return &mwclient.PageInfo{Exists: true, ByteSize: 8000, WordCount: 955}, nil
+	}
+	if err := w.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	w.refreshAll(context.Background())
+	for _, name := range []string{"running", "runningAccepted", "otherWiki"} {
+		if b, wc := counts(t, db, ids[name]); b != 8000 || wc != 955 {
+			t.Errorf("%s = %d/%d after the startup refresh, want 8000/955", name, b, wc)
+		}
+	}
+	if b, wc := counts(t, db, ids["ended"]); b != 10 || wc != 1 {
+		t.Errorf("ended contest's article changed to %d/%d; counts must stay frozen", b, wc)
+	}
+	if len(fetched) != 3 {
+		t.Errorf("fetched %d pages, want one request per tracked article (3)", len(fetched))
+	}
+}

@@ -339,7 +339,7 @@ export default function CommunityChatPanel({
         )}
 
         {/* Messages Stream Container */}
-        <div className="h-[420px] overflow-y-auto p-4 space-y-3.5 bg-muted/5">
+        <div className="h-[55dvh] min-h-[260px] sm:h-[420px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3.5 bg-muted/5">
           {isLoadingMessages ? (
             <div className="h-full flex items-center justify-center text-xs text-muted-foreground gap-2">
               <RefreshCw className="h-4 w-4 animate-spin text-primary" />
@@ -406,10 +406,10 @@ export default function CommunityChatPanel({
                       {isJuryOrAdmin && (
                         <DropdownMenu>
                           <DropdownMenuTrigger
-                            className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                            className="sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 transition-opacity p-1.5 sm:p-1 rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
                             title={t("feather-chat-mod-menu")}
                           >
-                            <MoreVertical className="h-3 w-3" />
+                            <MoreVertical className="h-4 w-4 sm:h-3 sm:w-3" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44 text-xs">
                             {!msg.is_deleted && (
@@ -455,7 +455,7 @@ export default function CommunityChatPanel({
                         <span>{t("feather-chat-deleted-msg", msg.deleted_reason || t("feather-chat-deleted-default-reason"))}</span>
                       </p>
                     ) : (
-                      <p className="mt-1 text-foreground text-xs leading-relaxed break-words whitespace-pre-wrap">
+                      <p className="mt-1 text-foreground text-xs leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
                         {msg.message}
                       </p>
                     )}
@@ -495,7 +495,7 @@ export default function CommunityChatPanel({
                         : t("feather-chat-muted-placeholder")
                       : t("feather-chat-input-placeholder")
                   }
-                  className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-border bg-background text-base sm:text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                   maxLength={1000}
                 />
                 <Button

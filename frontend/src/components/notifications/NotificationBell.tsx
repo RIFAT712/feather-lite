@@ -244,7 +244,9 @@ export default function NotificationBell() {
 
       {/* Popover Flyout */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 max-h-[32rem] bg-popover text-popover-foreground border border-border/80 shadow-2xl rounded-xl z-50 flex flex-col overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
+        // On phones the bell sits mid-navbar, so a panel anchored to it ran off
+        // the left edge: span the screen below the navbar instead.
+        <div className="fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] sm:max-h-[32rem] bg-popover text-popover-foreground border border-border/80 shadow-2xl rounded-xl z-50 flex flex-col overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
           {/* Header */}
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border/60 bg-muted/30">
             <div className="flex items-center gap-2">
@@ -304,7 +306,7 @@ export default function NotificationBell() {
           </div>
 
           {/* Notification List */}
-          <div className="overflow-y-auto flex-1 max-h-80 divide-y divide-border/40 overscroll-contain">
+          <div className="overflow-y-auto flex-1 min-h-0 sm:max-h-80 divide-y divide-border/40 overscroll-contain">
             {isLoading ? (
               <div className="py-12 flex flex-col items-center justify-center text-muted-foreground gap-2">
                 <Loader2 className="h-5 w-5 animate-spin" />

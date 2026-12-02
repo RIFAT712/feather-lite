@@ -36,12 +36,18 @@ type Watcher struct {
 	IndexEvery time.Duration
 	Debounce   time.Duration
 
-	// fetch reads the latest metrics of a page (a variable for tests).
-	fetch func(wikiURL, title string) (*mwclient.PageInfo, error)
+	// fetch reads the latest metrics of a page and resolve follows
+	// redirects (variables for tests).
+	fetch   func(wikiURL, title string) (*mwclient.PageInfo, error)
+	resolve func(wikiURL string, titles []string) (map[string]string, error)
 
 	mu      sync.Mutex
 	tracked map[string]*target   // key(wiki, title) -> where the article is submitted
 	pending map[string]time.Time // key -> time of the latest edit seen
+	// A submitted article that was moved keeps its submitted title in the
+	// database; its counts are read from where it lives now.
+	movedTo map[string]string // key(submitted title) -> current title
+	alias   map[string]string // key(current title) -> key(submitted title)
 }
 
 // target is one article title on one wiki and the running contests it
@@ -60,9 +66,19 @@ func New(db *sql.DB) *Watcher {
 		IndexEvery: time.Minute,
 		Debounce:   20 * time.Second,
 		fetch:      mwclient.FetchLatestPageMetrics,
+		resolve:    mwclient.RedirectTargets,
 		tracked:    map[string]*target{},
 		pending:    map[string]time.Time{},
+		movedTo:    map[string]string{},
+		alias:      map[string]string{},
 	}
+}
+
+// recordMove notes that the submitted article k now lives at newTitle, so
+// edits there refresh it. Caller holds w.mu.
+func (w *Watcher) recordMove(k, wikiURL, newTitle string) {
+	w.movedTo[k] = newTitle
+	w.alias[key(wikiURL, newTitle)] = k
 }
 
 // key identifies an article on a wiki: "https://bn.wikipedia.org" and
@@ -86,15 +102,58 @@ func (w *Watcher) Start(ctx context.Context) {
 func (w *Watcher) indexLoop(ctx context.Context) {
 	t := time.NewTicker(w.IndexEvery)
 	defer t.Stop()
+	var lastSweep time.Time
 	for {
 		if err := w.reindex(); err != nil {
 			log.Printf("[LiveCount] Reloading tracked articles failed: %v", err)
+		} else if time.Since(lastSweep) > time.Hour {
+			lastSweep = time.Now()
+			w.sweepMoves()
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
+	}
+}
+
+// sweepMoves finds tracked articles that were moved while the move event was
+// missed (e.g. before a restart): their submitted title is now a redirect.
+// Each one is recorded at its new title and its counts are refreshed.
+func (w *Watcher) sweepMoves() {
+	byWiki := map[string][]string{}
+	w.mu.Lock()
+	for k, tg := range w.tracked {
+		if _, known := w.movedTo[k]; !known {
+			byWiki[tg.wikiURL] = append(byWiki[tg.wikiURL], tg.title)
+		}
+	}
+	w.mu.Unlock()
+
+	found := 0
+	for wikiURL, titles := range byWiki {
+		for i := 0; i < len(titles); i += 50 {
+			batch := titles[i:min(i+50, len(titles))]
+			moved, err := w.resolve(wikiURL, batch)
+			if err != nil {
+				log.Printf("[LiveCount] Checking %s for moved articles failed: %v", wikiURL, err)
+				break
+			}
+			w.mu.Lock()
+			for from, to := range moved {
+				k := key(wikiURL, from)
+				if _, ok := w.tracked[k]; ok {
+					w.recordMove(k, wikiURL, to)
+					w.pending[k] = time.Time{} // refresh on the next flush
+					found++
+				}
+			}
+			w.mu.Unlock()
+		}
+	}
+	if found > 0 {
+		log.Printf("[LiveCount] %d tracked articles were moved; following them at their new titles.", found)
 	}
 }
 
@@ -144,24 +203,45 @@ func (w *Watcher) reindex() error {
 
 // event is the part of a recentchange event the watcher needs.
 type event struct {
-	Type      string `json:"type"`
-	Namespace int    `json:"namespace"`
-	Title     string `json:"title"`
-	ServerURL string `json:"server_url"`
-	Bot       bool   `json:"bot"`
+	Type      string          `json:"type"`
+	Namespace int             `json:"namespace"`
+	Title     string          `json:"title"`
+	ServerURL string          `json:"server_url"`
+	Bot       bool            `json:"bot"`
+	LogType   string          `json:"log_type"`
+	LogParams json.RawMessage `json:"log_params"`
 }
 
-// handle records an edit to a tracked article for a debounced refresh.
+// handle records an edit to a tracked article (at its submitted title or the
+// title it was moved to) for a debounced refresh, and follows page moves.
 func (w *Watcher) handle(ev event, at time.Time) {
-	if ev.Namespace != 0 || (ev.Type != "edit" && ev.Type != "new") {
+	if ev.Namespace != 0 {
+		return
+	}
+	isEdit := ev.Type == "edit" || ev.Type == "new"
+	isMove := ev.Type == "log" && ev.LogType == "move"
+	if !isEdit && !isMove {
 		return
 	}
 	k := key(ev.ServerURL, ev.Title)
 	w.mu.Lock()
-	if _, ok := w.tracked[k]; ok {
-		w.pending[k] = at
+	defer w.mu.Unlock()
+	if orig, ok := w.alias[k]; ok {
+		k = orig
 	}
-	w.mu.Unlock()
+	if _, ok := w.tracked[k]; !ok {
+		return
+	}
+	if isMove {
+		var p struct {
+			Target string `json:"target"`
+		}
+		if json.Unmarshal(ev.LogParams, &p) != nil || strings.TrimSpace(p.Target) == "" {
+			return
+		}
+		w.recordMove(k, ev.ServerURL, p.Target)
+	}
+	w.pending[k] = at
 }
 
 func (w *Watcher) streamLoop(ctx context.Context) {
@@ -277,12 +357,38 @@ func (w *Watcher) flush(now time.Time) {
 // refresh stores the latest byte and word count of one article in the
 // running contests it was submitted to.
 func (w *Watcher) refresh(tg target) error {
-	info, err := w.fetch(tg.wikiURL, tg.title)
+	k := key(tg.wikiURL, tg.title)
+	w.mu.Lock()
+	current, moved := w.movedTo[k]
+	w.mu.Unlock()
+	if !moved {
+		current = tg.title
+	}
+	info, err := w.fetch(tg.wikiURL, current)
 	if err != nil {
 		return err
 	}
+	if info != nil && info.Exists && info.IsRedirect {
+		// Moved (the redirect left behind was edited, or the move happened
+		// while we were not listening): count the page it points to, and
+		// listen for edits there from now on.
+		m, rerr := w.resolve(tg.wikiURL, []string{current})
+		target := m[current]
+		if rerr != nil || target == "" {
+			return rerr // keep the last known counts, never the redirect's
+		}
+		w.mu.Lock()
+		w.recordMove(k, tg.wikiURL, target)
+		w.mu.Unlock()
+		if info, err = w.fetch(tg.wikiURL, target); err != nil {
+			return err
+		}
+		if info != nil && info.IsRedirect {
+			return nil
+		}
+	}
 	if info == nil || !info.Exists {
-		return nil // deleted or moved: keep the last known counts
+		return nil // deleted: keep the last known counts
 	}
 	for _, contestID := range tg.contestIDs {
 		if _, err := w.db.Exec(`

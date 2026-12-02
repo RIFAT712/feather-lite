@@ -871,6 +871,23 @@ export default function ReviewQueueClient({
     );
   }, [newArticles, myUsername, myUsernameLower]);
 
+  // A re-review request belongs to the jury who rejected the article. Only if
+  // no rejection is on record (e.g. that jury was removed) is it open to all juries.
+  const isReReviewForViewer = useCallback(
+    (a: any) => {
+      if (!a?.re_review_requested) return false;
+      if (isOwnerMode) return true;
+      if (!viewAsUsernameLower) return false;
+      const submitter = (a.submitted_by || a.submitter_username || "").trim().toLowerCase();
+      if (submitter === viewAsUsernameLower) return false;
+      const rejecters = (a.reviews || [])
+        .filter((r: any) => r.decision === "rejected")
+        .map((r: any) => (r.reviewer || "").trim().toLowerCase());
+      return rejecters.length === 0 || rejecters.includes(viewAsUsernameLower);
+    },
+    [isOwnerMode, viewAsUsernameLower]
+  );
+
   const judgedArticles = useMemo(() => {
     if (isOwnerMode) {
       return articles.filter((a) => a.status !== "pending" || (a.reviews && a.reviews.length > 0) || a.re_review_requested);
@@ -878,11 +895,9 @@ export default function ReviewQueueClient({
     if (!viewAsUsernameLower) return [];
     return articles.filter((a) => {
       const isMine = a.reviews?.some((r: any) => (r.reviewer || "").trim().toLowerCase() === viewAsUsernameLower);
-      const submitter = (a.submitted_by || a.submitter_username || "").trim().toLowerCase();
-      const isPendingReReview = a.re_review_requested && submitter !== viewAsUsernameLower;
-      return isMine || isPendingReReview;
+      return isMine || isReReviewForViewer(a);
     });
-  }, [articles, isOwnerMode, viewAsUsernameLower]);
+  }, [articles, isOwnerMode, isReReviewForViewer, viewAsUsernameLower]);
 
   const otherReviewedArticles = useMemo(() => {
     if (!myUsername || !isOwner) return [];
@@ -977,23 +992,24 @@ export default function ReviewQueueClient({
   );
 
   const pendingReReviewCount = useMemo(() => {
-    return articles.filter((a) => a.re_review_requested && !isOwnArticle(a)).length;
-  }, [articles, isOwnArticle]);
+    return articles.filter((a) => isReReviewForViewer(a) && !isOwnArticle(a)).length;
+  }, [articles, isOwnArticle, isReReviewForViewer]);
 
   const filteredNewArticles = useMemo(() => forSidebar(newArticles), [forSidebar, newArticles]);
   const filteredJudgedArticles = useMemo(() => {
     let list = [...forSidebar(judgedArticles, true)];
     if (onlyPendingReReview) {
-      list = list.filter((a) => a.re_review_requested);
+      list = list.filter(isReReviewForViewer);
     }
     return list.sort((a, b) => {
-      if (a.re_review_requested && !b.re_review_requested) return -1;
-      if (!a.re_review_requested && b.re_review_requested) return 1;
+      const ra0 = isReReviewForViewer(a), rb0 = isReReviewForViewer(b);
+      if (ra0 && !rb0) return -1;
+      if (!ra0 && rb0) return 1;
       const ra = DECISION_RANK[getMyLatestDecision(a)] ?? 9;
       const rb = DECISION_RANK[getMyLatestDecision(b)] ?? 9;
       return ra - rb;
     });
-  }, [forSidebar, getMyLatestDecision, judgedArticles, onlyPendingReReview]);
+  }, [forSidebar, getMyLatestDecision, isReReviewForViewer, judgedArticles, onlyPendingReReview]);
 
   const filteredOtherArticles = useMemo(
     () => forSidebar(otherReviewedArticles),

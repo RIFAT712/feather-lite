@@ -110,7 +110,7 @@ export default function ContestChatClient({
             ) : (
               <Share2 className="h-3.5 w-3.5" />
             )}
-            <span>{copiedLink ? t("feather-copied") : t("feather-contest-action-share")}</span>
+            <span>{copiedLink ? t("feather-copied") : t("feather-contest-share-btn")}</span>
           </Button>
 
           <Link href={`/contests/${code}`}>

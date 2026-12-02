@@ -494,6 +494,99 @@ export default function NewContestPage() {
     );
   }
 
+  // Ranking metric (accepted articles vs total words). A multi-community
+  // campaign has it too: it orders the "All communities" leaderboard, while
+  // each community edition keeps its own choice.
+  const rankingSelector = (
+    <div className="space-y-2 pb-4 border-b border-border/70">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+        <div>
+          <label className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5">
+            <Trophy className="h-4 w-4 text-amber-500" />
+            <span>{t("feather-create-ranking-mode")}</span>
+            <span className="text-destructive">*</span>
+          </label>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {t("feather-create-ranking-mode-desc")}
+          </p>
+        </div>
+        <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto font-mono text-muted-foreground border-border/80">
+          {rankByWords ? t("feather-create-rank-by-words") : t("feather-create-rank-by-articles")}
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        {/* Option 1: Accepted Articles */}
+        <button
+          type="button"
+          onClick={() => setRankByWords(false)}
+          className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer select-none ${
+            !rankByWords
+              ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+              : "border-border/70 bg-card hover:border-border hover:bg-muted/30"
+          }`}
+        >
+          <div className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+            !rankByWords ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+          }`}>
+            <FileCheck className="h-5 w-5" />
+          </div>
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-semibold text-foreground">
+                {t("feather-create-rank-by-articles")}
+              </span>
+              {!rankByWords ? (
+                <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-primary text-primary-foreground">
+                  <Check className="h-2.5 w-2.5" />
+                </span>
+              ) : (
+                <span className="h-4 w-4 rounded-full border border-border/80" />
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-snug">
+              {t("feather-create-rank-by-articles-desc")}
+            </p>
+          </div>
+        </button>
+
+        {/* Option 2: Total Word Count */}
+        <button
+          type="button"
+          onClick={() => setRankByWords(true)}
+          className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer select-none ${
+            rankByWords
+              ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+              : "border-border/70 bg-card hover:border-border hover:bg-muted/30"
+          }`}
+        >
+          <div className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+            rankByWords ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+          }`}>
+            <AlignLeft className="h-5 w-5" />
+          </div>
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-semibold text-foreground">
+                {t("feather-create-rank-by-words")}
+              </span>
+              {rankByWords ? (
+                <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-primary text-primary-foreground">
+                  <Check className="h-2.5 w-2.5" />
+                </span>
+              ) : (
+                <span className="h-4 w-4 rounded-full border border-border/80" />
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-snug">
+              {t("feather-create-rank-by-words-desc")}
+            </p>
+          </div>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="container mx-auto px-4 sm:px-8 py-8 max-w-4xl">
       {/* Header & Back Link */}
@@ -734,94 +827,7 @@ export default function NewContestPage() {
           </CardHeader>
 
           <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
-            {/* Primary Ranking Metric (Big Prominent Selector at the Top) */}
-            <div className="space-y-2 pb-4 border-b border-border/70">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                <div>
-                  <label className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5">
-                    <Trophy className="h-4 w-4 text-amber-500" />
-                    <span>{t("feather-create-ranking-mode")}</span>
-                    <span className="text-destructive">*</span>
-                  </label>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {t("feather-create-ranking-mode-desc")}
-                  </p>
-                </div>
-                <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto font-mono text-muted-foreground border-border/80">
-                  {rankByWords ? t("feather-create-rank-by-words") : t("feather-create-rank-by-articles")}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                {/* Option 1: Accepted Articles */}
-                <button
-                  type="button"
-                  onClick={() => setRankByWords(false)}
-                  className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer select-none ${
-                    !rankByWords
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                      : "border-border/70 bg-card hover:border-border hover:bg-muted/30"
-                  }`}
-                >
-                  <div className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                    !rankByWords ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                  }`}>
-                    <FileCheck className="h-5 w-5" />
-                  </div>
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs sm:text-sm font-semibold text-foreground">
-                        {t("feather-create-rank-by-articles")}
-                      </span>
-                      {!rankByWords ? (
-                        <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-primary text-primary-foreground">
-                          <Check className="h-2.5 w-2.5" />
-                        </span>
-                      ) : (
-                        <span className="h-4 w-4 rounded-full border border-border/80" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground leading-snug">
-                      {t("feather-create-rank-by-articles-desc")}
-                    </p>
-                  </div>
-                </button>
-
-                {/* Option 2: Total Word Count */}
-                <button
-                  type="button"
-                  onClick={() => setRankByWords(true)}
-                  className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer select-none ${
-                    rankByWords
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                      : "border-border/70 bg-card hover:border-border hover:bg-muted/30"
-                  }`}
-                >
-                  <div className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                    rankByWords ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                  }`}>
-                    <AlignLeft className="h-5 w-5" />
-                  </div>
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs sm:text-sm font-semibold text-foreground">
-                        {t("feather-create-rank-by-words")}
-                      </span>
-                      {rankByWords ? (
-                        <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-primary text-primary-foreground">
-                          <Check className="h-2.5 w-2.5" />
-                        </span>
-                      ) : (
-                        <span className="h-4 w-4 rounded-full border border-border/80" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground leading-snug">
-                      {t("feather-create-rank-by-words-desc")}
-                    </p>
-                  </div>
-                </button>
-              </div>
-            </div>
+            {rankingSelector}
 
             {/* 3 Optional Threshold Cards with Checkbox Pop-ups */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -1143,6 +1149,12 @@ export default function NewContestPage() {
           </CardContent>
         </Card>
       ) : (
+        <>
+        <Card className="border-border shadow-2xs relative z-20 overflow-visible">
+          <CardContent className="pt-4 px-4 sm:px-6 pb-1">
+            {rankingSelector}
+          </CardContent>
+        </Card>
         <Card className="border-border/70 bg-muted/20 shadow-2xs">
           <CardContent className="p-4 sm:p-5 flex items-start gap-3.5">
             <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
@@ -1158,6 +1170,7 @@ export default function NewContestPage() {
             </div>
           </CardContent>
         </Card>
+        </>
       )}
 
       {/* Section 3: Jury & Organizer Administration & Automation */}

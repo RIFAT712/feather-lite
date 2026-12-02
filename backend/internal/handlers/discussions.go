@@ -24,6 +24,26 @@ type ReReviewRequest struct {
 	Note string `json:"note"`
 }
 
+// queryIDs returns the distinct ids a single-column query yields. The rows are
+// closed before it returns, so callers can write (e.g. notifications) afterwards.
+func (h *Handler) queryIDs(query string, args ...any) []int64 {
+	rows, err := h.db.Query(query, args...)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	seen := map[int64]bool{}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil && id > 0 && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 // GetArticleMessages returns all discussion messages for an article
 func (h *Handler) GetArticleMessages(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
@@ -293,11 +313,23 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 		VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)
 	`, articleID, currentUser.UserID, sysMsg)
 
-	// Notify assigned jury or all juries
+	// The request goes to the jury who rejected the article. Only when no
+	// rejection is on record does it fall back to the assigned jury, then to
+	// all of the contest's juries.
 	notifMsg := fmt.Sprintf("%s requested a re-review for '%s': %s", currentUser.WikiUsername, title, note)
-	if assignedToID.Valid && assignedToID.Int64 > 0 {
+	recipients := h.queryIDs("SELECT reviewer_id FROM reviews WHERE article_id = ? AND status = 'rejected'", articleID)
+	if len(recipients) == 0 && assignedToID.Valid && assignedToID.Int64 > 0 {
+		recipients = []int64{assignedToID.Int64}
+	}
+	if len(recipients) == 0 {
+		recipients = h.queryIDs("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID)
+	}
+	for _, rid := range recipients {
+		if rid == submitterID {
+			continue
+		}
 		h.createNotification(
-			assignedToID.Int64,
+			rid,
 			contestID,
 			&articleID,
 			"re_review_requested",
@@ -305,26 +337,6 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 			notifMsg,
 			fmt.Sprintf("/contests/%s/review", contestCode),
 		)
-	} else {
-		// Notify contest juries
-		juryRows, err := h.db.Query("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID)
-		if err == nil {
-			defer juryRows.Close()
-			for juryRows.Next() {
-				var jid int64
-				if err := juryRows.Scan(&jid); err == nil {
-					h.createNotification(
-						jid,
-						contestID,
-						&articleID,
-						"re_review_requested",
-						fmt.Sprintf("Re-review requested: %s", title),
-						notifMsg,
-						fmt.Sprintf("/contests/%s/review", contestCode),
-					)
-				}
-			}
-		}
 	}
 
 	jsonResponse(w, http.StatusOK, map[string]any{

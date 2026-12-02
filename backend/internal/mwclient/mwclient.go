@@ -569,6 +569,65 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 	}, nil
 }
 
+// RedirectTargets resolves up to 50 titles in one request. The result maps
+// each title that is a redirect (as MediaWiki normalizes it) to the final
+// page of its redirect chain; titles that are not redirects are left out.
+func RedirectTargets(wikiURL string, titles []string) (map[string]string, error) {
+	params := url.Values{}
+	params.Set("action", "query")
+	params.Set("redirects", "1")
+	params.Set("titles", strings.Join(titles, "|"))
+	params.Set("format", "json")
+	params.Set("formatversion", "2")
+	req, err := http.NewRequest("POST", strings.TrimRight(wikiURL, "/")+"/w/api.php", strings.NewReader(params.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var result struct {
+		Query struct {
+			Normalized []struct{ From, To string } `json:"normalized"`
+			Redirects  []struct{ From, To string } `json:"redirects"`
+		} `json:"query"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, err
+	}
+	next := map[string]string{}
+	for _, r := range result.Query.Redirects {
+		next[r.From] = r.To
+	}
+	norm := map[string]string{}
+	for _, n := range result.Query.Normalized {
+		norm[n.From] = n.To
+	}
+	out := map[string]string{}
+	for _, t := range titles {
+		cur := t
+		if n, ok := norm[cur]; ok {
+			cur = n
+		}
+		start, moved := cur, false
+		for i := 0; i < 10; i++ { // follow the chain, guarding against loops
+			to, ok := next[cur]
+			if !ok {
+				break
+			}
+			cur, moved = to, true
+		}
+		if moved && cur != start {
+			out[t] = cur
+		}
+	}
+	return out, nil
+}
+
 // FetchLatestPageMetrics queries the latest revision of a page to get up-to-date byte size, word count, and ref count.
 // Unlike FetchPageInfo (which inspects the original creator revision), this queries the current state of the page.
 func FetchLatestPageMetrics(wikiURL string, title string) (*PageInfo, error) {

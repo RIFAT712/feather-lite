@@ -397,6 +397,11 @@ Afterwards, organizers press "Enqueue missing" in the Talk Queue Monitor to recr
 * `livecount.Watcher` follows `https://stream.wikimedia.org/v2/stream/recentchange` (Server-Sent Events, resumes with `Last-Event-ID`, reconnects with backoff).
 * It tracks the articles of contests that have not ended (reloaded every minute). When a tracked main-namespace article is edited, it re-reads the latest revision after a 20s debounce and updates `byte_count` / `word_count` in those contests only. Counts freeze once a contest ends.
 * Wiki/title matching ignores `https://`, trailing `/` and `_` vs space.
+* **Moved articles** keep their submitted title in the database; counts are read from where the page lives now. Move events (`type: log`, `log_type: move`) record the new title (`movedTo` / `alias`), so edits there refresh the article. A redirect is never counted: if the submitted title has become a redirect (move missed, e.g. during a restart), `refresh` resolves it (`mwclient.RedirectTargets`) and counts the target, and `sweepMoves` checks all tracked titles for redirects at startup and every hour (50 titles per request).
+* **Ranking:** a campaign's "All communities" leaderboard follows the campaign's own `rank_by_words` (the ranking choice is on the campaign settings page and in the creation wizard). Filtered to one community (`?wiki=`), it follows that community edition's `rank_by_words` / `min_words` / `min_bytes`.
+
+### R. Re-review Requests
+* A re-review request notifies only the jury whose review rejected the article; if no rejection is on record, the assigned jury, then all of the contest's juries. In the review console the request shows (Re-review tab, "Pending re-reviews" filter) only to that jury, or to all juries when no rejection is on record; owners in owner mode see all.
 
 ---
 

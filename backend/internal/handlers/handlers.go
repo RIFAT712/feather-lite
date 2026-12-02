@@ -3891,6 +3891,19 @@ func (h *Handler) GetStandings(w http.ResponseWriter, r *http.Request) {
 
 	wikiFilter := strings.TrimSpace(r.URL.Query().Get("wiki"))
 
+	// A campaign filtered to one community ranks by that community edition's
+	// own rule (e.g. bnwiki by words), not by the campaign's.
+	if isUmbrella == 1 && wikiFilter != "" {
+		var eRank, eWords, eBytes int
+		if err := h.db.QueryRow(`
+			SELECT COALESCE(rank_by_words, 0), COALESCE(min_words, 0), COALESCE(min_bytes, 0)
+			FROM contests WHERE parent_contest_id = ? AND wiki_dbname = ? AND status != 'deleted'
+			ORDER BY id LIMIT 1
+		`, contestID, wikiFilter).Scan(&eRank, &eWords, &eBytes); err == nil {
+			rankByWords, minWords, minBytes = eRank, eWords, eBytes
+		}
+	}
+
 	orderClause := "ORDER BY accepted_count DESC, total_words DESC, total_bytes DESC"
 	if rankByWords == 1 {
 		orderClause = "ORDER BY total_words DESC, accepted_count DESC, total_bytes DESC"

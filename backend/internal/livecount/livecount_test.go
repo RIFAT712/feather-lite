@@ -155,3 +155,123 @@ func TestFollowParsesServerSentEvents(t *testing.T) {
 		t.Errorf("article = %d/%d after a streamed edit, want 777/77", b, wc)
 	}
 }
+
+// pages is a fake wiki: title -> metrics; redirects: title -> target.
+func fakeWiki(w *Watcher, pages map[string]*mwclient.PageInfo, redirects map[string]string, fetched *[]string) {
+	w.fetch = func(_ string, title string) (*mwclient.PageInfo, error) {
+		*fetched = append(*fetched, title)
+		if to, ok := redirects[title]; ok {
+			return &mwclient.PageInfo{Exists: true, IsRedirect: true, ByteSize: 104, WordCount: 7, Title: title + "->" + to}, nil
+		}
+		if p, ok := pages[title]; ok {
+			return p, nil
+		}
+		return &mwclient.PageInfo{Exists: false}, nil
+	}
+	w.resolve = func(_ string, titles []string) (map[string]string, error) {
+		out := map[string]string{}
+		for _, t := range titles {
+			if to, ok := redirects[t]; ok {
+				out[t] = to
+			}
+		}
+		return out, nil
+	}
+}
+
+func TestMoveEventIsFollowed(t *testing.T) {
+	db, ids := setup(t)
+	w := New(db.DB)
+	w.Debounce = 0
+	var fetched []string
+	pages := map[string]*mwclient.PageInfo{"Moved Article": {Exists: true, ByteSize: 4000, WordCount: 400}}
+	fakeWiki(w, pages, map[string]string{"Second Article": "Moved Article"}, &fetched)
+	if err := w.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	w.handle(event{Type: "log", LogType: "move", Namespace: 0, Title: "Second Article", ServerURL: "https://bn.wikipedia.org",
+		LogParams: []byte(`{"target":"Moved Article","noredir":"0"}`)}, now)
+	w.flush(now.Add(time.Second))
+	if b, wc := counts(t, db, ids["runningAccepted"]); b != 4000 || wc != 400 {
+		t.Fatalf("after the move = %d/%d, want the moved page's 4000/400", b, wc)
+	}
+
+	// Edits at the new title now refresh the submitted article.
+	pages["Moved Article"] = &mwclient.PageInfo{Exists: true, ByteSize: 6000, WordCount: 600}
+	w.handle(event{Type: "edit", Namespace: 0, Title: "Moved_Article", ServerURL: "https://bn.wikipedia.org"}, now)
+	w.flush(now.Add(2 * time.Second))
+	if b, wc := counts(t, db, ids["runningAccepted"]); b != 6000 || wc != 600 {
+		t.Fatalf("after an edit at the new title = %d/%d, want 6000/600", b, wc)
+	}
+	// Re-indexing (every minute) must not forget the move.
+	if err := w.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	pages["Moved Article"] = &mwclient.PageInfo{Exists: true, ByteSize: 7000, WordCount: 700}
+	w.handle(event{Type: "edit", Namespace: 0, Title: "Moved Article", ServerURL: "https://bn.wikipedia.org"}, now)
+	w.flush(now.Add(3 * time.Second))
+	if b, wc := counts(t, db, ids["runningAccepted"]); b != 7000 || wc != 700 {
+		t.Fatalf("after reindex + edit = %d/%d, want 7000/700", b, wc)
+	}
+}
+
+func TestRedirectNeverOverwritesCounts(t *testing.T) {
+	db, ids := setup(t)
+	w := New(db.DB)
+	w.Debounce = 0
+	var fetched []string
+	// The move was missed; an edit to the redirect left behind arrives.
+	pages := map[string]*mwclient.PageInfo{"New Title": {Exists: true, ByteSize: 9000, WordCount: 900}}
+	fakeWiki(w, pages, map[string]string{"Second Article": "New Title"}, &fetched)
+	if err := w.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	w.handle(event{Type: "edit", Namespace: 0, Title: "Second Article", ServerURL: "https://bn.wikipedia.org"}, now)
+	w.flush(now.Add(time.Second))
+	if b, wc := counts(t, db, ids["runningAccepted"]); b != 9000 || wc != 900 {
+		t.Fatalf("= %d/%d, want the redirect target's 9000/900 (never the redirect's 104/7)", b, wc)
+	}
+
+	// If the target cannot be resolved, the last counts stay.
+	w2 := New(db.DB)
+	w2.Debounce = 0
+	fakeWiki(w2, map[string]*mwclient.PageInfo{}, map[string]string{"নদী মাতৃক দেশ": ""}, &fetched)
+	if err := w2.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	w2.handle(event{Type: "edit", Namespace: 0, Title: "নদী মাতৃক দেশ", ServerURL: "https://bn.wikipedia.org"}, now)
+	w2.flush(now.Add(time.Second))
+	if b, wc := counts(t, db, ids["running"]); b != 10 || wc != 1 {
+		t.Fatalf("= %d/%d, want the last known 10/1", b, wc)
+	}
+}
+
+func TestSweepFindsMissedMoves(t *testing.T) {
+	db, ids := setup(t)
+	w := New(db.DB)
+	w.Debounce = 0
+	var fetched []string
+	pages := map[string]*mwclient.PageInfo{
+		"নতুন শিরোনাম":   {Exists: true, ByteSize: 3000, WordCount: 300},
+		"Second Article": {Exists: true, ByteSize: 10, WordCount: 1},
+	}
+	fakeWiki(w, pages, map[string]string{"নদী মাতৃক দেশ": "নতুন শিরোনাম"}, &fetched)
+	if err := w.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	w.sweepMoves()
+	w.flush(time.Now())
+	if b, wc := counts(t, db, ids["running"]); b != 3000 || wc != 300 {
+		t.Fatalf("moved article = %d/%d after the sweep, want 3000/300", b, wc)
+	}
+	if b, wc := counts(t, db, ids["ended"]); b != 10 || wc != 1 {
+		t.Errorf("ended contest's copy changed to %d/%d", b, wc)
+	}
+	for _, f := range fetched {
+		if f == "Second Article" {
+			t.Errorf("the sweep refreshed an article that was not moved")
+		}
+	}
+}

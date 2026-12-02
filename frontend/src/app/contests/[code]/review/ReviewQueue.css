@@ -703,7 +703,7 @@ button { cursor: pointer; }
   flex: 1; min-height: 32px; border: 1px solid var(--rq-border-light); border-radius: 7px;
   background: var(--rq-surface); color: var(--rq-text-muted); font-size: .74rem; font-weight: 650;
 }
-.rq-pane-tabs button.is-active { background: var(--rq-accent); border-color: var(--rq-accent); color: #fff; }
+.rq-pane-tabs button.is-active { background: var(--rq-accent); border-color: var(--rq-accent); color: var(--rq-surface); }
 
 .rq-preview-container { flex: 1; min-height: 0; background: var(--rq-bg); display: flex; flex-direction: column; }
 .rq-preview-container.is-split { flex-direction: row; }

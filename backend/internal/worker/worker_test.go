@@ -120,7 +120,7 @@ func TestGetTalkEditSummary(t *testing.T) {
 
 	// Bengali by wikiLang
 	bnSummary := GetTalkEditSummary("bn", "https://bn.wikipedia.org", templates)
-	expectedBn := "[[:m:Feather|Feather]]-এর মাধ্যমে প্রতিযোগিতার টেমপ্লেট যুক্ত করা হচ্ছে: {{আলাপ পাতা}}"
+	expectedBn := "[[:m:Feather|ফেদার]]-এর মাধ্যমে প্রতিযোগিতার টেমপ্লেট যুক্ত করা হচ্ছে: {{আলাপ পাতা}}"
 	if bnSummary != expectedBn {
 		t.Errorf("GetTalkEditSummary(bn) = %q, want %q", bnSummary, expectedBn)
 	}

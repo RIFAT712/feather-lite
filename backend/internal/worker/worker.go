@@ -588,7 +588,8 @@ func SubstitutePlaceholders(templates []string, submitter, title, contest, year 
 }
 
 // GetTalkEditSummary returns the localized edit summary according to the contest wiki language.
-// Default is English; supports Bengali (bn). Tool name is kept as Feather linked to [[:m:Feather|Feather]].
+// Default is English; supports Bengali (bn). The link target is always [[:m:Feather|...]];
+// only the display text after the pipe is localized (e.g. ফেদার in Bengali).
 func GetTalkEditSummary(wikiLang, wikiURL string, templates []string) string {
 	templateList := strings.Join(templates, " ")
 	lang := strings.ToLower(strings.TrimSpace(wikiLang))
@@ -598,7 +599,7 @@ func GetTalkEditSummary(wikiLang, wikiURL string, templates []string) string {
 
 	switch lang {
 	case "bn":
-		return fmt.Sprintf("[[:m:Feather|Feather]]-এর মাধ্যমে প্রতিযোগিতার টেমপ্লেট যুক্ত করা হচ্ছে: %s", templateList)
+		return fmt.Sprintf("[[:m:Feather|ফেদার]]-এর মাধ্যমে প্রতিযোগিতার টেমপ্লেট যুক্ত করা হচ্ছে: %s", templateList)
 	default:
 		return fmt.Sprintf("Adding contest templates via [[:m:Feather|Feather]]: %s", templateList)
 	}

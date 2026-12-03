@@ -174,7 +174,7 @@
     "feather-talk-queue-auth-expired-title": "Warning banner title displayed when Wikimedia OAuth access token for talk page edits has expired.",
     "feather-talk-queue-auth-expired-desc": "Warning message shown when talk page edits are stuck because the Wikimedia login of the user they are made as has expired. Edits are made as the submitter, or as the organizer who submitted on their behalf. Explains that this user must log in again, or that an organizer can press the retry button to redo the failed edits with their own account.",
     "feather-talk-queue-auth-renew-btn": "Button label directing the user to Wikimedia OAuth login to renew the session.",
-    "feather-talk-queue-edit-summary": "MediaWiki edit summary used when automated talk page templates are added. Parameter $1 is the list of added templates. Do not translate the tool name Feather.",
+    "feather-talk-queue-edit-summary": "MediaWiki edit summary used when automated talk page templates are added. Parameter $1 is the list of added templates. The link target must stay [[:m:Feather|...]]; only the display text after the pipe is localized (e.g. ফেদার in Bengali).",
     "feather-create-submit-btn": "Button label to submit contest creation form.",
     "feather-create-creating-btn": "Button label while contest is being created.",
     "feather-create-success": "Toast notification when contest is created. $1 is the contest name.",

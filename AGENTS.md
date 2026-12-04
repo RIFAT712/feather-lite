@@ -182,7 +182,7 @@ All agents modifying code in this repository must uphold the following rules:
 ### C. Wikimedia API & Rate-Limiting Guardrails
 * **Talk Page Edit Throttle:** Wikimedia policy strictly requires bot edits to be throttled. All talk-page notification jobs MUST pass through `worker.TalkQueueWorker` (1 edit per 3 seconds max). The worker wakes immediately on `Notify()`, and the 3-second gap is enforced at the edit itself (`waitForRateLimit` / `markEditAttempted`). See section M for the queue's other invariants.
 * **Edit Summary Standard:**
-  * Clean single-link attribution: `[[:m:Feather|Feather]]`.
+  * Clean single-link attribution: `[[:m:Feather|Feather]]` in English; the link target stays `m:Feather`, but the display text after the pipe is localized per wiki language (e.g. `[[:m:Feather|ফেদার]]` in Bengali). See `GetTalkEditSummary`.
   * Localized by target wiki language (e.g., Bengali for `bnwiki`, English default for others).
   * Do not duplicate the tool name in edit summaries.
 * **Real MediaWiki API Integration:**

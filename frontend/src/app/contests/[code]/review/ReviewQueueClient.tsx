@@ -1804,7 +1804,11 @@ export default function ReviewQueueClient({
   const juryList = contest?.juries || [];
 
   return (
-    <div className={`rq-app ${isDark ? "rq-theme-dark" : "rq-theme-light"}`}>
+    // Until next-themes resolves (server render, first client render) no theme
+    // class: the base .rq-app tokens follow the site's own light/dark colors.
+    // Defaulting to light flashed a light queue in dark mode on every load
+    // and mismatched the server HTML.
+    <div className={`rq-app ${resolvedTheme ? (isDark ? "rq-theme-dark" : "rq-theme-light") : ""}`}>
       {!isLoading && userLoaded && !isAuthorized ? (
         <div className="rq-center-state rq-center-full">
           <div className="relative flex flex-col items-center justify-center p-8 sm:p-10 max-w-md w-full mx-4 rounded-2xl bg-card border border-destructive/30 shadow-2xl text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">

@@ -551,6 +551,9 @@ button { cursor: pointer; }
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  /* Without this the area grows to its content (the whole wikitext), the
+     page clips it, and the wikitext pane can never scroll (mobile). */
+  min-height: 0;
 }
 
 /* --- PREVIEW PANEL --- */
@@ -1034,7 +1037,7 @@ button { cursor: pointer; }
 .rq-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .rq-nav-icon { font-size: 1.4rem; }
 .rq-nav-label { font-size: 0.72rem; font-weight: 600; }
-.rq-nav-badge { position: absolute; top: 6px; right: 25%; background: var(--rq-accent); color: #fff; font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; }
+.rq-nav-badge { position: absolute; top: 6px; right: 25%; background: var(--rq-accent); color: var(--rq-surface); font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; }
 
 /* --- RESPONSIVE LAYOUT --- */
 @media (max-width: 1024px) {
@@ -1059,7 +1062,7 @@ button { cursor: pointer; }
   .rq-layout { display: flex; flex-direction: column; padding: 0; gap: 0; }
   .rq-panel { border-radius: 0; border: none; border-bottom: 1px solid var(--rq-border); box-shadow: none; }
   .rq-queue-panel { flex: 1; transition: none; width: 100%; opacity: 1; }
-  .rq-review-area { flex: 1; display: flex; flex-direction: column; position: relative; gap: 0; }
+  .rq-review-area { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; gap: 0; }
   .rq-preview-panel { flex: 1; border-bottom: none; margin-bottom: 95px; }
 
   .rq-pane-tabs { display: flex !important; }

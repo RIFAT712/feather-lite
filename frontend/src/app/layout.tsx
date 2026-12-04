@@ -168,7 +168,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                var saved = localStorage.getItem("feather_lang");
+                var q = new URLSearchParams(location.search);
+                var saved = q.get("userlang") || q.get("uselang") || localStorage.getItem("feather_lang");
                 var rtlLangs = ["ar","arc","bcc","bgn","bqi","ckb","dv","fa","glk","he","khw","ks","mzn","pnb","ps","sd","sdh","ug","ur","yi"];
                 if (saved) {
                   document.documentElement.lang = saved;

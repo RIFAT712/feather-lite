@@ -135,6 +135,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         } catch {
           // ignore
         }
+      } else if (urlLang && urlLang.trim()) {
+        // A language was asked for but the UI is not translated into it
+        // (e.g. ?userlang=uz from a meta-wiki link): use English, as
+        // MediaWiki does, instead of the saved or browser language (which
+        // showed Bengali to Uzbek participants). Not saved, so the visitor's
+        // own choice is kept for later visits.
+        resolved = "en";
       } else {
         // 2. Fall back to saved localStorage preference
         const saved = localStorage.getItem("feather_lang");
@@ -204,6 +211,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           const resolved = resolveLocale(urlLang);
           if (resolved && resolved !== locale) {
             setLocale(resolved);
+          } else if (!resolved && locale !== "en") {
+            // Unsupported language asked for: English for this page, not saved.
+            banana.setLocale("en");
+            setLocaleState("en");
+            setLoadedVersion((v) => v + 1);
+            document.documentElement.lang = "en";
+            document.documentElement.dir = "ltr";
           }
         }
       } catch {
@@ -213,7 +227,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener("popstate", handleUrlQueryChange);
     return () => window.removeEventListener("popstate", handleUrlQueryChange);
-  }, [locale, setLocale]);
+  }, [banana, locale, setLocale]);
 
   const formatNumber = useCallback(
     (value: number | bigint | string, options?: Intl.NumberFormatOptions): string => {

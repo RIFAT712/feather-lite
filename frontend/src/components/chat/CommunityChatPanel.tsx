@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { loginHref, requestedLang } from "@/lib/langParam";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -86,6 +87,8 @@ export default function CommunityChatPanel({
   const isCampaignChat = activeChannel === "campaign";
 
   const [messageText, setMessageText] = useState("");
+  const [reqLang, setReqLang] = useState(""); // ?userlang= kept on the login link
+  useEffect(() => setReqLang(requestedLang()), []);
   const [autoModError, setAutoModError] = useState<{
     reason: string;
     action: string;
@@ -473,7 +476,7 @@ export default function CommunityChatPanel({
             <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 text-center flex items-center justify-between gap-3 text-xs">
               <span className="text-muted-foreground">{t("feather-chat-login-required")}</span>
               <a
-                href={`/login?returnTo=${encodeURIComponent(`/contests/${contestCode}`)}`}
+                href={loginHref(`/contests/${contestCode}`, { userlang: reqLang })}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity text-xs cursor-pointer shadow-xs"
               >
                 <WikimediaLogoIcon className="h-3.5 w-3.5" />

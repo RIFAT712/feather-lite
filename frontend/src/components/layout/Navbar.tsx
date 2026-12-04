@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Feather, Trophy, UserCheck, LogOut, Loader2, PlusCircle, Menu, X, ShieldAlert } from "lucide-react";
@@ -15,9 +15,14 @@ import ThemeToggle from "@/components/layout/ThemeToggle";
 import UserBadge from "@/components/users/UserBadge";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { toast } from "sonner";
+import { loginHref, requestedLang } from "@/lib/langParam";
 
 export default function Navbar() {
   const pathname = usePathname();
+  // Keep a ?userlang= the visitor arrived with on the login link (read after
+  // mount: the server render has no URL).
+  const [reqLang, setReqLang] = useState("");
+  useEffect(() => setReqLang(requestedLang()), [pathname]);
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -168,7 +173,7 @@ export default function Navbar() {
             </div>
           ) : (
             <Link
-              href={`/login?returnTo=${encodeURIComponent(pathname || "/")}`}
+              href={loginHref(pathname || "/", { userlang: reqLang })}
               className={buttonVariants({
                 variant: "default",
                 size: "sm",
@@ -279,7 +284,7 @@ export default function Navbar() {
               </div>
             ) : (
               <Link
-                href={`/login?returnTo=${encodeURIComponent(pathname || "/")}`}
+                href={loginHref(pathname || "/", { userlang: reqLang })}
                 onClick={() => setMobileMenuOpen(false)}
                 className={buttonVariants({
                   variant: "default",

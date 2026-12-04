@@ -26,6 +26,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { loginHref } from "@/lib/langParam";
 import {
   ArrowLeft,
   Send,
@@ -131,7 +132,7 @@ export default function SubmitArticlesClient({
   // Client-side safeguard: redirect logged-out users to /login
   useEffect(() => {
     if (!isLoadingMe && me && !me.is_authenticated) {
-      router.replace(`/login?returnTo=${encodeURIComponent(`/contests/${code}/submit`)}`);
+      router.replace(loginHref(`/contests/${code}/submit`));
     }
   }, [me, isLoadingMe, code, router]);
 
@@ -645,7 +646,7 @@ export default function SubmitArticlesClient({
         {/* Auth / Login Callout */}
         {!me?.is_authenticated && (
           <Link
-            href={`/login?returnTo=${encodeURIComponent(`/contests/${code}/submit`)}`}
+            href={loginHref(`/contests/${code}/submit`)}
             className={buttonVariants({
               variant: "outline",
               size: "sm",

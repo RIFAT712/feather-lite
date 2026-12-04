@@ -2,12 +2,14 @@ import { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getServerContest, getServerMe } from "@/lib/server-api";
 import SubmitArticlesClient from "./SubmitArticlesClient";
+import { loginHref } from "@/lib/langParam";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 interface PageProps {
   params: Promise<{ code: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -31,12 +33,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function SubmitArticlesPage({ params }: PageProps) {
+export default async function SubmitArticlesPage({ params, searchParams }: PageProps) {
   const { code } = await params;
   const me = await getServerMe();
 
   if (!me || !me.is_authenticated) {
-    redirect(`/login?returnTo=${encodeURIComponent(`/contests/${code}/submit`)}`);
+    redirect(loginHref(`/contests/${code}/submit`, await searchParams));
   }
 
   const contest = await getServerContest(code);

@@ -460,16 +460,42 @@ export default function ContestDashboardClient({
 
   const articles = allArticles;
 
+  // Notification links open an article's discussion: ?article=<id>[&comment=<message id>].
   const articleParam = searchParams.get("article");
+  const commentParam = Number(searchParams.get("comment")) || undefined;
+  const openedArticleParam = useRef<string | null>(null);
   useEffect(() => {
-    if (articleParam && articles && articles.length > 0) {
-      const artId = Number(articleParam);
-      const found = articles.find((a) => a.id === artId);
-      if (found) {
-        setDiscussionArticle(found);
-      }
+    if (!articleParam || openedArticleParam.current === articleParam) return;
+    const artId = Number(articleParam);
+    if (!artId) return;
+    const found = articles.find((a) => a.id === artId);
+    if (found) {
+      openedArticleParam.current = articleParam;
+      setDiscussionArticle(found);
+      return;
     }
-  }, [articleParam, articles]);
+    if (!articlesData) return; // wait for the first page before fetching
+    openedArticleParam.current = articleParam;
+    // Not in the loaded pages: fetch just this article (keyset: the first id below id+1).
+    fetchArticles(code, artId + 1, undefined, 1)
+      .then((res) => {
+        const art = res.items?.[0];
+        if (art?.id === artId) setDiscussionArticle(art);
+      })
+      .catch(() => {});
+  }, [articleParam, articles, articlesData, code]);
+
+  const closeDiscussion = () => {
+    setDiscussionArticle(null);
+    if (articleParam) {
+      openedArticleParam.current = null;
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("article");
+      params.delete("comment");
+      const qs = params.toString();
+      router.replace(qs ? `?${qs}` : window.location.pathname, { scroll: false });
+    }
+  };
 
   const { data: juryStats } = useQuery<JuryStatsResponse | null>({
     queryKey: ["jury-stats", code],
@@ -4458,8 +4484,9 @@ export default function ContestDashboardClient({
       {/* Article Discussion & Re-Review Modal */}
       <ArticleDiscussionModal
         isOpen={!!discussionArticle}
-        onClose={() => setDiscussionArticle(null)}
+        onClose={closeDiscussion}
         article={discussionArticle}
+        highlightCommentId={commentParam}
         contestCode={code}
         currentUsername={me?.wiki_username}
         isJuryOrOrganizer={isJuryOrOrganizer}

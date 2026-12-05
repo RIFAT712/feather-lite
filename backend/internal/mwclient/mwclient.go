@@ -26,6 +26,46 @@ const (
 	DefaultUserAgent           = "FeatherContestTool/2.0 (Wikimedia Contest Engine; contact: r1f4t@toolforge.org)"
 )
 
+// wikimediaDomains are the registrable domains of the Wikimedia projects.
+var wikimediaDomains = []string{
+	"wikipedia.org", "wiktionary.org", "wikisource.org", "wikibooks.org",
+	"wikiquote.org", "wikinews.org", "wikiversity.org", "wikivoyage.org",
+	"wikimedia.org", "wikidata.org", "wikifunctions.org", "mediawiki.org",
+}
+
+// IsWikimediaURL reports whether raw is an https URL on a Wikimedia project
+// host (e.g. https://bn.wikipedia.org). Contest wiki URLs must pass it:
+// users' OAuth tokens are sent to them.
+func IsWikimediaURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, d := range wikimediaDomains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+// tokenHostAllowed guards every request that carries a user's OAuth token.
+// Tests replace it to talk to an httptest server.
+var tokenHostAllowed = IsWikimediaURL
+
+// setBearer attaches the user's OAuth token, but only for a Wikimedia host.
+func setBearer(req *http.Request, token string) error {
+	if token == "" {
+		return nil
+	}
+	if !tokenHostAllowed(req.URL.Scheme + "://" + req.URL.Host) {
+		return fmt.Errorf("refusing to send an OAuth token to non-Wikimedia host %q", req.URL.Host)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	return nil
+}
+
 type UserProfile struct {
 	Sub      string `json:"sub"`
 	Username string `json:"username"`
@@ -1208,8 +1248,8 @@ func FetchCSRFToken(wikiURL, oauthToken string) (string, error) {
 		return "", err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
-	if oauthToken != "" {
-		req.Header.Set("Authorization", "Bearer "+oauthToken)
+	if err := setBearer(req, oauthToken); err != nil {
+		return "", err
 	}
 
 	resp, err := httpClient.Do(req)
@@ -1266,8 +1306,8 @@ func FetchPageWikitext(wikiURL, title, oauthToken string) (string, bool, error) 
 		return "", false, err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
-	if oauthToken != "" {
-		req.Header.Set("Authorization", "Bearer "+oauthToken)
+	if err := setBearer(req, oauthToken); err != nil {
+		return "", false, err
 	}
 
 	resp, err := httpClient.Do(req)
@@ -1352,8 +1392,8 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", DefaultUserAgent)
-	if oauthToken != "" {
-		req.Header.Set("Authorization", "Bearer "+oauthToken)
+	if err := setBearer(req, oauthToken); err != nil {
+		return err
 	}
 
 	resp, err := httpClient.Do(req)

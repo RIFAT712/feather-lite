@@ -595,6 +595,16 @@ func (h *Handler) CreateContest(w http.ResponseWriter, r *http.Request) {
 	if wikiURL == "" {
 		wikiURL = "https://bn.wikipedia.org"
 	}
+	if msg := invalidWikiSettings(wikiURL, req.TalkTemplateName); msg != "" {
+		jsonError(w, http.StatusBadRequest, msg)
+		return
+	}
+	for _, p := range req.ParticipatingWikis {
+		if msg := invalidWikiSettings(p.URL, p.TalkTemplateName); msg != "" {
+			jsonError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
 	wikiLang := strings.TrimSpace(req.WikiLang)
 	if wikiLang == "" {
 		wikiLang = "bn"
@@ -1232,6 +1242,10 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 	if wikiURL == "" && req.WikiDbName == "" {
 		wikiURL = currentURL
 	}
+	if msg := invalidWikiSettings(wikiURL, req.TalkTemplateName); msg != "" {
+		jsonError(w, http.StatusBadRequest, msg)
+		return
+	}
 	wikiLang := strings.TrimSpace(req.WikiLang)
 	if wikiLang == "" {
 		wikiLang = currentLang
@@ -1396,6 +1410,10 @@ func (h *Handler) CreateSubContest(w http.ResponseWriter, r *http.Request) {
 	wikiURL := strings.TrimSpace(req.WikiURL)
 	if wikiURL == "" {
 		wikiURL = fmt.Sprintf("https://%s.org", wikiDbName)
+	}
+	if msg := invalidWikiSettings(wikiURL, req.TalkTemplateName); msg != "" {
+		jsonError(w, http.StatusBadRequest, msg)
+		return
 	}
 	wikiLang := strings.TrimSpace(req.WikiLang)
 	if wikiLang == "" {
@@ -2273,6 +2291,10 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 					RequestedByID: currentUser.UserID,
 				})
 			}
+		} else {
+			// Nothing was stored: never report the title as submitted.
+			log.Printf("[Submit] %s could not store %q for %s in contest %s: %v", currentUser.WikiUsername, cleanTitle, submitter, code, err)
+			status, validationErr = "validation_failed", "Could not save the article, please try again"
 		}
 
 		results = append(results, SubmitResult{
@@ -2639,9 +2661,7 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 3. Conflict of Interest (COI) check: Jury cannot review their own article (submitted or created on-wiki)
-	isSelfSubmitter := currentUser.UserID == submitterID
-	isSelfCreator := wikiCreator.Valid && strings.EqualFold(strings.TrimSpace(wikiCreator.String), strings.TrimSpace(currentUser.WikiUsername))
-	if isSelfSubmitter || isSelfCreator {
+	if isOwnArticle(currentUser, submitterID, wikiCreator) {
 		jsonError(w, http.StatusForbidden, "Conflict of interest: You cannot review your own article")
 		return
 	}
@@ -2670,8 +2690,10 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 
 	// Handle Undo / rollback to pending
 	if req.Status == "pending" {
-		_, _ = h.db.Exec("UPDATE articles SET status = 'pending' WHERE id = ?", articleID)
-		_, _ = h.db.Exec("DELETE FROM reviews WHERE article_id = ? AND reviewer_id = ?", articleID, reviewerID)
+		if err := h.undoReviewDecision(articleID, reviewerID, false); err != nil {
+			jsonError(w, http.StatusInternalServerError, "Failed to undo the decision")
+			return
+		}
 		jsonResponse(w, http.StatusOK, map[string]string{
 			"message":  "Decision undone successfully",
 			"status":   "pending",
@@ -2909,9 +2931,10 @@ func (h *Handler) UndoReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var contestID int64
+	var contestID, submitterID int64
 	var title string
-	err = h.db.QueryRow("SELECT contest_id, title FROM articles WHERE id = ?", articleID).Scan(&contestID, &title)
+	var wikiCreator sql.NullString
+	err = h.db.QueryRow("SELECT contest_id, title, submitter_id, wiki_creator FROM articles WHERE id = ?", articleID).Scan(&contestID, &title, &submitterID, &wikiCreator)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "Article not found")
 		return
@@ -2924,9 +2947,15 @@ func (h *Handler) UndoReview(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusForbidden, "You do not have jury permissions for this contest")
 		return
 	}
+	if isOwnArticle(currentUser, submitterID, wikiCreator) {
+		jsonError(w, http.StatusForbidden, "Conflict of interest: You cannot review your own article")
+		return
+	}
 
-	_, _ = h.db.Exec("UPDATE articles SET status = 'pending' WHERE id = ?", articleID)
-	_, _ = h.db.Exec("DELETE FROM reviews WHERE article_id = ? AND (reviewer_id = ? OR ? = 'owner')", articleID, currentUser.UserID, currentUser.Role)
+	if err := h.undoReviewDecision(articleID, currentUser.UserID, currentUser.Role == "owner"); err != nil {
+		jsonError(w, http.StatusInternalServerError, "Failed to undo the decision")
+		return
+	}
 
 	jsonResponse(w, http.StatusOK, map[string]any{
 		"success": true,
@@ -2961,7 +2990,7 @@ func (h *Handler) DeleteArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !h.isUserJuryOrOrganizer(contestID, currentUser.UserID, currentUser.Role) {
+	if !h.isUserOrganizer(contestID, currentUser.UserID, currentUser.Role) {
 		jsonError(w, http.StatusForbidden, "You do not have permission to delete articles from this contest")
 		return
 	}
@@ -3148,7 +3177,7 @@ func (h *Handler) BulkDeleteArticles(w http.ResponseWriter, r *http.Request) {
 			failed = append(failed, map[string]any{"article_id": id, "detail": "Article not found"})
 			continue
 		}
-		if !h.isUserJuryOrOrganizer(contestID, currentUser.UserID, currentUser.Role) {
+		if !h.isUserOrganizer(contestID, currentUser.UserID, currentUser.Role) {
 			failed = append(failed, map[string]any{"article_id": id, "detail": "Permission denied"})
 			continue
 		}
@@ -3832,7 +3861,7 @@ func (h *Handler) RedistributeQueues(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusUnauthorized, "Authentication required to redistribute queues")
 		return
 	}
-	if !h.isUserJuryOrOrganizer(contestID, currentUser.UserID, currentUser.Role) {
+	if !h.isUserOrganizer(contestID, currentUser.UserID, currentUser.Role) {
 		jsonError(w, http.StatusForbidden, "You do not have permissions to rebalance queues for this contest")
 		return
 	}
@@ -5091,4 +5120,44 @@ func jsonResponse(w http.ResponseWriter, status int, data any) {
 
 func jsonError(w http.ResponseWriter, status int, message string) {
 	jsonResponse(w, status, map[string]string{"error": message})
+}
+
+// isOwnArticle is the conflict-of-interest test: the user submitted the
+// article or created it on-wiki.
+func isOwnArticle(user *auth.Claims, submitterID int64, wikiCreator sql.NullString) bool {
+	return user.UserID == submitterID ||
+		(wikiCreator.Valid && strings.EqualFold(strings.TrimSpace(wikiCreator.String), strings.TrimSpace(user.WikiUsername)))
+}
+
+// undoReviewDecision removes the user's own review of an article (every
+// review, for the platform owner). If a review was removed, the article
+// takes the latest accept/reject decision still on record, or pending when
+// none is left, so undoing never wipes a colleague's decision.
+func (h *Handler) undoReviewDecision(articleID, userID int64, allReviewers bool) error {
+	res, err := h.db.Exec("DELETE FROM reviews WHERE article_id = ? AND (reviewer_id = ? OR ?)", articleID, userID, allReviewers)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	_, err = h.db.Exec(`UPDATE articles SET status = COALESCE(
+		(SELECT r.status FROM reviews r WHERE r.article_id = ? AND r.status IN ('accepted', 'rejected') ORDER BY r.id DESC LIMIT 1),
+		'pending') WHERE id = ?`, articleID, articleID)
+	return err
+}
+
+// invalidWikiSettings checks a contest's wiki URL and talk templates before
+// they are stored. The talk worker sends users' OAuth tokens to the wiki URL
+// and prepends the templates under their names, so the URL must be a
+// Wikimedia project and each template a single transclusion. An empty URL
+// is allowed (the default wiki is used). Returns "" when both are fine.
+func invalidWikiSettings(wikiURL, talkTemplates string) string {
+	if strings.TrimSpace(wikiURL) != "" && !mwclient.IsWikimediaURL(wikiURL) {
+		return fmt.Sprintf("Wiki URL %q is not a Wikimedia project (expected e.g. https://bn.wikipedia.org)", wikiURL)
+	}
+	if bad := worker.InvalidTalkTemplates(talkTemplates); len(bad) > 0 {
+		return fmt.Sprintf("Talk page template %q must be a single template such as {{Name|param=value}}", bad[0])
+	}
+	return ""
 }

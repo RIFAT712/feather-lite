@@ -538,7 +538,33 @@ func (w *TalkQueueWorker) noteDBFailure(jobID int64, err error) {
 }
 
 // FormatTemplates parses raw template configuration (newline-delimited or JSON array) and wraps in {{...}}
+// Templates that are not a single transclusion are dropped (see isSingleTemplate).
 func FormatTemplates(raw string) []string {
+	var cleaned []string
+	for _, t := range wrapTemplates(raw) {
+		if !isSingleTemplate(t) {
+			log.Printf("[TalkQueueWorker] Skipping talk template %q: not a single {{...}} transclusion", t)
+			continue
+		}
+		cleaned = append(cleaned, t)
+	}
+	return cleaned
+}
+
+// InvalidTalkTemplates returns the configured talk templates that are not a
+// single transclusion; settings containing any are refused.
+func InvalidTalkTemplates(raw string) []string {
+	var bad []string
+	for _, t := range wrapTemplates(raw) {
+		if !isSingleTemplate(t) {
+			bad = append(bad, t)
+		}
+	}
+	return bad
+}
+
+// wrapTemplates splits the raw configuration and wraps each entry in {{...}}.
+func wrapTemplates(raw string) []string {
 	var templates []string
 
 	trimmed := strings.TrimSpace(raw)
@@ -572,8 +598,36 @@ func FormatTemplates(raw string) []string {
 	return cleaned
 }
 
+// isSingleTemplate reports whether t is exactly one transclusion: its braces
+// balance and the opening "{{" closes only at the very end. "X}} text {{Y"
+// (which wraps to "{{X}} text {{Y}}") would otherwise prepend arbitrary
+// wikitext under the editing user's name. Markup ("<!--", "<nowiki>") could
+// hide braces from this count, so "<" is refused too.
+func isSingleTemplate(t string) bool {
+	if !strings.HasPrefix(t, "{{") || !strings.HasSuffix(t, "}}") || strings.ContainsAny(t, "<\n\r") {
+		return false
+	}
+	depth := 0
+	for i, r := range t {
+		switch r {
+		case '{':
+			depth++
+		case '}':
+			depth--
+		}
+		if depth < 0 || (depth == 0 && i != len(t)-1) {
+			return false
+		}
+	}
+	return depth == 0
+}
+
 // SubstitutePlaceholders replaces $USER, $SUBMITTER, $TITLE, $ARTICLE, $CONTEST, $YEAR in templates
 func SubstitutePlaceholders(templates []string, submitter, title, contest, year string) []string {
+	// Values must not close the template or add parameters (a contest name is
+	// free text). MediaWiki usernames and titles cannot contain these anyway.
+	clean := strings.NewReplacer("{", "", "}", "", "|", "", "<", "", "\n", " ", "\r", "")
+	submitter, title, contest = clean.Replace(submitter), clean.Replace(title), clean.Replace(contest)
 	res := make([]string, len(templates))
 	for i, t := range templates {
 		t = strings.ReplaceAll(t, "$USER", submitter)

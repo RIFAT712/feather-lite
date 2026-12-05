@@ -2116,14 +2116,16 @@ export default function ReviewQueueClient({
                     >
                       <XCircle className="h-3.5 w-3.5 stroke-[2.2]" />
                     </button>
-                    <button
-                      type="button"
-                      className="rq-bbtn rq-bbtn-remove"
-                      onClick={handleBulkRemove}
-                      title={t("feather-review-bulk-delete", n(selectedForBulk.length))}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        className="rq-bbtn rq-bbtn-remove"
+                        onClick={handleBulkRemove}
+                        title={t("feather-review-bulk-delete", n(selectedForBulk.length))}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
                 {selectedForBulk.length > 1 && (
@@ -2778,16 +2780,18 @@ export default function ReviewQueueClient({
                               {shortcutKeyLabel(shortcuts.skip)}
                             </kbd>
                           </button>
-                          <button
-                            type="button"
-                            className="rq-btn-ghost rq-btn-remove"
-                            disabled={isSubmitting}
-                            onClick={handleRemove}
-                            title={t("feather-review-action-delete")}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />{" "}
-                            <span className="rq-desktop-only">{t("feather-review-action-delete")}</span>
-                          </button>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              className="rq-btn-ghost rq-btn-remove"
+                              disabled={isSubmitting}
+                              onClick={handleRemove}
+                              title={t("feather-review-action-delete")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />{" "}
+                              <span className="rq-desktop-only">{t("feather-review-action-delete")}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

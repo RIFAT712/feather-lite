@@ -112,18 +112,20 @@ export default function JuryHubClient({
     juries: contest?.juries,
   }), [contest?.organizers, contest?.juries]);
 
-  // Authorization Check
-  const isJuryOrOwner = useMemo(() => {
+  // Authorization Check (redistributing is for organizers only, like the API)
+  const isOrganizer = useMemo(() => {
     if (!me?.is_authenticated) return false;
     if (me.role === "owner" || me.role === "admin" || me.is_owner || me.is_admin) return true;
     if (contest?.created_by_id && me.user_id && contest.created_by_id === me.user_id) return true;
     const meLower = me.wiki_username?.trim().toLowerCase();
     if (!meLower) return false;
     if (contest?.created_by_username && contest.created_by_username.trim().toLowerCase() === meLower) return true;
-    if (contest?.organizers?.some((o) => o.trim().toLowerCase() === meLower)) return true;
-    if (contest?.juries?.some((j) => j.trim().toLowerCase() === meLower)) return true;
-    return false;
+    return Boolean(contest?.organizers?.some((o) => o.trim().toLowerCase() === meLower));
   }, [me, contest]);
+  const isJuryOrOwner = useMemo(() => {
+    const meLower = me?.wiki_username?.trim().toLowerCase();
+    return isOrganizer || Boolean(me?.is_authenticated && meLower && contest?.juries?.some((j) => j.trim().toLowerCase() === meLower));
+  }, [isOrganizer, me, contest]);
 
   // 3. Jury Statistics Query (hydrated with SSR initialStats)
   const { data: stats, isLoading: statsLoading, refetch } = useQuery<JuryStatsResponse>({
@@ -313,17 +315,19 @@ export default function JuryHubClient({
 
         {/* Action Toolbar */}
         <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRedistribute}
-            disabled={isRedistributing}
-            className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
-            title={t("feather-jury-btn-rebalance-hint")}
-          >
-            <RotateCw className={`h-3 w-3 ${isRedistributing ? "animate-spin" : ""}`} />
-            <span>{t("feather-jury-btn-rebalance")}</span>
-          </Button>
+          {isOrganizer && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRedistribute}
+              disabled={isRedistributing}
+              className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
+              title={t("feather-jury-btn-rebalance-hint")}
+            >
+              <RotateCw className={`h-3 w-3 ${isRedistributing ? "animate-spin" : ""}`} />
+              <span>{t("feather-jury-btn-rebalance")}</span>
+            </Button>
+          )}
 
           {/* Export Dropdown */}
           <DropdownMenu>

@@ -245,3 +245,26 @@ func TestProcessNextJobUsesSubmitterTokenNotCreatorToken(t *testing.T) {
 		t.Fatalf("after hold 3: expected a submitter-auth error, got empty error")
 	}
 }
+
+// A talk template setting must never prepend arbitrary wikitext.
+func TestTalkTemplatesCannotInjectWikitext(t *testing.T) {
+	// The seven template settings live on 5 Dec 2026 all stay valid.
+	for _, ok := range []string{"hello", "{{আলাপ পাতা}}", "আলাপ পাতা/উইকিঅভিধান ভুক্তি প্রতিযোগিতা ২০২৬",
+		"{{Contest|user=$USER|year={{CURRENTYEAR}}}}", "{{{{Nested}}}}"} {
+		if bad := InvalidTalkTemplates(ok); len(bad) != 0 {
+			t.Errorf("valid template %q refused", ok)
+		}
+	}
+	for _, evil := range []string{"X}} spam {{Y", "X}} [[Category:Spam]]", "{{A}}{{B}}", "X<!--", "}}{{", "X}"} {
+		if bad := InvalidTalkTemplates(evil); len(bad) == 0 {
+			t.Errorf("injection %q accepted", evil)
+		}
+	}
+	if got := FormatTemplates("{{Good}}\nX}} spam {{Y"); !reflect.DeepEqual(got, []string{"{{Good}}"}) {
+		t.Errorf("FormatTemplates kept an injected template: %q", got)
+	}
+	got := SubstitutePlaceholders([]string{"{{T|$CONTEST}}"}, "U", "P", "Name}} spam {{X|y", "2026")
+	if !reflect.DeepEqual(got, []string{"{{T|Name spam Xy}}"}) {
+		t.Errorf("contest name escaped the template: %q", got)
+	}
+}

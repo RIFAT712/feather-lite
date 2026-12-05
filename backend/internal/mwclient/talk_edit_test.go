@@ -63,7 +63,51 @@ func fakeWiki(t *testing.T, existing string) (*httptest.Server, *url.Values) {
 		}
 	}))
 	t.Cleanup(srv.Close)
+	allowed := tokenHostAllowed
+	tokenHostAllowed = func(raw string) bool { return raw == srv.URL || allowed(raw) }
+	t.Cleanup(func() { tokenHostAllowed = allowed })
 	return srv, edit
+}
+
+func TestIsWikimediaURL(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://bn.wikipedia.org":         true,
+		"https://bn.wikipedia.org/":        true,
+		"https://BN.Wiktionary.org":        true,
+		"https://commons.wikimedia.org":    true,
+		"https://www.wikidata.org":         true,
+		"https://evil.example":             false,
+		"http://bn.wikipedia.org":          false, // no plain http
+		"https://wikipedia.org.evil.com":   false,
+		"https://evilwikipedia.org":        false,
+		"https://bn.wikipedia.org:8443":    false,
+		"https://x@bn.wikipedia.org":       false,
+		"https://bn.wikipedia.org@evil.io": false,
+		"":                                 false,
+	} {
+		if got := IsWikimediaURL(raw); got != want {
+			t.Errorf("IsWikimediaURL(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
+// A user's OAuth token must never leave for a non-Wikimedia host, whatever
+// wiki_url a contest has stored.
+func TestTokenNeverSentToNonWikimediaHost(t *testing.T) {
+	var gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		_, _ = io.WriteString(w, `{"query":{"pages":[{"missing":true}]}}`)
+	}))
+	defer srv.Close()
+
+	err := PrependTemplatesToTalkPage(srv.URL, "Talk:X", "{{A}}", "s", "secret-token")
+	if err == nil || !strings.Contains(err.Error(), "non-Wikimedia host") {
+		t.Fatalf("expected a refusal, got %v", err)
+	}
+	if gotAuth != "" {
+		t.Fatalf("token leaked to %s: Authorization=%q", srv.URL, gotAuth)
+	}
 }
 
 func jsonString(s string) string {

@@ -56,6 +56,7 @@ type target struct {
 	wikiURL    string
 	title      string
 	contestIDs []int64
+	ends       []time.Time // end_date of each contest in contestIDs (zero: none)
 }
 
 func New(db *sql.DB) *Watcher {
@@ -229,6 +230,7 @@ func (w *Watcher) reindex() error {
 			tracked[k] = tg
 		}
 		tg.contestIDs = append(tg.contestIDs, contestID)
+		tg.ends = append(tg.ends, end.Time)
 	}
 	if err := rows.Err(); err != nil {
 		return err
@@ -428,7 +430,10 @@ func (w *Watcher) refresh(tg target) error {
 	if info == nil || !info.Exists {
 		return nil // deleted: keep the last known counts
 	}
-	for _, contestID := range tg.contestIDs {
+	for i, contestID := range tg.contestIDs {
+		if end := tg.ends[i]; !end.IsZero() && time.Now().After(end) {
+			continue // ended since the last reindex: counts are frozen
+		}
 		if _, err := w.db.Exec(`
 			UPDATE articles
 			SET byte_count = ?, word_count = ?

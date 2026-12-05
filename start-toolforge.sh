@@ -38,7 +38,11 @@ else
     export DATABASE_URL="${DATABASE_URL:-${APP_DIR}/backend/data/feather.db}"
 fi
 
-echo "[Feather] Using DATABASE_URL=${DATABASE_URL}"
+if [ "${DB_TYPE}" = "mysql" ]; then
+    echo "[Feather] Using MariaDB database ${MYSQL_DATABASE:-(from MYSQL_DSN)}"
+else
+    echo "[Feather] Using SQLite DATABASE_URL=${DATABASE_URL}"
+fi
 
 # 2. Binary execution handling (copy to /tmp if read-only or not executable)
 EXEC_BIN="${APP_DIR}/backend/feather-server-amd64"

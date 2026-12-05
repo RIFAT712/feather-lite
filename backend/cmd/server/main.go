@@ -88,6 +88,7 @@ func main() {
 	r.Route("/api", func(api chi.Router) {
 		// Any write invalidates the cached contest aggregates (see aggcache.go).
 		api.Use(handlers.InvalidateOnWrite)
+		api.Use(h.HideDeletedContests)
 		api.Get("/me", h.GetMe)
 		api.Get("/overview", h.GetOverview)
 		api.Get("/contests", h.ListContests)

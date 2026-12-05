@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestBalanceArticlesFullRedistributionIsEven(t *testing.T) {
 	var items []balancer.ArticleItem
 	for i := 0; i < 100; i++ {
 		id := mustID(`INSERT INTO articles (contest_id, title, submitter_id, status, assigned_to_id) VALUES (?, ?, ?, 'pending', ?)`,
-			contestID, "A"+string(rune('a'+i%26))+time.Now().Format("150405.000000000"), sub, juryA)
+			contestID, fmt.Sprintf("Article %d", i), sub, juryA)
 		items = append(items, balancer.ArticleItem{ArticleID: id, SubmitterID: sub, CurrentOwnerID: juryA})
 	}
 

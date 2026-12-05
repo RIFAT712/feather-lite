@@ -262,13 +262,17 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_talk_jobs_queue ON talk_page_jobs(status, attempts, id);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_submitter_keyset ON articles(contest_id, submitter_id, id DESC);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_contest_dates ON articles(contest_id, submitted_at);")
+	_, _ = db.Exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_articles_contest_title ON articles(contest_id, title);") // skipped if old duplicates exist
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_assigned_status ON articles(contest_id, assigned_to_id, status);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_contest ON reviews(reviewer_id, article_id);")
 	_, _ = db.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP);")
 	}
 
-	// Recover any orphaned jobs stuck in 'processing' state back to 'queued' on startup
-	_, _ = db.Exec("UPDATE talk_page_jobs SET status = 'queued' WHERE status = 'processing';")
+	// Recover orphaned 'processing' jobs on startup, but only those whose
+	// processing lease (retry_after) has run out: during a restart the old
+	// pod may still be editing one.
+	_, _ = db.Exec("UPDATE talk_page_jobs SET status = 'queued' WHERE status = 'processing' AND (retry_after IS NULL OR retry_after < ?)",
+		time.Now().UTC().Format(time.DateTime))
 	// Reset any queued jobs that were placed into backoff due to OAuth token verification check
 	_, _ = db.Exec("UPDATE talk_page_jobs SET retry_after = NULL, attempts = 0, error = '' WHERE status = 'queued' AND error LIKE '%Wikimedia OAuth session expired%';")
 	// Clear any malformed lock records with monotonic clock artifacts

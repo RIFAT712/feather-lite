@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -136,6 +137,91 @@ func TestAuditFixes(t *testing.T) {
 		_ = db.QueryRow("SELECT wiki_url FROM contests WHERE id = ?", contestID).Scan(&url)
 		if url != "https://bn.wikipedia.org" {
 			t.Errorf("wiki_url changed to %q", url)
+		}
+	})
+
+	t.Run("an article can be entered in a contest only once", func(t *testing.T) {
+		article("Only once", part, "pending")
+		_, err := db.Exec("INSERT INTO articles (contest_id, submitter_id, title, status) VALUES (?, ?, 'Only once', 'pending')", contestID, org.UserID)
+		if !isDuplicateKey(err) {
+			t.Fatalf("second insert of the same title: err=%v, want a duplicate-key error", err)
+		}
+	})
+
+	t.Run("two juries can never hold the review lock at once", func(t *testing.T) {
+		a := article("Contested", part, "pending")
+		if ok, _ := tryLockArticle(db, a, jury1.UserID); !ok {
+			t.Fatal("jury one could not lock a free article")
+		}
+		if ok, _ := tryLockArticle(db, a, jury2.UserID); ok {
+			t.Fatal("jury two took a lock jury one still holds")
+		}
+		if ok, _ := tryLockArticle(db, a, jury1.UserID); !ok {
+			t.Fatal("jury one could not refresh its own lock")
+		}
+		if rec := call(h.ReviewArticle, jury2, idParam(a), `{"status":"accepted"}`); rec.Code != http.StatusConflict {
+			t.Errorf("jury two reviewing a locked article = %d, want 409", rec.Code)
+		}
+		mustExec("UPDATE articles SET locked_until = '2000-01-01 00:00:00' WHERE id = ?", a)
+		if ok, _ := tryLockArticle(db, a, jury2.UserID); !ok {
+			t.Fatal("an expired lock was not taken over")
+		}
+	})
+
+	t.Run("deleting an article removes its comments and notifications", func(t *testing.T) {
+		a := article("With history", part, "pending")
+		mustExec("INSERT INTO article_messages (article_id, user_id, message) VALUES (?, ?, 'hi')", a, part.UserID)
+		mustExec("INSERT INTO notifications (user_id, contest_id, article_id, type, title, message, link_url) VALUES (?, ?, ?, 'x', 't', 'm', '')", part.UserID, contestID, a)
+		if rec := call(h.DeleteArticle, org, idParam(a), ""); rec.Code != http.StatusOK {
+			t.Fatalf("DeleteArticle = %d: %s", rec.Code, rec.Body.String())
+		}
+		var n int
+		_ = db.QueryRow("SELECT (SELECT COUNT(*) FROM article_messages WHERE article_id = ?) + (SELECT COUNT(*) FROM notifications WHERE article_id = ?)", a, a).Scan(&n)
+		if n != 0 {
+			t.Errorf("%d orphaned comment/notification rows left", n)
+		}
+	})
+
+	t.Run("sharing queues keeps the assignment of judged articles", func(t *testing.T) {
+		judged := article("Judged", part, "accepted")
+		mustExec("UPDATE articles SET assigned_to_id = ? WHERE id = ?", jury1.UserID, judged)
+		if rec := call(h.RedistributeQueues, org, map[string]string{"code": "aud1"}, "{}"); rec.Code != http.StatusOK {
+			t.Fatalf("RedistributeQueues = %d: %s", rec.Code, rec.Body.String())
+		}
+		var owner sql.NullInt64
+		_ = db.QueryRow("SELECT assigned_to_id FROM articles WHERE id = ?", judged).Scan(&owner)
+		if owner.Int64 != jury1.UserID {
+			t.Errorf("judged article lost its jury (assigned_to_id=%v)", owner)
+		}
+	})
+
+	t.Run("a soft-deleted contest stays deleted and hidden", func(t *testing.T) {
+		mustExec("UPDATE contests SET status = 'deleted' WHERE id = ?", contestID)
+		defer mustExec("UPDATE contests SET status = 'active' WHERE id = ?", contestID)
+
+		if rec := call(h.UpdateContest, org, map[string]string{"code": "aud1"}, `{"name":"Back"}`); rec.Code != http.StatusConflict {
+			t.Errorf("saving settings of a deleted contest = %d, want 409", rec.Code)
+		}
+		a := article("In deleted contest", part, "pending")
+		if ok, _ := tryLockArticle(db, a, jury1.UserID); ok {
+			t.Error("a jury locked an article of a deleted contest")
+		}
+
+		hidden := h.HideDeletedContests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+		for who, claims := range map[string]*auth.Claims{"anonymous": nil, "participant": part, "owner": {UserID: 999, WikiUsername: "Owner", Role: "owner"}} {
+			req := httptest.NewRequest(http.MethodGet, "/api/contests/aud1/articles", nil)
+			if claims != nil {
+				req = req.WithContext(context.WithValue(req.Context(), auth.UserContextKey, claims))
+			}
+			rec := httptest.NewRecorder()
+			hidden.ServeHTTP(rec, req)
+			want := http.StatusNotFound
+			if who == "owner" {
+				want = http.StatusOK
+			}
+			if rec.Code != want {
+				t.Errorf("%s GET articles of a deleted contest = %d, want %d", who, rec.Code, want)
+			}
 		}
 	})
 }

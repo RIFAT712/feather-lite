@@ -273,7 +273,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Session generation failed", http.StatusInternalServerError)
 		return
 	}
-	auth.SetAuthCookie(w, jwtToken)
+	auth.SetAuthCookie(w, jwtToken, strings.HasPrefix(h.cfg.OAuthCallbackURL, "https://"))
 
 	// Determine redirect target (supports returnTo parameter via cookie)
 	redirectTarget := h.cfg.FrontendURL
@@ -720,11 +720,19 @@ func (h *Handler) CreateContest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Build jury list - only include juries explicitly specified in cleanJuries
+	roleErr := error(nil)
 	if !req.IsUmbrella {
-		syncContestRoleUsers(tx, "contest_juries", contestID, cleanJuries, "jury", false)
+		roleErr = syncContestRoleUsers(tx, "contest_juries", contestID, cleanJuries, "jury", false)
 	}
 	// Persist designated organizers without adding them to contest_juries
-	syncContestRoleUsers(tx, "contest_organizers", contestID, cleanOrganizers, "participant", false)
+	if roleErr == nil {
+		roleErr = syncContestRoleUsers(tx, "contest_organizers", contestID, cleanOrganizers, "participant", false)
+	}
+	if roleErr != nil {
+		log.Printf("[CreateContest] Saving juries/organizers failed: %v", roleErr)
+		jsonError(w, http.StatusInternalServerError, "Failed to save the contest's juries and organizers")
+		return
+	}
 
 	// If this is a Multi-Community Campaign, attach any selected existing contests
 	if req.IsUmbrella {
@@ -828,22 +836,10 @@ func (h *Handler) CreateContest(w http.ResponseWriter, r *http.Request) {
 			subID, _ := subRes.LastInsertId()
 
 			// Local juries for this sub-contest - only include explicitly specified juries
-			localJuries := make(map[string]bool)
-			for _, lj := range p.Juries {
-				if trimmed := strings.TrimSpace(lj); trimmed != "" {
-					localJuries[trimmed] = true
-				}
-			}
-			for ljName := range localJuries {
-				var uID int64
-				err := tx.QueryRow("SELECT id FROM users WHERE wiki_username = ?", ljName).Scan(&uID)
-				if err == sql.ErrNoRows {
-					uRes, _ := tx.Exec("INSERT INTO users (wiki_username, role) VALUES (?, 'jury')", ljName)
-					uID, _ = uRes.LastInsertId()
-				}
-				if uID > 0 {
-					_, _ = tx.Exec("INSERT INTO contest_juries (contest_id, user_id) VALUES (?, ?)", subID, uID)
-				}
+			if err := syncContestRoleUsers(tx, "contest_juries", subID, p.Juries, "jury", false); err != nil {
+				log.Printf("[CreateContest] Saving juries of edition %s failed: %v", pDbName, err)
+				jsonError(w, http.StatusInternalServerError, "Failed to save the community editions' juries")
+				return
 			}
 		}
 	}
@@ -1185,6 +1181,11 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 	// must not make it live. This used to coerce it to "active".
 	var currentStatus string
 	_ = h.db.QueryRow("SELECT status FROM contests WHERE id = ?", contestID).Scan(&currentStatus)
+	if currentStatus == "deleted" {
+		// Saving settings must never undo a soft delete; only restore does.
+		jsonError(w, http.StatusConflict, "This contest is deleted. Restore it before changing its settings.")
+		return
+	}
 	if (currentStatus == "pending_approval" || currentStatus == "rejected") && !h.isPlatformAdminOrOwner(currentUser) {
 		status = currentStatus
 	}
@@ -1343,12 +1344,18 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update juries if specified
+	var roleErr error
 	if req.Juries != nil {
-		syncContestRoleUsers(tx, "contest_juries", contestID, req.Juries, "jury", true)
+		roleErr = syncContestRoleUsers(tx, "contest_juries", contestID, req.Juries, "jury", true)
 	}
 	// Update organizers if specified (organizers are not automatically added to contest_juries)
-	if req.Organizers != nil {
-		syncContestRoleUsers(tx, "contest_organizers", contestID, req.Organizers, "participant", true)
+	if req.Organizers != nil && roleErr == nil {
+		roleErr = syncContestRoleUsers(tx, "contest_organizers", contestID, req.Organizers, "participant", true)
+	}
+	if roleErr != nil {
+		log.Printf("[UpdateContest] Saving juries/organizers of %s failed: %v", code, roleErr)
+		jsonError(w, http.StatusInternalServerError, "Failed to save the contest's juries and organizers; nothing was changed")
+		return
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1482,22 +1489,10 @@ func (h *Handler) CreateSubContest(w http.ResponseWriter, r *http.Request) {
 	}
 	subID, _ := res.LastInsertId()
 
-	localJuries := make(map[string]bool)
-	for _, j := range req.Juries {
-		if trimmed := strings.TrimSpace(j); trimmed != "" {
-			localJuries[trimmed] = true
-		}
-	}
-	for jName := range localJuries {
-		var uID int64
-		_ = tx.QueryRow("SELECT id FROM users WHERE wiki_username = ?", jName).Scan(&uID)
-		if uID == 0 {
-			uRes, _ := tx.Exec("INSERT INTO users (wiki_username, role) VALUES (?, 'jury')", jName)
-			uID, _ = uRes.LastInsertId()
-		}
-		if uID > 0 {
-			_, _ = tx.Exec("INSERT INTO contest_juries (contest_id, user_id) VALUES (?, ?)", subID, uID)
-		}
+	if err := syncContestRoleUsers(tx, "contest_juries", subID, req.Juries, "jury", false); err != nil {
+		log.Printf("[CreateSubContest] Saving juries failed: %v", err)
+		jsonError(w, http.StatusInternalServerError, "Failed to save the edition's juries")
+		return
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -2014,7 +2009,21 @@ func upsertReview(ex execer, articleID, reviewerID any, status, comment string) 
 		INSERT INTO reviews (article_id, reviewer_id, status, comment, timestamp)
 		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
 	`, articleID, reviewerID, status, comment)
+	if isDuplicateKey(err) {
+		// A concurrent request (double click) inserted it first: update instead.
+		_, err = ex.Exec(`UPDATE reviews SET status = ?, comment = ?, timestamp = CURRENT_TIMESTAMP
+			WHERE article_id = ? AND reviewer_id = ?`, status, comment, articleID, reviewerID)
+	}
 	return err
+}
+
+// isDuplicateKey reports a unique-key violation on SQLite or MariaDB.
+func isDuplicateKey(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "UNIQUE constraint failed") || strings.Contains(msg, "Error 1062") || strings.Contains(msg, "Duplicate entry")
 }
 
 // canonicalTitle is the page title as MediaWiki normalized it, or the
@@ -2291,6 +2300,9 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 					RequestedByID: currentUser.UserID,
 				})
 			}
+		} else if isDuplicateKey(err) {
+			// A concurrent submission of the same title won (uq_articles_contest_title).
+			status, validationErr = "validation_failed", "Article has already been submitted to this contest"
 		} else {
 			// Nothing was stored: never report the title as submitted.
 			log.Printf("[Submit] %s could not store %q for %s in contest %s: %v", currentUser.WikiUsername, cleanTitle, submitter, code, err)
@@ -2361,12 +2373,16 @@ func (h *Handler) isPlatformAdminOrOwner(user *auth.Claims) bool {
 }
 
 // syncContestRoleUsers links usernames into contest_juries or contest_organizers inside an open transaction.
-func syncContestRoleUsers(tx *sql.Tx, table string, contestID int64, usernames []string, defaultRole string, replaceExisting bool) {
+// Any error is returned so the caller rolls back: committing after a failed
+// insert would silently drop that person from the role.
+func syncContestRoleUsers(tx *sql.Tx, table string, contestID int64, usernames []string, defaultRole string, replaceExisting bool) error {
 	if table != "contest_juries" && table != "contest_organizers" {
-		return
+		return fmt.Errorf("syncContestRoleUsers: unknown table %q", table)
 	}
 	if replaceExisting {
-		_, _ = tx.Exec("DELETE FROM "+table+" WHERE contest_id = ?", contestID)
+		if _, err := tx.Exec("DELETE FROM "+table+" WHERE contest_id = ?", contestID); err != nil {
+			return err
+		}
 	}
 	desired := make(map[string]bool)
 	for _, raw := range usernames {
@@ -2380,23 +2396,26 @@ func syncContestRoleUsers(tx *sql.Tx, table string, contestID int64, usernames [
 		if err == sql.ErrNoRows {
 			res, insErr := tx.Exec("INSERT INTO users (wiki_username, role) VALUES (?, ?)", uName, defaultRole)
 			if insErr != nil {
-				log.Printf("[syncContestRoleUsers] Error inserting %s user %s: %v", table, uName, insErr)
-				continue
+				return fmt.Errorf("adding %s user %s: %w", table, uName, insErr)
 			}
 			uID, _ = res.LastInsertId()
 		} else if err != nil {
-			log.Printf("[syncContestRoleUsers] Error checking user %s: %v", uName, err)
-			continue
+			return fmt.Errorf("looking up user %s: %w", uName, err)
 		}
 		if uID > 0 {
 			// Portable "insert if missing" (SQLite INSERT OR IGNORE / MySQL INSERT IGNORE).
 			var exists int
-			_ = tx.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE contest_id = ? AND user_id = ?", contestID, uID).Scan(&exists)
+			if err := tx.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE contest_id = ? AND user_id = ?", contestID, uID).Scan(&exists); err != nil {
+				return err
+			}
 			if exists == 0 {
-				_, _ = tx.Exec("INSERT INTO "+table+" (contest_id, user_id) VALUES (?, ?)", contestID, uID)
+				if _, err := tx.Exec("INSERT INTO "+table+" (contest_id, user_id) VALUES (?, ?)", contestID, uID); err != nil {
+					return fmt.Errorf("linking %s user %s: %w", table, uName, err)
+				}
 			}
 		}
 	}
+	return nil
 }
 
 // isUserJuryOrOrganizer verifies if a user has jury, contest creator, organizer, or platform owner/admin rights for a contest (including via parent umbrella campaign).
@@ -2702,6 +2721,15 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Hold the lock while deciding, so two juries cannot decide at once.
+	if locked, err := tryLockArticle(h.db, articleID, reviewerID); err != nil {
+		jsonError(w, http.StatusInternalServerError, "Failed to lock the article")
+		return
+	} else if !locked {
+		jsonError(w, http.StatusConflict, "Article is being judged by another jury, or its contest is closed")
+		return
+	}
+
 	err = upsertReview(h.db, articleID, reviewerID, req.Status, req.Comment)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to record review")
@@ -2804,9 +2832,10 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 		`, articleID).Scan(&addTalkTemplate, &talkTemplateName, &articleTitle)
 		if addTalkTemplate == 1 && strings.TrimSpace(talkTemplateName) != "" {
 			h.talkQueue.Enqueue(models.TalkPageJob{
-				ContestID: contestID,
-				ArticleID: articleID,
-				Title:     articleTitle,
+				ContestID:     contestID,
+				ArticleID:     articleID,
+				Title:         articleTitle,
+				RequestedByID: reviewerID, // the jury caused this job (AGENTS.md 5.M)
 			})
 		}
 	}
@@ -2858,9 +2887,7 @@ func (h *Handler) AcquireArticleLock(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Conflict of Interest (COI) check: Jury cannot review or lock their own article
-	isSelfSubmitter := currentUser.UserID == submitterID
-	isSelfCreator := wikiCreator.Valid && strings.EqualFold(strings.TrimSpace(wikiCreator.String), strings.TrimSpace(currentUser.WikiUsername))
-	if isSelfSubmitter || isSelfCreator {
+	if isOwnArticle(currentUser, submitterID, wikiCreator) {
 		jsonError(w, http.StatusForbidden, "Conflict of interest: You cannot review or lock your own article")
 		return
 	}
@@ -2875,12 +2902,15 @@ func (h *Handler) AcquireArticleLock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Acquire or refresh 5-minute lock
+	// Acquire or refresh 5-minute lock (atomic: a concurrent jury loses)
 	expiry := time.Now().Add(5 * time.Minute).UTC().Truncate(time.Second)
-	expiryStr := expiry.Format("2006-01-02 15:04:05")
-	_, err = h.db.Exec("UPDATE articles SET locked_until = ?, locked_by_id = ? WHERE id = ?", expiryStr, currentUser.UserID, articleID)
+	locked, err := tryLockArticle(h.db, articleID, currentUser.UserID)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to acquire lock")
+		return
+	}
+	if !locked {
+		jsonError(w, http.StatusConflict, "Article is being judged by another jury, or its contest is closed")
 		return
 	}
 
@@ -2995,11 +3025,7 @@ func (h *Handler) DeleteArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Delete article and dependent records
-	_, _ = h.db.Exec("DELETE FROM talk_page_jobs WHERE article_id = ?", articleID)
-	_, _ = h.db.Exec("DELETE FROM reviews WHERE article_id = ?", articleID)
-	_, err = h.db.Exec("DELETE FROM articles WHERE id = ?", articleID)
-	if err != nil {
+	if err := h.deleteArticleRows(articleID); err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to delete article")
 		return
 	}
@@ -3081,9 +3107,7 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// COI Check: Jury cannot review their own article
-		isSelfSubmitter := currentUser.UserID == submitterID
-		isSelfCreator := wikiCreator.Valid && strings.EqualFold(strings.TrimSpace(wikiCreator.String), strings.TrimSpace(currentUser.WikiUsername))
-		if isSelfSubmitter || isSelfCreator {
+		if isOwnArticle(currentUser, submitterID, wikiCreator) {
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": "Conflict of interest: cannot review own article"})
 			continue
 		}
@@ -3093,6 +3117,10 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": fmt.Sprintf("Article is currently being judged by %s", lockedByUsername.String)})
 			continue
 		}
+		if locked, err := tryLockArticle(tx, articleID, currentUser.UserID); err != nil || !locked {
+			failed = append(failed, map[string]any{"article_id": articleID, "detail": "Article is being judged by another jury, or its contest is closed"})
+			continue
+		}
 
 		err = upsertReview(tx, articleID, currentUser.UserID, req.Status, req.Comment)
 		if err != nil {
@@ -3100,7 +3128,7 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		_, err = tx.Exec("UPDATE articles SET status = ?, locked_until = NULL, locked_by_id = NULL, re_review_requested = 0 WHERE id = ?", req.Status, articleID)
+		_, err = tx.Exec("UPDATE articles SET status = ?, locked_until = NULL, locked_by_id = NULL, re_review_requested = 0, re_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?", req.Status, articleID)
 		if err != nil {
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": err.Error()})
 			continue
@@ -3181,10 +3209,7 @@ func (h *Handler) BulkDeleteArticles(w http.ResponseWriter, r *http.Request) {
 			failed = append(failed, map[string]any{"article_id": id, "detail": "Permission denied"})
 			continue
 		}
-		_, _ = h.db.Exec("DELETE FROM talk_page_jobs WHERE article_id = ?", id)
-		_, _ = h.db.Exec("DELETE FROM reviews WHERE article_id = ?", id)
-		_, err = h.db.Exec("DELETE FROM articles WHERE id = ?", id)
-		if err != nil {
+		if err := h.deleteArticleRows(id); err != nil {
 			failed = append(failed, map[string]any{"article_id": id, "detail": err.Error()})
 		} else {
 			succeeded = append(succeeded, id)
@@ -3892,7 +3917,12 @@ func (h *Handler) RedistributeQueues(w http.ResponseWriter, r *http.Request) {
 			"moved":   len(items),
 		})
 	} else {
-		_, _ = h.db.Exec("UPDATE articles SET assigned_to_id = NULL WHERE contest_id = ?", contestID)
+		// Only unjudged articles: the assignment of judged ones is the
+		// history that jury stats count ("Assigned/Judged").
+		if _, err := h.db.Exec("UPDATE articles SET assigned_to_id = NULL WHERE contest_id = ? AND status = 'pending'", contestID); err != nil {
+			jsonError(w, http.StatusInternalServerError, "Failed to share the queues")
+			return
+		}
 		jsonResponse(w, http.StatusOK, map[string]any{
 			"message": "Queues shared successfully across all juries",
 			"moved":   len(items),
@@ -5120,6 +5150,62 @@ func jsonResponse(w http.ResponseWriter, status int, data any) {
 
 func jsonError(w http.ResponseWriter, status int, message string) {
 	jsonResponse(w, status, map[string]string{"error": message})
+}
+
+// HideDeletedContests answers 404 to GET requests for the sub-resources of
+// a soft-deleted contest (/api/contests/{code}/articles, stats, standings,
+// talk-queue, ...), except for platform admins/owners, who manage restores.
+// GetContest itself already hides deleted contests. One check here instead
+// of one in each of the ~20 read handlers.
+func (h *Handler) HideDeletedContests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest, ok := strings.CutPrefix(r.URL.Path, "/api/contests/")
+		code, sub, hasSub := strings.Cut(rest, "/")
+		if r.Method == http.MethodGet && ok && hasSub && code != "" && sub != "" && !h.isPlatformAdminOrOwner(auth.GetUser(r.Context())) {
+			var status string
+			if h.db.QueryRow("SELECT status FROM contests WHERE code = ?", code).Scan(&status) == nil && status == "deleted" {
+				jsonError(w, http.StatusNotFound, "Contest not found")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// deleteArticleRows removes an article and everything that refers to it, in
+// one transaction (MariaDB has no foreign keys, and SQLite's are off, so
+// nothing cascades on its own).
+func (h *Handler) deleteArticleRows(articleID int64) error {
+	tx, err := h.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"talk_page_jobs", "reviews", "article_messages", "notifications"} {
+		if _, err := tx.Exec("DELETE FROM "+table+" WHERE article_id = ?", articleID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec("DELETE FROM articles WHERE id = ?", articleID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// tryLockArticle takes (or refreshes) the caller's 5-minute review lock in one
+// conditional UPDATE, so two juries can never both hold it. It fails when
+// another jury's lock is still live or the contest is soft-deleted.
+func tryLockArticle(ex execer, articleID, userID int64) (bool, error) {
+	now := time.Now().UTC()
+	res, err := ex.Exec(`UPDATE articles SET locked_until = ?, locked_by_id = ?
+		WHERE id = ? AND (locked_by_id IS NULL OR locked_by_id = ? OR locked_until IS NULL OR locked_until < ?)
+		AND contest_id IN (SELECT id FROM contests WHERE status != 'deleted')`,
+		now.Add(5*time.Minute).Format(time.DateTime), userID, articleID, userID, now.Format(time.DateTime))
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
 }
 
 // isOwnArticle is the conflict-of-interest test: the user submitted the

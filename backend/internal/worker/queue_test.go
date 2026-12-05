@@ -239,3 +239,47 @@ func TestEditFailureBacksOffWithUTCRetryAfter(t *testing.T) {
 		t.Fatalf("job retried before retry_after")
 	}
 }
+
+// Two workers (old and new pod during a restart) must never edit the same
+// talk page twice: recovery leaves a job with a live processing lease
+// alone, and a job that is no longer 'queued' cannot be claimed.
+func TestLiveProcessingJobIsNotStolen(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, valid, "", "submitter")
+	calls := stubEdits(t, nil)
+
+	lease := sqlTime(time.Now().Add(5 * time.Minute))
+	if _, err := f.db.Exec(`UPDATE talk_page_jobs SET status = 'processing', retry_after = ?`, lease); err != nil {
+		t.Fatal(err)
+	}
+	f.w.processNextJob()
+	if status, _, _ := f.job(t); status != "processing" || len(*calls) != 0 {
+		t.Fatalf("job held by another worker: status=%q edits=%d, want processing/0", status, len(*calls))
+	}
+
+	// Once the lease has run out it is an orphan and is finished normally.
+	if _, err := f.db.Exec(`UPDATE talk_page_jobs SET retry_after = ?`, sqlTime(time.Now().Add(-time.Minute))); err != nil {
+		t.Fatal(err)
+	}
+	f.w.processNextJob()
+	if status, _, _ := f.job(t); status != "done" || len(*calls) != 1 {
+		t.Fatalf("expired lease: status=%q edits=%d, want done/1", status, len(*calls))
+	}
+}
+
+// Accepting an article must not re-create a job that failed or was cancelled.
+func TestEnqueueDoesNotRecreateFailedJob(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, valid, "", "submitter")
+	if _, err := f.db.Exec(`UPDATE talk_page_jobs SET status = 'failed', error = 'Cancelled'`); err != nil {
+		t.Fatal(err)
+	}
+	var contestID int64
+	_ = f.db.QueryRow(`SELECT contest_id FROM talk_page_jobs`).Scan(&contestID)
+	f.w.Enqueue(models.TalkPageJob{ContestID: contestID, ArticleID: f.articleID, Title: "X"})
+	var n int
+	_ = f.db.QueryRow(`SELECT COUNT(*) FROM talk_page_jobs`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("Enqueue re-created a failed job: %d jobs", n)
+	}
+}

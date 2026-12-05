@@ -40,10 +40,11 @@ type TalkQueueWorker struct {
 }
 
 const (
-	parkDuration   = 15 * time.Minute // how long a job whose status write failed is skipped
-	pauseAfterErrs = 3                // consecutive database failures before pausing the worker
-	pauseDuration  = 5 * time.Minute
-	alarmEvery     = 10 * time.Minute // throttle for the corruption alarm log line
+	parkDuration    = 15 * time.Minute // how long a job whose status write failed is skipped
+	processingLease = 10 * time.Minute // a 'processing' job older than this is treated as orphaned
+	pauseAfterErrs  = 3                // consecutive database failures before pausing the worker
+	pauseDuration   = 5 * time.Minute
+	alarmEvery      = 10 * time.Minute // throttle for the corruption alarm log line
 )
 
 // isCorruptionError reports whether err is SQLite reporting a damaged
@@ -109,15 +110,17 @@ func (w *TalkQueueWorker) Enqueue(job models.TalkPageJob) bool {
 		return false
 	}
 
-	// Avoid duplicate active jobs for the same article in this contest
+	// One job per article and contest. A failed job (including the
+	// deliberately cancelled ones) is retried only by an organizer's
+	// "Retry failed jobs", never re-created here by accepting the article.
 	var exists int
 	_ = w.db.QueryRow(`
 		SELECT 1 FROM talk_page_jobs
-		WHERE contest_id = ? AND article_id = ? AND status IN ('queued', 'processing', 'done')
+		WHERE contest_id = ? AND article_id = ?
 		LIMIT 1
 	`, job.ContestID, job.ArticleID).Scan(&exists)
 	if exists == 1 {
-		return true // already queued, processing, or done
+		return true // a job already exists
 	}
 
 	// requested_by_id is the user whose Wikimedia account makes the
@@ -239,7 +242,10 @@ func (w *TalkQueueWorker) processNextJob() {
 	// or by a crash, and would otherwise sit there forever: the worker
 	// only picks 'queued' jobs and Enqueue() skips articles that have a
 	// 'processing' job. Put such jobs back in the queue.
-	if res, err := w.db.Exec("UPDATE talk_page_jobs SET status = 'queued' WHERE status = 'processing'"); err == nil {
+	// Only jobs whose processing lease has run out: a job another worker is
+	// editing right now keeps its claim.
+	if res, err := w.db.Exec("UPDATE talk_page_jobs SET status = 'queued' WHERE status = 'processing' AND (retry_after IS NULL OR retry_after < ?)",
+		sqlTime(w.now())); err == nil {
 		if n, _ := res.RowsAffected(); n > 0 {
 			log.Printf("[TalkQueueWorker] Re-queued %d orphaned 'processing' job(s)", n)
 		}
@@ -358,9 +364,18 @@ func (w *TalkQueueWorker) processNextJob() {
 		return
 	}
 
-	// 3. Mark job as processing. If this write fails the job is still
-	// 'queued'; skip it this round rather than edit untracked.
-	if !w.setJobStatus(jobID, "UPDATE talk_page_jobs SET status = 'processing' WHERE id = ?", jobID) {
+	// 3. Claim the job: only if it is still 'queued' (a second worker,
+	// e.g. an overlapping pod during a restart, may have taken it), with a
+	// lease in retry_after so recovery leaves it alone while it runs. If
+	// the write fails the job is still 'queued'; skip it this round.
+	res, err := w.db.Exec("UPDATE talk_page_jobs SET status = 'processing', retry_after = ? WHERE id = ? AND status = 'queued'",
+		sqlTime(w.now().Add(processingLease)), jobID)
+	if err != nil {
+		log.Printf("[TalkQueueWorker] Failed to claim job %d: %v", jobID, err)
+		w.noteDBFailure(jobID, err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
 		return
 	}
 

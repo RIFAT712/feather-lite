@@ -187,6 +187,8 @@ CREATE INDEX IF NOT EXISTS idx_articles_submitter_keyset ON articles(contest_id,
 CREATE INDEX IF NOT EXISTS idx_articles_contest_dates ON articles(contest_id, submitted_at);
 CREATE INDEX IF NOT EXISTS idx_articles_assigned_status ON articles(contest_id, assigned_to_id, status);
 CREATE INDEX IF NOT EXISTS idx_articles_contest_title ON articles(contest_id, title);
+-- An article can be entered in a contest only once (closes the submit race).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_articles_contest_title ON articles(contest_id, title);
 CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_contest ON reviews(reviewer_id, article_id);
 CREATE INDEX IF NOT EXISTS idx_articles_rereview ON articles(contest_id, re_review_requested, id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, is_read, id);

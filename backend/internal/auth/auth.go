@@ -58,7 +58,7 @@ func ParseToken(cfg *config.Config, tokenStr string) (*Claims, error) {
 	return claims, nil
 }
 
-func SetAuthCookie(w http.ResponseWriter, token string) {
+func SetAuthCookie(w http.ResponseWriter, token string, secure bool) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     CookieName,
 		Value:    token,
@@ -66,7 +66,7 @@ func SetAuthCookie(w http.ResponseWriter, token string) {
 		Expires:  time.Now().Add(7 * 24 * time.Hour),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   false, // Set to true behind HTTPS on Toolforge
+		Secure:   secure, // true when the site is served over https (Toolforge)
 	})
 }
 

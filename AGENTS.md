@@ -142,12 +142,14 @@ Feather is deployed to Wikimedia Cloud Services (Toolforge) under tool `feather`
   toolforge build start https://github.com/RIFAT712/feather-lite.git
   toolforge build logs
 
-  # 2. Stop, back up the database files, start. Use stop + start, never `restart`:
+  # 2. Stop, back up the MariaDB database, start. Use stop + start, never `restart`:
   #    the deployment is RollingUpdate, so `restart` runs the old and new pod side by side.
-  cd /data/project/feather
-  toolforge webservice stop && until [ -z "$(kubectl get pods --no-headers 2>/dev/null)" ]; do sleep 2; done
-  T=$(date -u +%Y%m%d-%H%M); mkdir -p backup/$T && cp -p feather.db feather.db-wal feather.db-shm backup/$T/ 2>/dev/null; ls -la backup/$T
-  toolforge webservice buildservice start --mount=all
+  #    The bastion has no mariadb-dump: run the backup script as a one-off job in the
+  #    mariadb image, and start again only if it succeeded.
+  toolforge webservice stop && until [ -z "$(kubectl get pods --no-headers 2>/dev/null | grep -v backup)" ]; do sleep 2; done
+  toolforge jobs run feather-predeploy-backup --image mariadb --mount all --wait \
+    --command "$HOME/backup-tool/feather_backup.sh" && ls -la ~/backup/mariadb | tail -2 \
+    && toolforge webservice buildservice start --mount=all
 
   # 2. Verify startup and diagnose requests
   toolforge webservice logs | grep -E "DB\]|LiveCount|TalkQueueWorker|listening|panic"
@@ -233,7 +235,7 @@ All agents modifying code in this repository must uphold the following rules:
 ### F. Global Rights & Auth Architecture
 * **OAuth 2.0 Handshake:** Secure token exchange with Wikimedia Meta-Wiki.
 * **Global Rights Recognition:** When fetching user rights, global steward, global sysop, and local admin rights must be recognized without requiring manual role overrides.
-* **Dev Login Bypass (local only):** When Wikimedia OAuth is unavailable locally, use `http://localhost:8080/auth/dev-login?username=YourUsername[&role=owner|admin|participant]` to get a JWT session cookie without Meta-Wiki. It is enabled only when `config.DevLoginEnabled` is true: `FEATHER_DEV_LOGIN=1`, or no `WIKIMEDIA_CLIENT_ID` and a localhost `OAUTH_CALLBACK_URL`. Everywhere else it returns 404. Never weaken this gate: `/auth/*` is proxied to the backend in production, and dev-login hands out owner sessions.
+* **Dev Login Bypass (local only):** When Wikimedia OAuth is unavailable locally, use `http://localhost:8080/auth/dev-login?username=YourUsername[&role=owner|admin|participant]` to get a JWT session cookie without Meta-Wiki (8080 is the backend's default port; with the Next dev server in front, run the backend with `PORT=8081`, which `next.config.ts` proxies to, and use `http://localhost:3000/auth/dev-login?...`). It is enabled only when `config.DevLoginEnabled` is true: `FEATHER_DEV_LOGIN=1`, or no `WIKIMEDIA_CLIENT_ID` and a localhost `OAUTH_CALLBACK_URL`. Everywhere else it returns 404. Never weaken this gate: `/auth/*` is proxied to the backend in production, and dev-login hands out owner sessions.
 
 ### G. Clean "Feather" Branding
 * Always brand the application simply as **Feather** (never "Feather 2.0" or "Feather New" in user-facing UI or copy).

@@ -155,6 +155,9 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 		snippet = snippet[:77] + "..."
 	}
 
+	// Every comment notification opens the article's discussion at this comment.
+	commentLink := fmt.Sprintf("/contests/%s?article=%d&comment=%d", contestCode, articleID, msgID)
+
 	// Route notification
 	if isJury && !isSubmitter {
 		// Notify submitter
@@ -165,7 +168,7 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 			"article_message",
 			fmt.Sprintf("New comment on '%s'", title),
 			fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
-			fmt.Sprintf("/contests/%s?article=%d", contestCode, articleID),
+			commentLink,
 		)
 	} else if isSubmitter {
 		// If jury is assigned, notify that jury
@@ -177,26 +180,21 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 				"article_message",
 				fmt.Sprintf("Comment from submitter on '%s'", title),
 				fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
-				fmt.Sprintf("/contests/%s/review", contestCode),
+				commentLink,
 			)
 		} else {
 			// Notify contest juries
-			juryRows, err := h.db.Query("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID)
-			if err == nil {
-				defer juryRows.Close()
-				for juryRows.Next() {
-					var jid int64
-					if err := juryRows.Scan(&jid); err == nil && jid != currentUser.UserID {
-						h.createNotification(
-							jid,
-							contestID,
-							&articleID,
-							"article_message",
-							fmt.Sprintf("Comment on '%s'", title),
-							fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
-							fmt.Sprintf("/contests/%s/review", contestCode),
-						)
-					}
+			for _, jid := range h.queryIDs("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID) {
+				if jid != currentUser.UserID {
+					h.createNotification(
+						jid,
+						contestID,
+						&articleID,
+						"article_message",
+						fmt.Sprintf("Comment on '%s'", title),
+						fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
+						commentLink,
+					)
 				}
 			}
 		}

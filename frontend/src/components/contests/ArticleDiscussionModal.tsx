@@ -43,6 +43,8 @@ interface ArticleDiscussionModalProps {
   isJuryOrOrganizer?: boolean;
   contestRoles?: ContestRoleScope;
   onReReviewRequested?: () => void;
+  /** Message id to scroll to and highlight (from a comment notification link). */
+  highlightCommentId?: number;
 }
 
 export default function ArticleDiscussionModal({
@@ -54,6 +56,7 @@ export default function ArticleDiscussionModal({
   isJuryOrOrganizer = false,
   contestRoles,
   onReReviewRequested,
+  highlightCommentId,
 }: ArticleDiscussionModalProps) {
   const { t, n } = useI18n();
   const queryClient = useQueryClient();
@@ -77,12 +80,25 @@ export default function ArticleDiscussionModal({
     refetchInterval: isOpen ? 10_000 : false,
   });
 
-  // Scroll to bottom when messages update
+  // Scroll to the linked comment once it has loaded; otherwise to the newest message.
+  const scrolledToComment = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (isOpen && messages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!isOpen) {
+      scrolledToComment.current = undefined;
+      return;
     }
-  }, [messages.length, isOpen]);
+    if (messages.length === 0) return;
+    if (highlightCommentId && scrolledToComment.current !== highlightCommentId) {
+      const el = document.getElementById(`feather-comment-${highlightCommentId}`);
+      if (el) {
+        scrolledToComment.current = highlightCommentId;
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+    }
+    if (scrolledToComment.current) return; // keep the linked comment in view
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, isOpen, highlightCommentId]);
 
   // Post message mutation
   const postMutation = useMutation({
@@ -311,7 +327,10 @@ export default function ArticleDiscussionModal({
                 return (
                   <div
                     key={msg.id}
-                    className="flex items-start gap-2 py-1.5 px-3 rounded-lg bg-muted/40 border border-border/50 text-xs text-muted-foreground"
+                    id={`feather-comment-${msg.id}`}
+                    className={`flex items-start gap-2 py-1.5 px-3 rounded-lg bg-muted/40 border border-border/50 text-xs text-muted-foreground ${
+                      msg.id === highlightCommentId ? "ring-2 ring-primary/70" : ""
+                    }`}
                   >
                     <Info className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
                     <span className="font-semibold text-foreground">
@@ -331,6 +350,7 @@ export default function ArticleDiscussionModal({
               return (
                 <div
                   key={msg.id}
+                  id={`feather-comment-${msg.id}`}
                   className={`flex flex-col ${
                     isMe ? "items-end" : "items-start"
                   }`}
@@ -359,7 +379,7 @@ export default function ArticleDiscussionModal({
                       isMe
                         ? "bg-primary text-primary-foreground rounded-tr-xs"
                         : "bg-muted text-foreground rounded-tl-xs border border-border/60"
-                    }`}
+                    } ${msg.id === highlightCommentId ? "ring-2 ring-primary/70 ring-offset-2 ring-offset-background" : ""}`}
                   >
                     {msg.message}
                   </div>

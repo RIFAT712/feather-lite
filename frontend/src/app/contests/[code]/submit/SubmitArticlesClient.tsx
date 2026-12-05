@@ -357,14 +357,14 @@ export default function SubmitArticlesClient({
     } finally {
       setIsFetching(false);
     }
-  }, [contest, targetUsername, code]);
+  }, [contest, targetUsername, effectiveCode, effectiveWikiUrl]);
 
   // Auto-fetch when targetUsername or contest becomes available
   useEffect(() => {
     if (targetUsername && contest && fetchedArticles.length === 0 && !isFetching) {
       handleFetchArticles();
     }
-  }, [targetUsername, contest]);
+  }, [targetUsername, contest, effectiveCode]);
 
   // 7. Filter & Sort Articles
   const availableArticles = useMemo(() => {

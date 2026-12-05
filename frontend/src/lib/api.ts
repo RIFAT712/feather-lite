@@ -74,6 +74,8 @@ export interface Contest {
   total_juries?: number;
   juries?: string[];
   organizers?: string[];
+  // The viewer's organizer right as the backend decides it (includes parent-campaign organizers).
+  viewer_is_organizer?: boolean;
 }
 
 export interface ArticleReview {

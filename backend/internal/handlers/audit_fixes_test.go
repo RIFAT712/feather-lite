@@ -224,6 +224,51 @@ func TestAuditFixes(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("approving or rejecting a campaign moves only its pending editions", func(t *testing.T) {
+		owner := &auth.Claims{UserID: 999, WikiUsername: "Owner", Role: "owner"}
+		for _, decision := range []struct {
+			fn   http.HandlerFunc
+			want string
+		}{{h.ApproveContest, "active"}, {h.RejectContest, "rejected"}} {
+			mustExec("DELETE FROM contests WHERE code LIKE 'camp%'")
+			camp := mustExec(`INSERT INTO contests (code, name, wiki_dbname, wiki_url, status, is_umbrella, start_date, end_date)
+				VALUES ('camp', 'Camp', 'bnwiki', 'https://bn.wikipedia.org', 'pending_approval', 1, '2026-01-01 00:00:00', '2027-01-01 00:00:00')`)
+			edition := func(code, status string) {
+				mustExec(`INSERT INTO contests (code, name, wiki_dbname, wiki_url, status, parent_contest_id, start_date, end_date)
+					VALUES (?, ?, 'bnwiki', 'https://bn.wikipedia.org', ?, ?, '2026-01-01 00:00:00', '2027-01-01 00:00:00')`, code, code, status, camp)
+			}
+			edition("camp-p", "pending_approval")
+			edition("camp-e", "ended")
+			edition("camp-d", "deleted")
+			if rec := call(decision.fn, owner, map[string]string{"code": "camp"}, `{}`); rec.Code != http.StatusOK {
+				t.Fatalf("decision = %d %s", rec.Code, rec.Body.String())
+			}
+			for code, want := range map[string]string{"camp-p": decision.want, "camp-e": "ended", "camp-d": "deleted"} {
+				var got string
+				_ = db.QueryRow("SELECT status FROM contests WHERE code = ?", code).Scan(&got)
+				if got != want {
+					t.Errorf("after %s, edition %s is %q, want %q", decision.want, code, got, want)
+				}
+			}
+		}
+	})
+
+	t.Run("a campaign organizer is reported as organizer of its editions", func(t *testing.T) {
+		mustExec("DELETE FROM contests WHERE code LIKE 'camp%'")
+		camp := mustExec(`INSERT INTO contests (code, name, wiki_dbname, wiki_url, status, is_umbrella, start_date, end_date)
+			VALUES ('camp', 'Camp', 'bnwiki', 'https://bn.wikipedia.org', 'active', 1, '2026-01-01 00:00:00', '2027-01-01 00:00:00')`)
+		mustExec(`INSERT INTO contests (code, name, wiki_dbname, wiki_url, status, parent_contest_id, start_date, end_date)
+			VALUES ('camp-x', 'X', 'bnwiki', 'https://bn.wikipedia.org', 'active', ?, '2026-01-01 00:00:00', '2027-01-01 00:00:00')`, camp)
+		campOrg := user("CampOrg")
+		mustExec("INSERT INTO contest_organizers (contest_id, user_id) VALUES (?, ?)", camp, campOrg.UserID)
+		for who, c := range map[*auth.Claims]bool{campOrg: true, jury1: false} {
+			body := call(h.GetContest, who, map[string]string{"code": "camp-x"}, "").Body.String()
+			if got := strings.Contains(body, `"viewer_is_organizer":true`); got != c {
+				t.Errorf("%s: viewer_is_organizer = %v, want %v", who.WikiUsername, got, c)
+			}
+		}
+	})
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

@@ -115,7 +115,7 @@ export default function JuryHubClient({
   // Authorization Check (redistributing is for organizers only, like the API)
   const isOrganizer = useMemo(() => {
     if (!me?.is_authenticated) return false;
-    if (me.role === "owner" || me.role === "admin" || me.is_owner || me.is_admin) return true;
+    if (contest?.viewer_is_organizer || me.role === "owner" || me.role === "admin" || me.is_owner || me.is_admin) return true;
     if (contest?.created_by_id && me.user_id && contest.created_by_id === me.user_id) return true;
     const meLower = me.wiki_username?.trim().toLowerCase();
     if (!meLower) return false;

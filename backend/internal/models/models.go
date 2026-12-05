@@ -59,6 +59,8 @@ type Contest struct {
 	TotalJuries      int      `json:"total_juries,omitempty"`
 	Juries           []string `json:"juries,omitempty"`
 	Organizers       []string `json:"organizers,omitempty"`
+	// The viewer's real organizer right (isUserOrganizer), parent campaign included.
+	ViewerIsOrganizer bool `json:"viewer_is_organizer,omitempty"`
 }
 
 type Article struct {

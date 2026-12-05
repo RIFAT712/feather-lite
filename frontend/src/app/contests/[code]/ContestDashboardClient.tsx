@@ -1345,7 +1345,8 @@ export default function ContestDashboardClient({
     );
   }
 
-  const isActive = contest.status === "active";
+  // Nothing sets status="ended" when the end date passes, so check the clock too.
+  const isActive = contest.status === "active" && !countdownInfo.isEnded;
   const acceptanceRate = contest.total_articles && contest.total_articles > 0
     ? Math.round(((contest.accepted_articles || 0) / contest.total_articles) * 100)
     : 0;

@@ -341,6 +341,7 @@ export default function ReviewQueueClient({
   const myUsername = (user?.wiki_username || "").trim();
   const myUsernameLower = myUsername.toLowerCase();
   const isOwner = Boolean(
+    contest?.viewer_is_organizer ||
     user?.role === "owner" ||
     (user as any)?.is_owner ||
     (user as any)?.is_admin ||

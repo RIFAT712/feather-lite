@@ -124,3 +124,16 @@ func TestSelfClosingRefDoesNotSwallowProse(t *testing.T) {
 		t.Errorf("CountWords = %d, want 10 (প্রথম বাক্য, দ্বিতীয় বাক্য এখানে আছে, তৃতীয় বাক্য, চতুর্থ বাক্য)", got)
 	}
 }
+
+func TestPipedLinkCountsOnlyLabel(t *testing.T) {
+	for in, want := range map[string]int{
+		"[[Dhaka University|DU]] is old.":  3,
+		"[[বাংলাদেশ|বাংলাদেশের]] রাজধানী": 2,
+		"[[Dhaka]] city":                  2,
+		"[[w:Dhaka|Dhaka]] city":          2,
+	} {
+		if got := CountWords(in); got != want {
+			t.Errorf("CountWords(%q) = %d, want %d", in, got, want)
+		}
+	}
+}

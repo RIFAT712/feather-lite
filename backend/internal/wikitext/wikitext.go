@@ -32,6 +32,8 @@ var (
 	reListMarker         = regexp.MustCompile(`(?m)^[;:*#]+`)
 	rePunctuation        = regexp.MustCompile(`[।॥\.,\?\!\(\)\[\]\{\}:;=\-_\|"«»“”‘’…、。！？，]`)
 	reRefTag             = regexp.MustCompile(`(?i)<ref[\s/>]`)
+	// [[Target|Label]] shows only Label; the punctuation pass would count both.
+	rePipedLink          = regexp.MustCompile(`\[\[[^\[\]|\n]*\|([^\[\]\n]*)\]\]`)
 )
 
 // StripTemplates removes every {{...}} call, contents and all, nesting included,
@@ -104,6 +106,7 @@ func CleanWikitext(raw string) string {
 	text = reNamespacedLinkLine.ReplaceAllString(text, "")
 	text = reMediaLinks.ReplaceAllString(text, "")
 	text = StripTemplates(text)
+	text = rePipedLink.ReplaceAllString(text, "$1")
 
 	// Tables after templates
 	text = reTableOpen.ReplaceAllString(text, " ")
@@ -120,7 +123,7 @@ func CleanWikitext(raw string) string {
 	text = reHeading.ReplaceAllString(text, "")
 	text = reListMarker.ReplaceAllString(text, "")
 
-	// Link syntax: pipes become spaces so [[Target|Label]] contributes "Label"
+	// Brackets and any remaining pipes become spaces.
 	text = rePunctuation.ReplaceAllString(text, " ")
 
 	return text

@@ -28,6 +28,50 @@ Round 2 (backend; tests in `handlers/audit_fixes_test.go` and `worker/queue_test
 - [x] **`start-toolforge.sh`** logs the real database engine.
 - [x] **AGENTS.md:** the pre-deploy backup is now a one-off backup job, and the dev-login port is documented.
 
+## Audit 2 (5 Dec 2026, after deploy 9777dae)
+
+Production since the deploy: every request answered 200, no errors. Items marked ✔ were verified by hand; the rest come from code-reading reviewers.
+
+### High
+- [x] ✔ **Piped links count both the target and the label** (`wikitext.go:123`, `rePunctuation` turns `|` into a space). `[[Dhaka University|DU]] is old.` counts 5 words instead of 3. Word counts are too high on every wiki, which affects min-words eligibility and word rankings. Fix: rewrite `[[a|b]]` to `b` before the punctuation pass. Note: after the fix, the startup refresh lowers the counts of running contests.
+- [x] ✔ **Approving or rejecting a campaign overwrites every linked edition's status** (`ApproveContest` :4610, `RejectContest` :4681). A running contest linked into a campaign that is then rejected becomes `rejected`. Deleted editions come back. Approving turns ended or draft editions into `active`.
+- [x] ✔ **Umbrella submit page:** `handleFetchArticles` depends on `[contest, targetUsername, code]` but uses `effectiveCode`/`effectiveWikiUrl`. After switching community it still fetches the first community's articles, and those titles are then submitted to the new edition.
+- [x] ✔ **The dashboard badge says "Active" for ended contests.** `isActive` is checked before `isEnded`, and no code ever sets `status='ended'`.
+
+### Medium (backend)
+- [x] **Regression from round 1:** organizers of the parent campaign don't see Delete (review console) or Redistribute (jury hub) on an edition. The backend allows them; `contest.organizers` lists only the edition's own organizers.
+- [ ] Saving a campaign's settings unlinks its soft-deleted editions (UpdateContest :1324 clears every child, then re-links only the listed codes).
+- [ ] An admin saving a pending or rejected contest's settings approves it: the form sends `pending_approval`, which UpdateContest turns into `active` (:1176). No notification, no cascade.
+- [ ] The "All communities" leaderboard (GetStandings ~:3988) and the campaign article list (`db.go:375`, `:532`) include soft-deleted editions.
+- [ ] Campaign leaderboard links to `/contests/{campaign}/users/X` show nothing: GetContestUserProfile filters on the campaign's id only.
+- [ ] A re-review request rewrites word and byte counts after the contest has ended (`discussions.go:291`).
+- [ ] A MediaWiki failure (maxlag, readonly, 5xx, timeout) is reported as "Page does not exist" (`FetchPageInfo`, `FetchLatestPageMetrics`, `FetchPagesBatch` returns a nil error).
+- [ ] `{{Disambiguation needed}}` inside a normal article is treated as a disambiguation page (substring check on `{{disambig`).
+- [ ] Talk templates are prepended to `Talk:Old` when the article was moved, turning the redirect into a page (no `redirect=1`).
+- [ ] The admin status cache never expires, and caches `false` when the lookups failed.
+- [ ] Word counts: category or interwiki links that are not alone on their line, and file captions that contain a link, leave words behind.
+- [ ] CreateContest accepts an end date before the start date (only Update checks).
+
+### Medium (frontend)
+- [ ] The home page formats dates without `wiki_tz` (ListContests doesn't select it), so start dates can show a day early.
+- [ ] Submit page: the button uses the campaign's dates, not the edition's, and blocks organizers, who may submit outside the window.
+- [ ] On-behalf fetch: a response for an earlier username (`A`) is applied while the target is now `Abc`.
+- [ ] Dashboard search filters only the loaded rows; it never sends `q`.
+- [ ] Countdown uses `Date.now()` during SSR, which causes a hydration mismatch.
+- [ ] Load-more can append a response from the previous filter.
+
+### Low
+- [ ] Undo restores by `ORDER BY r.id DESC`, but `upsertReview` keeps a jury's id. Order by `timestamp DESC, id DESC`.
+- [ ] `ReviewArticle` "pending" from a jury with no review reports success. A failed `upsertReview` leaves the lock held. Lock database errors are reported as "being judged by another jury".
+- [ ] `HideDeletedContests` checks admin rights before the contest status: two extra queries per GET. `/api/campaigns/{code}/chat` isn't covered.
+- [ ] Chat: a later warning lifts an active timeout (newest row only), and `lift_timeout` also lifts a ban. Timeouts are written as RFC3339; MariaDB parses `...Z` in a CAST, but no real insert has been seen yet.
+- [ ] Stats: day buckets use UTC dates, busiest-day ties are random (map order), standings have no final tiebreaker, and skipped reviews count as judged.
+- [ ] Comment notification snippets are cut at byte 77, which splits Bengali characters.
+- [ ] SubmitArticles doesn't refuse an umbrella campaign. CreateSubContest makes editions `active` under a pending campaign.
+- [ ] Word counter details: `__NOTOC__`, a heading with a trailing space, an unclosed `<!--`, `&ndash;`, `</gallery >`, and `CountRefs` counting refs inside comments.
+- [ ] livecount: no idle timeout on the stream, `movedTo`/`alias` never pruned, and `refreshAll` ignores shutdown.
+- [ ] Frontend: manual titles aren't parsed (URLs, `#fragment`, duplicates), new chat messages show local server time, the dashboard query breaks the zero-stale rule, `fetchWikiSiteinfo` is unused (no default time zone), and the settings form can lose early edits.
+
 ## High
 
 - [ ] **The review console loses the typed comment.** `handleShortcut` in `ReviewQueueClient.tsx` has a stale `handleDecision`/`comment`. With `C`, typing, `Esc`, `R`, the rejection reason is dropped.

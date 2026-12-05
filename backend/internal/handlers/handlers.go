@@ -1114,6 +1114,9 @@ func (h *Handler) GetContest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if u := auth.GetUser(r.Context()); u != nil && u.UserID > 0 {
+		c.ViewerIsOrganizer = h.isUserOrganizer(c.ID, u.UserID, u.Role)
+	}
 	jsonResponse(w, http.StatusOK, c)
 }
 
@@ -4607,7 +4610,8 @@ func (h *Handler) ApproveContest(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "Failed to approve contest")
 		return
 	}
-	_, _ = tx.Exec("UPDATE contests SET status = 'active' WHERE parent_contest_id = ?", contestID)
+	// Only editions waiting with the campaign; linked contests keep their own status.
+	_, _ = tx.Exec("UPDATE contests SET status = 'active' WHERE parent_contest_id = ? AND status = 'pending_approval'", contestID)
 
 	if err := tx.Commit(); err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to commit approval")
@@ -4678,7 +4682,7 @@ func (h *Handler) RejectContest(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "Failed to reject contest")
 		return
 	}
-	_, _ = tx.Exec("UPDATE contests SET status = 'rejected' WHERE parent_contest_id = ?", contestID)
+	_, _ = tx.Exec("UPDATE contests SET status = 'rejected' WHERE parent_contest_id = ? AND status = 'pending_approval'", contestID)
 
 	if err := tx.Commit(); err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to commit rejection")

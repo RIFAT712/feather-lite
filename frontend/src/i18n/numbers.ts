@@ -127,6 +127,20 @@ export const LOCALE_DATE_TAGS: Record<string, string> = {
   en: "en-US",
 };
 
+// The server's zone-less "YYYY-MM-DD HH:MM:SS" strings are UTC; new Date() would read them as local time.
+function toDate(date: Date | string | number): Date {
+  if (typeof date === "object") return date;
+  return new Date(
+    typeof date === "string" && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(date)
+      ? date.replace(" ", "T") + "Z"
+      : date
+  );
+}
+
+function dateTag(locale: string): string {
+  return LOCALE_DATE_TAGS[locale.toLowerCase().split("-")[0]] || locale;
+}
+
 /**
  * Formats a Date, ISO string, or timestamp into locale-aware digits and date format.
  */
@@ -137,21 +151,29 @@ export function formatLocaleDate(
 ): string {
   if (!date) return "";
   try {
-    // The server's zone-less "YYYY-MM-DD HH:MM:SS" strings are UTC; new Date() would read them as local time.
-    const d =
-      typeof date === "object"
-        ? date
-        : new Date(
-            typeof date === "string" && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(date)
-              ? date.replace(" ", "T") + "Z"
-              : date
-          );
+    const d = toDate(date);
     if (isNaN(d.getTime())) return String(date);
-    const base = locale.toLowerCase().split("-")[0];
-    const tag = LOCALE_DATE_TAGS[base] || locale;
-    return new Intl.DateTimeFormat(tag, options).format(d);
+    return new Intl.DateTimeFormat(dateTag(locale), options).format(d);
   } catch {
     return String(date);
   }
 }
 
+/**
+ * Formats a start–end range in one locale-aware string ("Oct 13 – Dec 13, 2026"),
+ * shown in the given time zone (the contest's wiki time zone).
+ */
+export function formatLocaleDateRange(
+  start: Date | string | number,
+  end: Date | string | number,
+  locale: string,
+  timeZone = "UTC"
+): string {
+  try {
+    const a = toDate(start), b = toDate(end);
+    if (isNaN(a.getTime()) || isNaN(b.getTime())) return "";
+    return new Intl.DateTimeFormat(dateTag(locale), { timeZone, day: "numeric", month: "short", year: "numeric" }).formatRange(a, b);
+  } catch {
+    return "";
+  }
+}

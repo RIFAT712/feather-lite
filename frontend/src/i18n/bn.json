@@ -1121,5 +1121,8 @@
     "feather-palette-label": "রঙের প্যালেট",
     "feather-palette-wikimedia": "উইকিমিডিয়া",
     "feather-palette-paper": "কাগজ ও কালি",
-    "feather-palette-field": "মাঠের খাতা"
+    "feather-palette-field": "মাঠের খাতা",
+    "feather-nav-logout-failed": "লগ আউট করা যায়নি। আবার চেষ্টা করুন।",
+    "feather-nav-profile": "আপনার প্রোফাইল",
+    "feather-nav-menu": "মেনু"
 }

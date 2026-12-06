@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Feather, Trophy, UserCheck, LogOut, Loader2, PlusCircle, Menu, X, ShieldAlert } from "lucide-react";
+import { Feather, LogOut, Loader2, Plus, Menu, X } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchMe, fetchAdminOverview, logout, AUTH_BASE } from "@/lib/api";
+import { fetchMe, fetchAdminOverview, logout } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import ThemeToggle from "@/components/layout/ThemeToggle";
@@ -16,16 +16,18 @@ import UserBadge from "@/components/users/UserBadge";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { toast } from "sonner";
 import { loginHref, requestedLang } from "@/lib/langParam";
+import { cn } from "cn";
 
 export default function Navbar() {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   // Keep a ?userlang= the visitor arrived with on the login link (read after
   // mount: the server render has no URL).
   const [reqLang, setReqLang] = useState("");
   useEffect(() => setReqLang(requestedLang()), [pathname]);
   const queryClient = useQueryClient();
-  const { t } = useI18n();
+  const { t, n } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
 
   const { data: me, isLoading } = useQuery({
     queryKey: ["me"],
@@ -43,12 +45,7 @@ export default function Navbar() {
     staleTime: 30 * 1000,
   });
 
-  if (
-    pathname &&
-    (/\/contests\/[^/]+\/review(?:\/|$)/.test(pathname) ||
-      pathname === "/login" ||
-      pathname.startsWith("/login/"))
-  ) {
+  if (/\/contests\/[^/]+\/review(?:\/|$)/.test(pathname) || pathname === "/login" || pathname.startsWith("/login/")) {
     return null;
   }
 
@@ -59,241 +56,138 @@ export default function Navbar() {
       queryClient.setQueryData(["me"], { is_authenticated: false, role: "anonymous" });
       queryClient.invalidateQueries();
     } catch {
-      toast.error("Failed to log out");
+      toast.error(t("feather-nav-logout-failed"));
     }
   };
 
+  const pending = adminOverview?.pending_contests || 0;
+  const links = [
+    { href: "/", label: t("feather-nav-contests"), active: pathname === "/" || (pathname.startsWith("/contests/") && pathname !== "/contests/new") },
+    ...(isAdmin ? [{ href: "/admin", label: t("feather-nav-admin"), active: pathname.startsWith("/admin"), count: pending }] : []),
+  ];
+  const profileHref = `/users/${encodeURIComponent(me?.wiki_username || "")}`;
+  const login = loginHref(pathname, { userlang: reqLang });
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-xs">
-      <div className="w-full flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        {/* Brand & Left Navigation Links */}
-        <div className="flex items-center gap-3 sm:gap-4 lg:gap-6 shrink-0">
-          <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90 shrink-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-2xs">
-              <Feather className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex items-center">
-                <span className="font-bold tracking-tight text-base sm:text-lg">{t("feather-title")}</span>
-              </div>
-              <p className="hidden sm:block text-[11px] text-muted-foreground leading-none">{t("feather-subtitle")}</p>
-            </div>
-          </Link>
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-sm">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2 text-foreground hover:text-primary transition-colors">
+          <Feather className="size-5 text-primary" aria-hidden="true" />
+          <span className="font-heading text-lg font-semibold tracking-tight">{t("feather-title")}</span>
+        </Link>
 
-          <div className="hidden md:block h-5 w-px bg-border/60" />
-
-          {/* Primary Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5">
+        <nav className="hidden md:flex items-stretch gap-1 self-stretch">
+          {links.map((l) => (
             <Link
-              href="/"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors ${
-                pathname === "/"
-                  ? "bg-muted text-foreground font-semibold shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
+              key={l.href}
+              href={l.href}
+              aria-current={l.active ? "page" : undefined}
+              className={cn(
+                "relative flex items-center gap-1.5 px-3 text-sm font-medium transition-colors",
+                "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full",
+                l.active ? "text-foreground after:bg-primary" : "text-muted-foreground hover:text-foreground"
+              )}
             >
-              <Trophy className="h-4 w-4" />
-              <span>{t("feather-nav-contests")}</span>
+              {l.label}
+              {!!l.count && <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">{n(l.count)}</Badge>}
             </Link>
+          ))}
+        </nav>
 
-
-
-            {(isOwner || isAdmin) && (
-              <Link
-                href="/admin"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors ${
-                  pathname === "/admin"
-                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-2xs"
-                    : "text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10"
-                }`}
-              >
-                <ShieldAlert className="h-4 w-4" />
-                <span>{t("feather-nav-admin")}</span>
-                {adminOverview && adminOverview.pending_contests > 0 && (
-                  <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-bold rounded-full">
-                    {adminOverview.pending_contests}
-                  </Badge>
-                )}
-              </Link>
-            )}
-          </nav>
-        </div>
-
-        {/* Desktop Right: Actions, Utilities, Account */}
-        <div className="hidden md:flex items-center gap-2 lg:gap-3 shrink-0">
-          {/* New Contest CTA Button */}
-          <Link
-            href="/contests/new"
-            className={buttonVariants({
-              variant: "outline",
-              size: "sm",
-              className: "h-8 gap-1.5 text-xs font-medium border-primary/30 text-foreground hover:bg-primary/10 shadow-xs shrink-0 whitespace-nowrap",
-            })}
-          >
-            <PlusCircle className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span>{t("feather-nav-create-contest")}</span>
+        <div className="ms-auto hidden md:flex items-center gap-2">
+          <Link href="/contests/new" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-primary hover:text-primary" })}>
+            <Plus aria-hidden="true" />
+            {t("feather-nav-create-contest")}
           </Link>
-
-          {/* Theme & Language Controls */}
-          <div className="flex items-center gap-1.5">
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-
-          <div className="h-4 w-px bg-border" />
-
-          {/* User Session Auth Badge / Login Action */}
+          <LanguageSwitcher />
+          <ThemeToggle />
+          <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           {isLoading ? (
-            <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              <span>{t("feather-nav-session-checking")}</span>
-            </div>
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("feather-nav-session-checking")} />
           ) : me?.is_authenticated ? (
-            <div className="flex items-center gap-2">
+            <>
               <NotificationBell />
               <Link
-                href={`/users/${encodeURIComponent(me.wiki_username || "")}`}
-                className="flex items-center gap-2 rounded-md border border-border/80 bg-muted/40 hover:bg-muted/70 hover:border-primary/40 px-2.5 py-1 text-xs transition-colors cursor-pointer group shadow-2xs"
-                title="View user profile"
+                href={profileHref}
+                title={t("feather-nav-profile")}
+                className="flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted transition-colors"
               >
-                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <UserCheck className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
-                <span className="font-semibold text-foreground group-hover:text-primary transition-colors">{me.wiki_username}</span>
+                <span className="max-w-40 truncate">{me.wiki_username}</span>
                 <UserBadge username={me.wiki_username} role={me.role} />
               </Link>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleLogout}
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full cursor-pointer"
-                title={t("feather-nav-logout")}
-              >
-                <LogOut className="h-3.5 w-3.5" />
+              <Button variant="ghost" size="icon-sm" onClick={handleLogout} title={t("feather-nav-logout")} aria-label={t("feather-nav-logout")} className="text-muted-foreground hover:text-destructive">
+                <LogOut />
               </Button>
-            </div>
+            </>
           ) : (
-            <Link
-              href={loginHref(pathname || "/", { userlang: reqLang })}
-              className={buttonVariants({
-                variant: "default",
-                size: "sm",
-                className: "gap-1.5 text-xs font-medium shadow-xs cursor-pointer shrink-0 whitespace-nowrap",
-              })}
-            >
-              <WikimediaLogoIcon className="h-3.5 w-3.5 shrink-0" />
+            <Link href={login} className={buttonVariants({ size: "sm" })}>
+              <WikimediaLogoIcon className="size-3.5" />
               <span className="hidden xl:inline">{t("feather-nav-login")}</span>
               <span className="xl:hidden">{t("feather-nav-login-short")}</span>
             </Link>
           )}
         </div>
 
-        {/* Mobile Navigation Header Controls */}
-        <div className="flex md:hidden items-center gap-1.5">
+        <div className="ms-auto flex md:hidden items-center gap-1">
           {me?.is_authenticated && <NotificationBell />}
-          <LanguageSwitcher />
-          <ThemeToggle />
-
           <Button
             variant="ghost"
-            size="sm"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Toggle navigation menu"
-            className="h-9 w-9 p-0 text-foreground cursor-pointer rounded-md border border-border/60 hover:bg-muted"
+            size="icon"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={t("feather-nav-menu")}
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </Button>
         </div>
       </div>
 
-      {/* Mobile Slide-down Panel */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-background/98 backdrop-blur-lg px-4 py-3 space-y-3 shadow-md animate-in slide-in-from-top-2 duration-150">
-          <div className="space-y-1">
-            <Link
-              href="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-foreground hover:bg-muted/70 transition-colors"
-            >
-              <Trophy className="h-4 w-4 text-primary" />
-              <span>{t("feather-nav-contests")}</span>
-            </Link>
-
-
-
-            {(isOwner || isAdmin) && (
+        <div className="md:hidden border-t border-border bg-background px-4 pb-4 pt-2 animate-in fade-in slide-in-from-top-1 duration-150">
+          <nav className="flex flex-col">
+            {links.map((l) => (
               <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between px-3 py-2 rounded-md text-sm font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <ShieldAlert className="h-4 w-4" />
-                  <span>{t("feather-nav-admin")}</span>
-                </div>
-                {adminOverview && adminOverview.pending_contests > 0 && (
-                  <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-bold rounded-full">
-                    {adminOverview.pending_contests}
-                  </Badge>
+                key={l.href}
+                href={l.href}
+                aria-current={l.active ? "page" : undefined}
+                className={cn(
+                  "flex items-center justify-between rounded-md px-3 py-2.5 text-[0.95rem] font-medium",
+                  l.active ? "bg-accent text-accent-foreground" : "hover:bg-muted"
                 )}
+              >
+                {l.label}
+                {!!l.count && <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">{n(l.count)}</Badge>}
               </Link>
-            )}
-
-            <Link
-              href="/contests/new"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-foreground hover:bg-muted/70 transition-colors"
-            >
-              <PlusCircle className="h-4 w-4 text-primary" />
-              <span>{t("feather-nav-create-contest")}</span>
+            ))}
+            <Link href="/contests/new" className="flex items-center gap-2 rounded-md px-3 py-2.5 text-[0.95rem] font-medium text-primary hover:bg-muted">
+              <Plus className="size-4" aria-hidden="true" />
+              {t("feather-nav-create-contest")}
             </Link>
+          </nav>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <LanguageSwitcher />
+            <ThemeToggle />
           </div>
 
-          <div className="border-t border-border/70 pt-2.5">
+          <div className="mt-3 border-t border-border pt-3">
             {isLoading ? (
-              <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>{t("feather-nav-session-checking")}</span>
-              </div>
+              <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("feather-nav-session-checking")} />
             ) : me?.is_authenticated ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between px-3 py-2 rounded-md bg-muted/40 border border-border/60">
-                  <Link
-                    href={`/users/${encodeURIComponent(me.wiki_username || "")}`}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-2 min-w-0 hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <div className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                    <UserCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <span className="font-semibold text-sm text-foreground truncate">{me.wiki_username}</span>
-                  </Link>
+              <div className="flex items-center justify-between gap-2">
+                <Link href={profileHref} className="flex min-w-0 items-center gap-2 font-medium hover:text-primary">
+                  <span className="truncate">{me.wiki_username}</span>
                   <UserBadge username={me.wiki_username} role={me.role} />
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleLogout();
-                  }}
-                  className="w-full justify-center gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/20 cursor-pointer h-9"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>{t("feather-nav-logout")}</span>
+                </Link>
+                <Button variant="ghost" size="sm" onClick={handleLogout} className="text-destructive hover:text-destructive">
+                  <LogOut />
+                  {t("feather-nav-logout")}
                 </Button>
               </div>
             ) : (
-              <Link
-                href={loginHref(pathname || "/", { userlang: reqLang })}
-                onClick={() => setMobileMenuOpen(false)}
-                className={buttonVariants({
-                  variant: "default",
-                  size: "sm",
-                  className: "w-full justify-center gap-2 text-xs font-medium shadow-xs cursor-pointer h-9",
-                })}
-              >
-                <WikimediaLogoIcon className="h-4 w-4" />
-                <span>{t("feather-nav-login")}</span>
+              <Link href={login} className={buttonVariants({ className: "w-full h-10" })}>
+                <WikimediaLogoIcon className="size-4" />
+                {t("feather-nav-login")}
               </Link>
             )}
           </div>

@@ -1121,5 +1121,8 @@
     "feather-palette-label": "Colour palette",
     "feather-palette-wikimedia": "Wikimedia",
     "feather-palette-paper": "Paper and ink",
-    "feather-palette-field": "Field notes"
+    "feather-palette-field": "Field notes",
+    "feather-nav-logout-failed": "Could not log out. Please try again.",
+    "feather-nav-profile": "Your profile",
+    "feather-nav-menu": "Menu"
 }

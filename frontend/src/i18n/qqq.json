@@ -1121,5 +1121,8 @@
     "feather-palette-label": "Heading above the list of colour palettes in the appearance menu.",
     "feather-palette-wikimedia": "Name of the default colour palette, based on the colours of the Wikimedia logo.",
     "feather-palette-paper": "Name of a colour palette with a warm paper background, dark ink text and blue accents.",
-    "feather-palette-field": "Name of a colour palette with sand backgrounds, forest green and terracotta, like a field notebook."
+    "feather-palette-field": "Name of a colour palette with sand backgrounds, forest green and terracotta, like a field notebook.",
+    "feather-nav-logout-failed": "Error toast shown when logging out fails.",
+    "feather-nav-profile": "Tooltip on the signed-in user's name in the top bar; the link opens their profile.",
+    "feather-nav-menu": "Accessible name of the button that opens the navigation menu on small screens."
 }

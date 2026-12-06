@@ -130,6 +130,10 @@ func TestPrependTemplatesUsesPrependTextAndSkipsPresent(t *testing.T) {
 	if edit.Get("title") != "Talk:X" || edit.Get("token") != `tok+\` {
 		t.Errorf("edit title/token = %q/%q", edit.Get("title"), edit.Get("token"))
 	}
+	// Without assert=user a token the wiki rejects would edit logged out (as the Toolforge IP).
+	if edit.Get("assert") != "user" {
+		t.Errorf("assert = %q, want user", edit.Get("assert"))
+	}
 }
 
 func TestPrependTemplatesNoEditWhenAllPresent(t *testing.T) {

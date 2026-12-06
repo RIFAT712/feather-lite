@@ -198,10 +198,10 @@ func ExchangeCodeForToken(cfg *config.Config, code string) (string, string, erro
 // failure. Such a token will never work again.
 var ErrRefreshTokenRejected = errors.New("refresh token rejected")
 
-// ErrCaptchaRequired: the wiki asked for a CAPTCHA (typically when a newer
-// account creates a page). Retrying never helps; the editor must gain
-// the skipcaptcha right there (autoconfirmed/confirmed) first.
-var ErrCaptchaRequired = errors.New("mediawiki asked for a CAPTCHA: the editing account is too new on this wiki to create talk pages without one (it needs autoconfirmed or confirmed rights there)")
+// ErrCaptchaRequired: the wiki asked for a CAPTCHA, which Feather cannot
+// answer. Retrying never helps. Normally the editor lacks the skipcaptcha
+// right on that wiki (autoconfirmed/confirmed grant it).
+var ErrCaptchaRequired = errors.New("mediawiki asked for a CAPTCHA, which Feather cannot answer")
 
 func RefreshAccessToken(cfg *config.Config, refreshToken string) (string, string, error) {
 	if strings.TrimSpace(refreshToken) == "" {
@@ -1382,6 +1382,8 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	form.Set("summary", summary)
 	form.Set("token", csrfToken)
 	form.Set("bot", "1")
+	// Refuse instead of editing logged out if the wiki does not accept the token.
+	form.Set("assert", "user")
 	form.Set("format", "json")
 	form.Set("formatversion", "2")
 
@@ -1430,7 +1432,10 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	if e := editRes.Edit; e.Result != "Success" {
 		switch {
 		case len(e.Captcha) > 0:
-			return ErrCaptchaRequired
+			// Say who the wiki takes the token for, and what it sent, so the
+			// monitor shows whether it is the account or a logged-out request.
+			return fmt.Errorf("%w (wiki sees the token as %s; wiki reply: %.200s)",
+				ErrCaptchaRequired, tokenIdentity(apiURL, oauthToken), e.Captcha)
 		case e.SpamBlacklist != "":
 			return fmt.Errorf("mediawiki edit failed: blocked by the spam blacklist (%s)", e.SpamBlacklist)
 		case e.Code != "" || e.Info != "":

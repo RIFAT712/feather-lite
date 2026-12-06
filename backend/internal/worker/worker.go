@@ -45,6 +45,7 @@ const (
 	pauseAfterErrs  = 3                // consecutive database failures before pausing the worker
 	pauseDuration   = 5 * time.Minute
 	alarmEvery      = 10 * time.Minute // throttle for the corruption alarm log line
+	rateLimitHold   = 90 * time.Second // wait after a wiki "ratelimited" reply (its per-user window is 60s)
 )
 
 // isCorruptionError reports whether err is SQLite reporting a damaged
@@ -422,6 +423,31 @@ func (w *TalkQueueWorker) processNextJob() {
 			SET status = 'done', processed_at = CURRENT_TIMESTAMP, error = '', retry_after = NULL
 			WHERE id = ?
 		`, jobID)
+	} else if errors.Is(editErr, mwclient.ErrCaptchaRequired) {
+		// Retrying cannot pass a CAPTCHA: fail now with the reason, so
+		// the organizer sees it (and can retry once the account qualifies).
+		log.Printf("[TalkQueueWorker] [Failed] %s on %s as %s: %v", talkTitle, wikiURL, editorUsername, editErr)
+		w.setJobStatus(jobID, `
+			UPDATE talk_page_jobs
+			SET status = 'failed', attempts = ?, error = ?, processed_at = CURRENT_TIMESTAMP
+			WHERE id = ?
+		`, attempts+1, editErr.Error(), jobID)
+	} else if strings.Contains(editErr.Error(), "(ratelimited)") {
+		// The editor's own per-user wiki limit (new accounts: ~8 edits/min).
+		// Not the job's fault: don't use up an attempt, and hold all of
+		// this editor's queued jobs so they don't each hit the limit too.
+		until := sqlTime(time.Now().Add(rateLimitHold))
+		log.Printf("[TalkQueueWorker] [Rate limited] %s on %s as %s: holding this editor's jobs for %s", talkTitle, wikiURL, editorUsername, rateLimitHold)
+		w.setJobStatus(jobID, `
+			UPDATE talk_page_jobs SET status = 'queued', error = ?, retry_after = ? WHERE id = ?
+		`, editErr.Error(), until, jobID)
+		if _, err := w.db.Exec(`
+			UPDATE talk_page_jobs SET retry_after = ?
+			WHERE status = 'queued' AND (retry_after IS NULL OR retry_after < ?)
+			  AND COALESCE(requested_by_id, (SELECT a.submitter_id FROM articles a WHERE a.id = talk_page_jobs.article_id)) = ?
+		`, until, until, editorUserID); err != nil {
+			log.Printf("[TalkQueueWorker] Could not hold rate-limited editor %d's jobs: %v", editorUserID, err)
+		}
 	} else {
 		// Failure: increment attempt and keep in queue for retry
 		nextAttempt := attempts + 1

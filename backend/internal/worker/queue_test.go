@@ -2,6 +2,7 @@ package worker
 
 import (
 	"errors"
+	"feather-backend/internal/mwclient"
 	"strings"
 	"testing"
 	"time"
@@ -215,7 +216,7 @@ func TestOrphanedProcessingJobIsRequeuedAndDone(t *testing.T) {
 func TestEditFailureBacksOffWithUTCRetryAfter(t *testing.T) {
 	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
 	f := newQueueFixture(t, valid, "", "submitter")
-	stubEdits(t, errors.New("mediawiki edit error: rate limited (ratelimited)"))
+	stubEdits(t, errors.New("mediawiki edit error: read-only (readonly)"))
 
 	f.w.processNextJob()
 
@@ -281,5 +282,38 @@ func TestEnqueueDoesNotRecreateFailedJob(t *testing.T) {
 	_ = f.db.QueryRow(`SELECT COUNT(*) FROM talk_page_jobs`).Scan(&n)
 	if n != 1 {
 		t.Fatalf("Enqueue re-created a failed job: %d jobs", n)
+	}
+}
+
+// A wiki rate limit is the editor's, not the job's: no attempt is used and
+// the editor's other queued jobs wait too, instead of each hitting the limit.
+func TestRateLimitHoldsEditorWithoutUsingAttempt(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, valid, "", "submitter")
+	if _, err := f.db.Exec(`INSERT INTO talk_page_jobs (contest_id, article_id, title, status, attempts, error, requested_by_id)
+		SELECT contest_id, article_id, 'Second', 'queued', 0, '', requested_by_id FROM talk_page_jobs`); err != nil {
+		t.Fatal(err)
+	}
+	calls := stubEdits(t, errors.New("mediawiki edit error: You've exceeded your rate limit. (ratelimited)"))
+	f.w.processNextJob()
+	f.w.processNextJob()
+	if len(*calls) != 1 {
+		t.Fatalf("edits = %d, want 1 (second job must wait for the hold)", len(*calls))
+	}
+	var held, attempts int
+	_ = f.db.QueryRow(`SELECT COUNT(*), SUM(attempts) FROM talk_page_jobs WHERE status = 'queued' AND retry_after > ?`, sqlTime(time.Now())).Scan(&held, &attempts)
+	if held != 2 || attempts != 0 {
+		t.Fatalf("held=%d attempts=%d, want 2/0", held, attempts)
+	}
+}
+
+// A CAPTCHA can never be passed by retrying: the job fails at once with the reason.
+func TestCaptchaFailsJobImmediately(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, valid, "", "submitter")
+	stubEdits(t, mwclient.ErrCaptchaRequired)
+	f.w.processNextJob()
+	if status, _, jobErr := f.job(t); status != "failed" || !strings.Contains(jobErr, "CAPTCHA") {
+		t.Fatalf("status=%q err=%q, want failed with CAPTCHA reason", status, jobErr)
 	}
 }

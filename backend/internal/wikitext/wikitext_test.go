@@ -38,8 +38,9 @@ It has many people.<ref name=a />
 	}
 
 	// Reference counting
-	if refs := CountRefs(article); refs != 4 {
-		t.Fatalf("Expected 4 refs, got %d", refs)
+	// The <ref> inside the comment is not rendered and does not count.
+	if refs := CountRefs(article); refs != 3 {
+		t.Fatalf("Expected 3 refs, got %d", refs)
 	}
 	if refs := CountRefs(cleaned); refs != 0 {
 		t.Fatalf("Cleaned wikitext should have 0 refs, got %d", refs)
@@ -127,13 +128,34 @@ func TestSelfClosingRefDoesNotSwallowProse(t *testing.T) {
 
 func TestPipedLinkCountsOnlyLabel(t *testing.T) {
 	for in, want := range map[string]int{
-		"[[Dhaka University|DU]] is old.":  3,
+		"[[Dhaka University|DU]] is old.": 3,
 		"[[বাংলাদেশ|বাংলাদেশের]] রাজধানী": 2,
-		"[[Dhaka]] city":                  2,
-		"[[w:Dhaka|Dhaka]] city":          2,
+		"[[Dhaka]] city":         2,
+		"[[w:Dhaka|Dhaka]] city": 2,
 	} {
 		if got := CountWords(in); got != want {
 			t.Errorf("CountWords(%q) = %d, want %d", in, got, want)
 		}
+	}
+}
+
+func TestAudit2WordCounterDetails(t *testing.T) {
+	cases := map[string]int{
+		"Dhaka is old. [[Category:Cities]] [[en:Dhaka]]":               3,
+		"Dhaka is old.\n[[File:X.jpg|thumb|A [[Dhaka]] street]]\nYes.": 4,
+		"__NOTOC__ Dhaka is old.":                                      3,
+		"== History == \nDhaka is old.":                                3,
+		"Dhaka &ndash; old.":                                           2,
+		"Dhaka is old. <!-- hidden forever":                            3,
+		"<gallery >\nX.jpg|caption words\n</gallery >\nDhaka is old.":  3,
+		"See [[:Category:Cities|city list]] here.":                     4,
+	}
+	for in, want := range cases {
+		if got := CountWords(in); got != want {
+			t.Errorf("CountWords(%q) = %d, want %d (cleaned %q)", in, got, want, CleanWikitext(in))
+		}
+	}
+	if got := CountRefs("a<ref>x</ref> <!-- <ref>y</ref> --> <nowiki><ref></nowiki>"); got != 1 {
+		t.Errorf("CountRefs = %d, want 1", got)
 	}
 }

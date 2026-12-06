@@ -56,12 +56,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ContestDashboardPage({ params }: PageProps) {
   const { code } = await params;
+  const contestPromise = getServerContest(code);
   const [contest, me, standings, articles, juryStats] = await Promise.all([
-    getServerContest(code),
+    contestPromise,
     getServerMe(),
     getServerStandings(code),
     getServerContestArticles(code, 50),
-    getServerJuryStats(code),
+    // Campaigns have no central jury statistics (the API answers 400).
+    contestPromise.then((c) => (c?.is_umbrella ? null : getServerJuryStats(code))),
   ]);
 
   return (
@@ -72,6 +74,7 @@ export default async function ContestDashboardPage({ params }: PageProps) {
       initialStandings={standings}
       initialArticles={articles}
       initialJuryStats={juryStats}
+      serverNow={Date.now()}
     />
   );
 }

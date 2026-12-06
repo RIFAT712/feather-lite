@@ -372,7 +372,7 @@ func (d *DB) GetArticlesKeysetWithJudge(contestID int64, beforeID int64, status 
 		JOIN users u ON a.submitter_id = u.id
 		LEFT JOIN users ju ON a.assigned_to_id = ju.id
 		LEFT JOIN users lu ON a.locked_by_id = lu.id
-		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR parent_contest_id = ?)
+		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 	`
 	args := []any{contestID, contestID}
 
@@ -529,7 +529,7 @@ func (d *DB) GetArticleCursors(contestID int64, beforeID int64, status string, p
 		SELECT a.id
 		FROM articles a
 		JOIN contests c ON a.contest_id = c.id
-		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR parent_contest_id = ?)
+		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
 	`
 	args := []any{contestID, contestID}
 

@@ -657,6 +657,7 @@
     "feather-review-bulk-accept": "Button text to accept all selected articles in bulk.\n* $1 - Selected count.",
     "feather-review-bulk-reject": "Button text to reject all selected articles in bulk.\n* $1 - Selected count.",
     "feather-review-bulk-success": "Toast notification when bulk review finishes.\n* $1 - Article count.\n* $2 - Verdict status.",
+    "feather-review-bulk-failed": "Error toast when some articles in a bulk accept/reject were not judged; they stay selected in the queue.\n* $1 - Number of articles that failed.\n* $2 - The server's reasons, separated by semicolons (not translated).",
     "feather-review-wikitext-toggle": "Button text to toggle the raw wikitext code pane.",
     "feather-review-mobile-tab-visual": "Tab label on mobile to view formatted HTML article preview.",
     "feather-review-mobile-tab-wikitext": "Tab label on mobile to view raw wikitext code.",

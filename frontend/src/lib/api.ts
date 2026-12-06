@@ -388,7 +388,10 @@ export async function redistributeContestQueues(code: string): Promise<{ message
     method: "POST",
     credentials: "include",
   });
-  if (!res.ok) throw new Error("Failed to redistribute contest queues");
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || err.message || "Failed to redistribute contest queues");
+  }
   return res.json();
 }
 
@@ -460,7 +463,10 @@ export async function reviewArticle(
     credentials: "include",
     body: JSON.stringify({ status, comment }),
   });
-  if (!res.ok) throw new Error("Failed to submit review");
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || err.message || "Failed to submit review");
+  }
   return res.json();
 }
 

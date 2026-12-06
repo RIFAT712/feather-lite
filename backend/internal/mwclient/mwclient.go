@@ -284,9 +284,31 @@ func FetchUserProfile(accessToken string) (*UserProfile, error) {
 	return &profile, nil
 }
 
+// adminCacheTTL bounds how long a verified admin status is trusted, so rights
+// granted or removed on the wikis are picked up without a restart.
+const adminCacheTTL = time.Hour
+
+type adminCacheEntry struct {
+	isAdmin bool
+	expires time.Time
+}
+
 var (
-	adminStatusCache sync.Map // map[string]bool (lowercased username -> bool)
+	adminStatusCache sync.Map // lowercased username -> adminCacheEntry
 )
+
+func loadCachedAdmin(clean string) (bool, bool) {
+	val, ok := adminStatusCache.Load(clean)
+	if !ok {
+		return false, false
+	}
+	e := val.(adminCacheEntry)
+	if time.Now().After(e.expires) {
+		adminStatusCache.Delete(clean)
+		return false, false
+	}
+	return e.isAdmin, true
+}
 
 // IsCachedAdmin returns true if the user is verified as an admin in memory cache.
 func IsCachedAdmin(username string) (bool, bool) {
@@ -294,27 +316,24 @@ func IsCachedAdmin(username string) (bool, bool) {
 	if clean == "" {
 		return false, false
 	}
-	val, ok := adminStatusCache.Load(clean)
-	if !ok {
-		return false, false
-	}
-	return val.(bool), true
+	return loadCachedAdmin(clean)
 }
 
 // SetCachedAdmin stores admin verification status for a username.
 func SetCachedAdmin(username string, isAdmin bool) {
 	clean := strings.ToLower(strings.TrimSpace(username))
 	if clean != "" {
-		adminStatusCache.Store(clean, isAdmin)
+		adminStatusCache.Store(clean, adminCacheEntry{isAdmin, time.Now().Add(adminCacheTTL)})
 	}
 }
 
 // GetAllCachedAdmins returns a map of all usernames verified as admin in cache.
 func GetAllCachedAdmins() map[string]bool {
 	out := make(map[string]bool)
+	now := time.Now()
 	adminStatusCache.Range(func(key, value any) bool {
 		if k, ok := key.(string); ok {
-			if v, ok := value.(bool); ok && v {
+			if e, ok := value.(adminCacheEntry); ok && e.isAdmin && now.Before(e.expires) {
 				out[k] = true
 			}
 		}
@@ -331,9 +350,10 @@ func CheckIsAdminOnAnyWiki(username string) (bool, error) {
 	}
 
 	lower := strings.ToLower(cleanName)
-	if val, ok := adminStatusCache.Load(lower); ok {
-		return val.(bool), nil
+	if isAdmin, ok := loadCachedAdmin(lower); ok {
+		return isAdmin, nil
 	}
+	answered := false // at least one lookup got a usable answer
 
 	elevatedGroups := map[string]bool{
 		"sysop":                   true,
@@ -380,14 +400,18 @@ func CheckIsAdminOnAnyWiki(username string) (bool, error) {
 						} `json:"merged"`
 					} `json:"globaluserinfo"`
 				} `json:"query"`
+				Error struct {
+					Code string `json:"code"`
+				} `json:"error"`
 			}
 			if decodeErr := json.NewDecoder(resp.Body).Decode(&result); decodeErr == nil {
 				resp.Body.Close()
+				answered = result.Error.Code == ""
 
 				// Check global rights
 				for _, g := range result.Query.GlobalUserInfo.Groups {
 					if elevatedGroups[strings.ToLower(strings.TrimSpace(g))] {
-						adminStatusCache.Store(lower, true)
+						SetCachedAdmin(lower, true)
 						return true, nil
 					}
 				}
@@ -396,7 +420,7 @@ func CheckIsAdminOnAnyWiki(username string) (bool, error) {
 				for _, m := range result.Query.GlobalUserInfo.Merged {
 					for _, g := range m.Groups {
 						if elevatedGroups[strings.ToLower(strings.TrimSpace(g))] {
-							adminStatusCache.Store(lower, true)
+							SetCachedAdmin(lower, true)
 							return true, nil
 						}
 					}
@@ -431,13 +455,17 @@ func CheckIsAdminOnAnyWiki(username string) (bool, error) {
 						Groups []string `json:"groups"`
 					} `json:"users"`
 				} `json:"query"`
+				Error struct {
+					Code string `json:"code"`
+				} `json:"error"`
 			}
 			if bnDecodeErr := json.NewDecoder(bnResp.Body).Decode(&bnRes); bnDecodeErr == nil {
 				bnResp.Body.Close()
+				answered = answered || bnRes.Error.Code == ""
 				for _, u := range bnRes.Query.Users {
 					for _, g := range u.Groups {
 						if elevatedGroups[strings.ToLower(strings.TrimSpace(g))] {
-							adminStatusCache.Store(lower, true)
+							SetCachedAdmin(lower, true)
 							return true, nil
 						}
 					}
@@ -450,7 +478,11 @@ func CheckIsAdminOnAnyWiki(username string) (bool, error) {
 		}
 	}
 
-	adminStatusCache.Store(lower, false)
+	if !answered {
+		// Don't cache a guess: the next call asks again.
+		return false, fmt.Errorf("could not check admin rights for %q: both lookups failed", cleanName)
+	}
+	SetCachedAdmin(lower, false)
 	return false, nil
 }
 
@@ -479,6 +511,10 @@ type mwQueryResponse struct {
 			} `json:"revisions"`
 		} `json:"pages"`
 	} `json:"query"`
+	Error struct {
+		Code string `json:"code"`
+		Info string `json:"info"`
+	} `json:"error"`
 }
 
 // isRedirectField checks whether a MediaWiki API "redirect" field represents a true redirect.
@@ -527,8 +563,22 @@ func isDisambigData(title string, pageProps map[string]any) bool {
 	return false
 }
 
-// FetchPageInfo queries a single page's initial creation revision and cleans wikitext.
+// FetchPageInfo queries a single page's first revision (original creator and
+// creation date) and cleans its wikitext.
 func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
+	return fetchPageRevision(wikiURL, title, "newer")
+}
+
+// disambigTemplate matches a transclusion of a whole disambiguation template
+// name ({{Disambig}}, {{dab|...}}, {{দ্ব্যর্থতা নিরসন}}), never a prefix such
+// as enwiki's inline {{Disambiguation needed|...}}. The "disambiguation" page
+// prop (isDisambigData) is the primary signal; this is the fallback.
+var disambigTemplate = regexp.MustCompile(`(?i)\{\{\s*(?:[^{}|:]+:\s*)?(?:disambig|disambiguation|disamb|dab|দ্ব্যর্থতা|দ্ব্যর্থতা নিরসন)\s*(?:\||\}\})`)
+
+// fetchPageRevision reads one revision of title: the first (rvdir "newer") or
+// the latest ("older"). An HTTP or API error (maxlag, ratelimited, readonly,
+// 5xx) is returned as an error, never reported as a missing page.
+func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, error) {
 	apiEndpoint := strings.TrimRight(wikiURL, "/") + "/w/api.php"
 	params := url.Values{}
 	params.Set("action", "query")
@@ -536,7 +586,7 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 	params.Set("rvprop", "user|timestamp|size|content")
 	params.Set("rvslots", "main")
 	params.Set("rvlimit", "1")
-	params.Set("rvdir", "newer") // First revision = original creator!
+	params.Set("rvdir", rvdir)
 	params.Set("titles", title)
 	params.Set("format", "json")
 	params.Set("formatversion", "2")
@@ -552,10 +602,16 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 		return nil, fmt.Errorf("mediawiki query failed: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("mediawiki query returned HTTP %d", resp.StatusCode)
+	}
 
 	var result mwQueryResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, fmt.Errorf("failed to decode mediawiki response: %w", err)
+	}
+	if result.Error.Code != "" {
+		return nil, fmt.Errorf("mediawiki error %s: %s", result.Error.Code, result.Error.Info)
 	}
 
 	if len(result.Query.Pages) == 0 || result.Query.Pages[0].Missing {
@@ -566,8 +622,8 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 	}
 
 	page := result.Query.Pages[0]
-	creator := ""
-	var creationTime time.Time
+	user := ""
+	var revTime time.Time
 	wordCount := 0
 	refCount := 0
 	isRedirect := isRedirectField(page.Redirect)
@@ -575,8 +631,8 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 
 	if len(page.Revisions) > 0 {
 		rev := page.Revisions[0]
-		creator = rev.User
-		creationTime, _ = time.Parse(time.RFC3339, rev.Timestamp)
+		user = rev.User
+		revTime, _ = time.Parse(time.RFC3339, rev.Timestamp)
 		rawText := rev.Slots.Main.Content
 		wordCount = wikitext.CountWords(rawText)
 		refCount = wikitext.CountRefs(rawText)
@@ -589,9 +645,7 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 			strings.HasPrefix(trimmed, "#পুনর্নিদের্শ") {
 			isRedirect = true
 		}
-		if strings.Contains(trimmedLower, "{{disambig") ||
-			strings.Contains(trimmedLower, "{{দ্ব্যর্থতা নিরসন") ||
-			strings.Contains(trimmedLower, "{{দ্ব্যর্থতা") {
+		if disambigTemplate.MatchString(strings.ReplaceAll(rawText, "_", " ")) {
 			isDisambig = true
 		}
 	}
@@ -601,8 +655,8 @@ func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
 		Exists:       true,
 		IsRedirect:   isRedirect,
 		IsDisambig:   isDisambig,
-		Creator:      creator,
-		CreationDate: creationTime,
+		Creator:      user,
+		CreationDate: revTime,
 		ByteSize:     page.Length,
 		WordCount:    wordCount,
 		RefCount:     refCount,
@@ -670,92 +724,19 @@ func RedirectTargets(wikiURL string, titles []string) (map[string]string, error)
 
 // FetchLatestPageMetrics queries the latest revision of a page to get up-to-date byte size, word count, and ref count.
 // Unlike FetchPageInfo (which inspects the original creator revision), this queries the current state of the page.
+// Creator and CreationDate hold the last editor and the edit time.
 func FetchLatestPageMetrics(wikiURL string, title string) (*PageInfo, error) {
 	if strings.TrimSpace(wikiURL) == "" {
 		wikiURL = "https://bn.wikipedia.org"
 	}
-	apiEndpoint := strings.TrimRight(wikiURL, "/") + "/w/api.php"
-	params := url.Values{}
-	params.Set("action", "query")
-	params.Set("prop", "info|revisions|pageprops")
-	params.Set("rvprop", "user|timestamp|size|content")
-	params.Set("rvslots", "main")
-	params.Set("rvlimit", "1")
-	// Note: omitting rvdir=newer defaults to latest revision (rvdir=older)
-	params.Set("titles", title)
-	params.Set("format", "json")
-	params.Set("formatversion", "2")
-
-	req, err := http.NewRequest("GET", fmt.Sprintf("%s?%s", apiEndpoint, params.Encode()), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", DefaultUserAgent)
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("mediawiki query failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	var result mwQueryResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode mediawiki response: %w", err)
-	}
-
-	if len(result.Query.Pages) == 0 || result.Query.Pages[0].Missing {
-		return &PageInfo{
-			Title:  title,
-			Exists: false,
-		}, nil
-	}
-
-	page := result.Query.Pages[0]
-	lastEditor := ""
-	var editTime time.Time
-	wordCount := 0
-	refCount := 0
-	isRedirect := isRedirectField(page.Redirect)
-	isDisambig := isDisambigData(page.Title, page.PageProps)
-
-	if len(page.Revisions) > 0 {
-		rev := page.Revisions[0]
-		lastEditor = rev.User
-		editTime, _ = time.Parse(time.RFC3339, rev.Timestamp)
-		rawText := rev.Slots.Main.Content
-		wordCount = wikitext.CountWords(rawText)
-		refCount = wikitext.CountRefs(rawText)
-
-		trimmed := strings.TrimSpace(rawText)
-		trimmedLower := strings.ToLower(trimmed)
-		if strings.HasPrefix(trimmedLower, "#redirect") ||
-			strings.HasPrefix(trimmed, "#পুনর্নির্দেশ") ||
-			strings.HasPrefix(trimmed, "#পুনঃনির্দেশ") ||
-			strings.HasPrefix(trimmed, "#পুনর্নিদের্শ") {
-			isRedirect = true
-		}
-		if strings.Contains(trimmedLower, "{{disambig") ||
-			strings.Contains(trimmedLower, "{{দ্ব্যর্থতা নিরসন") ||
-			strings.Contains(trimmedLower, "{{দ্ব্যর্থতা") {
-			isDisambig = true
-		}
-	}
-
-	return &PageInfo{
-		Title:        page.Title,
-		Exists:       true,
-		IsRedirect:   isRedirect,
-		IsDisambig:   isDisambig,
-		Creator:      lastEditor,
-		CreationDate: editTime,
-		ByteSize:     page.Length,
-		WordCount:    wordCount,
-		RefCount:     refCount,
-	}, nil
+	return fetchPageRevision(wikiURL, title, "older")
 }
 
 // FetchPagesBatch validates multiple titles in parallel using a controlled worker pool.
 // Avoids MediaWiki's 'invalidparammix' constraint while running in sub-second response times.
+// A title whose lookup failed (network, HTTP or API error) is left out of the
+// result and the first such error is returned, so callers can tell "the wiki
+// could not be asked" from "the page does not exist".
 func FetchPagesBatch(wikiURL string, titles []string) (map[string]*PageInfo, error) {
 	results := make(map[string]*PageInfo)
 	if len(titles) == 0 {
@@ -764,6 +745,7 @@ func FetchPagesBatch(wikiURL string, titles []string) (map[string]*PageInfo, err
 
 	var mu sync.Mutex
 	var wg sync.WaitGroup
+	var firstErr error
 	sem := make(chan struct{}, 8) // Max 8 parallel connections
 
 	for _, t := range titles {
@@ -783,18 +765,21 @@ func FetchPagesBatch(wikiURL string, titles []string) (map[string]*PageInfo, err
 			// as it was created, while ByteSize is the current length.
 			// Count words and refs on the current revision, which is
 			// what min_words/min_refs and the leaderboard are about.
-			if err == nil && info != nil && info.Exists {
-				if latest, lerr := FetchLatestPageMetrics(wikiURL, title); lerr == nil && latest != nil && latest.Exists {
+			if err == nil && info.Exists {
+				var latest *PageInfo
+				if latest, err = FetchLatestPageMetrics(wikiURL, title); err == nil && latest.Exists {
 					info.WordCount = latest.WordCount
 					info.RefCount = latest.RefCount
 					info.ByteSize = latest.ByteSize
 					info.IsRedirect = latest.IsRedirect
-					info.IsDisambig = info.IsDisambig || latest.IsDisambig
+					info.IsDisambig = latest.IsDisambig
 				}
 			}
 			mu.Lock()
 			if err != nil {
-				results[title] = &PageInfo{Title: title, Exists: false}
+				if firstErr == nil {
+					firstErr = fmt.Errorf("%q: %w", title, err)
+				}
 			} else {
 				results[title] = info
 			}
@@ -803,7 +788,7 @@ func FetchPagesBatch(wikiURL string, titles []string) (map[string]*PageInfo, err
 	}
 
 	wg.Wait()
-	return results, nil
+	return results, firstErr
 }
 
 // FetchRenderedContent retrieves both real HTML parsing and raw wikitext from MediaWiki action=parse
@@ -1291,28 +1276,30 @@ func FetchCSRFToken(wikiURL, oauthToken string) (string, error) {
 	return res.Query.Tokens.CsrfToken, nil
 }
 
-// FetchPageWikitext retrieves existing wikitext and page existence status.
-func FetchPageWikitext(wikiURL, title, oauthToken string) (string, bool, error) {
+// FetchPageWikitext retrieves existing wikitext, the page's resolved title and
+// its existence status. Redirects are followed (a moved article's Talk:Old is
+// a redirect to Talk:New), so the title returned is the page to edit.
+func FetchPageWikitext(wikiURL, title, oauthToken string) (string, string, bool, error) {
 	if strings.TrimSpace(wikiURL) == "" {
 		wikiURL = "https://bn.wikipedia.org"
 	}
-	apiURL := fmt.Sprintf("%s/w/api.php?action=query&prop=revisions&titles=%s&rvprop=content&rvslots=main&format=json&formatversion=2",
+	apiURL := fmt.Sprintf("%s/w/api.php?action=query&prop=revisions&redirects=1&titles=%s&rvprop=content&rvslots=main&format=json&formatversion=2",
 		strings.TrimRight(wikiURL, "/"),
 		url.QueryEscape(title),
 	)
 
 	req, err := http.NewRequest("GET", apiURL, nil)
 	if err != nil {
-		return "", false, err
+		return "", title, false, err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	if err := setBearer(req, oauthToken); err != nil {
-		return "", false, err
+		return "", title, false, err
 	}
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", false, err
+		return "", title, false, err
 	}
 	defer resp.Body.Close()
 
@@ -1320,6 +1307,7 @@ func FetchPageWikitext(wikiURL, title, oauthToken string) (string, bool, error) 
 		Query struct {
 			Pages []struct {
 				PageID    int    `json:"pageid"`
+				Title     string `json:"title"`
 				Missing   bool   `json:"missing"`
 				Revisions []struct {
 					Slots struct {
@@ -1337,21 +1325,26 @@ func FetchPageWikitext(wikiURL, title, oauthToken string) (string, bool, error) 
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return "", false, err
+		return "", title, false, err
 	}
 	if res.Error.Code != "" {
-		return "", false, fmt.Errorf("mediawiki error: %s", res.Error.Info)
+		return "", title, false, fmt.Errorf("mediawiki error: %s", res.Error.Info)
 	}
 
-	if len(res.Query.Pages) == 0 || res.Query.Pages[0].Missing {
-		return "", false, nil
+	if len(res.Query.Pages) == 0 {
+		return "", title, false, nil
 	}
-
 	page := res.Query.Pages[0]
-	if len(page.Revisions) > 0 {
-		return page.Revisions[0].Slots.Main.Content, true, nil
+	if page.Title != "" {
+		title = page.Title
 	}
-	return "", true, nil
+	if page.Missing {
+		return "", title, false, nil
+	}
+	if len(page.Revisions) > 0 {
+		return page.Revisions[0].Slots.Main.Content, title, true, nil
+	}
+	return "", title, true, nil
 }
 
 // PrependTemplatesToTalkPage prepends the given templates to the talk page, skipping any already present.
@@ -1359,7 +1352,7 @@ func FetchPageWikitext(wikiURL, title, oauthToken string) (string, bool, error) 
 // into the current revision itself: a talk-page edit made by someone
 // between our read and our write is never overwritten.
 func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oauthToken string) error {
-	existingWikitext, _, err := FetchPageWikitext(wikiURL, talkTitle, oauthToken)
+	existingWikitext, talkTitle, _, err := FetchPageWikitext(wikiURL, talkTitle, oauthToken)
 	if err != nil {
 		return fmt.Errorf("failed checking talk page: %w", err)
 	}

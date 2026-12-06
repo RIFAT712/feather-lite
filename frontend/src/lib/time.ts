@@ -16,9 +16,11 @@ export async function fetchWikiSiteinfo(wikiUrl: string): Promise<{
 } | null> {
   if (!wikiUrl) return null;
   try {
-    const res = await fetch(`/api/wikis/siteinfo?url=${encodeURIComponent(wikiUrl)}`);
+    // Anonymous CORS request straight to the wiki (origin=*); Feather's API has no siteinfo route.
+    const params = "action=query&meta=siteinfo&siprop=general&format=json&formatversion=2&origin=*";
+    const res = await fetch(`${wikiUrl.replace(/\/+$/, "")}/w/api.php?${params}`);
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = (await res.json())?.query?.general || {};
     return {
       timezone: data.timezone || "UTC",
       timeoffset: typeof data.timeoffset === "number" ? data.timeoffset : 0,
@@ -229,8 +231,11 @@ export interface TimeRemainingResult {
  * Calculates live progress percentage, days/hours remaining, and status
  * for contest countdown timelines.
  */
-export function getTimeRemaining(startDateStr: string, endDateStr: string): TimeRemainingResult {
-  const now = Date.now();
+export function getTimeRemaining(
+  startDateStr: string,
+  endDateStr: string,
+  now: number = Date.now() // pass a clock shared by server and client renders to avoid hydration mismatches
+): TimeRemainingResult {
   const start = new Date(startDateStr).getTime();
   const end = new Date(endDateStr).getTime();
   const total = Math.max(1, end - start);

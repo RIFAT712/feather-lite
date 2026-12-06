@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { 
-  getBeginningOfDay, calculateEndOfDay
+  getBeginningOfDay, calculateEndOfDay, fetchWikiSiteinfo
 } from "@/lib/time";
 
 export default function NewContestPage() {
@@ -74,7 +74,7 @@ export default function NewContestPage() {
   const [wikiDbName, setWikiDbName] = useState("bnwiki");
   const [wikiURL, setWikiURL] = useState("https://bn.wikipedia.org");
   const [wikiLang, setWikiLang] = useState("bn");
-  const [wikiTZ, setWikiTZ] = useState("UTC");
+  const [wikiTZ, setWikiTZ] = useState("Asia/Dhaka"); // the default wiki's (bnwiki) time zone
 
   // Dates: always measure from beginning of today (00:00) to end of day (23:59) in contest timezone (default UTC)
   const [startDate, setStartDate] = useState(() => getBeginningOfDay("UTC"));
@@ -318,7 +318,7 @@ export default function NewContestPage() {
     setWikiDbName("bnwiki");
     setWikiURL("https://bn.wikipedia.org");
     setWikiLang("bn");
-    setWikiTZ("UTC");
+    setWikiTZ("Asia/Dhaka");
     setStartDate(getBeginningOfDay("UTC"));
     setEndDate(calculateEndOfDay(getBeginningOfDay("UTC"), 30));
     setHasMinWords(false);
@@ -359,7 +359,7 @@ export default function NewContestPage() {
       const msg = t("feather-create-login-required");
       setError(msg);
       toast.error(msg);
-      router.push("/login?return_to=/contests/new");
+      router.push("/login?returnTo=%2Fcontests%2Fnew");
       return;
     }
 
@@ -476,7 +476,7 @@ export default function NewContestPage() {
             </p>
           </div>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/login?return_to=/contests/new" className="w-full sm:w-auto">
+            <Link href="/login?returnTo=%2Fcontests%2Fnew" className="w-full sm:w-auto">
               <Button size="lg" className="w-full font-semibold gap-2 shadow-xs cursor-pointer">
                 <Globe className="h-4 w-4" />
                 <span>{t("feather-nav-login")}</span>
@@ -733,6 +733,8 @@ export default function NewContestPage() {
                         setWikiDbName(data.dbname);
                         setWikiURL(data.url);
                         setWikiLang(data.lang);
+                        // Default the time zone to the wiki's own; the organizer can still change it.
+                        fetchWikiSiteinfo(data.url).then((info) => info && setWikiTZ(info.timezone));
                       }}
                     />
                   </div>

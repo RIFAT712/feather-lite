@@ -124,7 +124,7 @@ export async function getServerJuryStats(code: string): Promise<JuryStatsRespons
 export async function getServerUserProfile(username: string): Promise<GlobalUserProfile | null> {
   try {
     const headers = await getAuthHeader();
-    const res = await fetch(`${INTERNAL_API_URL}/api/users/${encodeURIComponent(username)}`, {
+    const res = await fetch(`${INTERNAL_API_URL}/api/users/${encodeURIComponent(username)}/profile`, {
       headers,
       next: { revalidate: 15 },
     });

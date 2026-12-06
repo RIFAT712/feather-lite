@@ -230,40 +230,21 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 	}
 
 	// 1. Check if user is currently banned or timed out in this contest or globally
-	var modAction string
-	var timeoutUntilStr sql.NullString
-	var modReason string
-	checkQuery := `
-		SELECT action, timeout_until, reason
-		FROM user_chat_moderation
-		WHERE user_id = ? AND (contest_id = ? OR contest_id IS NULL)
-		ORDER BY id DESC
-		LIMIT 1
-	`
-	err = h.db.QueryRow(checkQuery, currentUser.UserID, targetContestID).Scan(&modAction, &timeoutUntilStr, &modReason)
 	if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
-		err, modAction, modReason = nil, "ban", why
+		jsonResponse(w, http.StatusForbidden, map[string]any{
+			"error":     fmt.Sprintf("You have been banned from this chat: %s", why),
+			"status":    "banned",
+			"is_banned": true,
+		})
+		return
 	}
-	if err == nil {
-		if modAction == "ban" {
-			jsonResponse(w, http.StatusForbidden, map[string]any{
-				"error":     fmt.Sprintf("You have been banned from this chat: %s", modReason),
-				"status":    "banned",
-				"is_banned": true,
-			})
-			return
-		}
-		if modAction == "timeout" && timeoutUntilStr.Valid {
-			tUntil := database.ParseFlexTime(timeoutUntilStr.String)
-			if tUntil != nil && tUntil.After(time.Now()) {
-				jsonResponse(w, http.StatusForbidden, map[string]any{
-					"error":         fmt.Sprintf("You are currently timed out from chat until %s: %s", tUntil.Format("15:04 UTC"), modReason),
-					"status":        "timed_out",
-					"timeout_until": tUntil.Format(time.RFC3339),
-				})
-				return
-			}
-		}
+	if tUntil, why := h.activeChatTimeout(currentUser.UserID, targetContestID); tUntil != nil {
+		jsonResponse(w, http.StatusForbidden, map[string]any{
+			"error":         fmt.Sprintf("You are currently timed out from chat until %s: %s", tUntil.UTC().Format("15:04 UTC"), why),
+			"status":        "timed_out",
+			"timeout_until": tUntil.Format(time.RFC3339),
+		})
+		return
 	}
 
 	// 2. Automated Content Moderation Check (go-away + localized slurs + regex doxxing)
@@ -290,7 +271,7 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 			}
 			_, _ = h.db.Exec(
 				"INSERT INTO user_chat_moderation (user_id, username, contest_id, action, timeout_until, reason, moderated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
-				currentUser.UserID, currentUser.WikiUsername, targetContestID, action, tUntil.Format(time.RFC3339), modResult.Reason, "Auto-Mod",
+				currentUser.UserID, currentUser.WikiUsername, targetContestID, action, chatTime(tUntil), modResult.Reason, "Auto-Mod",
 			)
 			h.createNotification(
 				currentUser.UserID, int64(targetContestID), nil, "chat_timeout",
@@ -310,7 +291,7 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 			tUntil := time.Now().Add(1 * time.Hour)
 			_, _ = h.db.Exec(
 				"INSERT INTO user_chat_moderation (user_id, username, contest_id, action, timeout_until, reason, moderated_by) VALUES (?, ?, ?, 'timeout', ?, ?, 'Auto-Mod')",
-				currentUser.UserID, currentUser.WikiUsername, targetContestID, tUntil.Format(time.RFC3339), modResult.Reason,
+				currentUser.UserID, currentUser.WikiUsername, targetContestID, chatTime(tUntil), modResult.Reason,
 			)
 			h.createNotification(
 				currentUser.UserID, int64(targetContestID), nil, "chat_timeout",
@@ -383,7 +364,7 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 		UserRole:       userRole,
 		Message:        trimmedMessage,
 		IsDeleted:      false,
-		CreatedAt:      time.Now().Format("2006-01-02 15:04:05"),
+		CreatedAt:      chatTime(time.Now()), // UTC, like CURRENT_TIMESTAMP
 	}
 
 	jsonResponse(w, http.StatusCreated, createdMsg)
@@ -507,9 +488,11 @@ func (h *Handler) ModerateChatUser(w http.ResponseWriter, r *http.Request) {
 	action := strings.ToLower(strings.TrimSpace(req.Action))
 	switch action {
 	case "unban", "lift_timeout":
+		// "unban" lifts a ban and a timeout; "lift_timeout" only a timeout
+		// (activeChatBan ignores it).
 		_, err = h.db.Exec(
-			"INSERT INTO user_chat_moderation (user_id, username, contest_id, action, reason, moderated_by) VALUES (?, ?, ?, 'unban', ?, ?)",
-			targetUserID, targetUsername, targetContestID, reason, currentUser.WikiUsername,
+			"INSERT INTO user_chat_moderation (user_id, username, contest_id, action, reason, moderated_by) VALUES (?, ?, ?, ?, ?, ?)",
+			targetUserID, targetUsername, targetContestID, action, reason, currentUser.WikiUsername,
 		)
 		h.createNotification(
 			int64(targetUserID), int64(targetContestID), nil, "chat_unban",
@@ -538,7 +521,7 @@ func (h *Handler) ModerateChatUser(w http.ResponseWriter, r *http.Request) {
 		tUntil := time.Now().Add(time.Duration(dur) * time.Minute)
 		_, err = h.db.Exec(
 			"INSERT INTO user_chat_moderation (user_id, username, contest_id, action, timeout_until, reason, moderated_by) VALUES (?, ?, ?, 'timeout', ?, ?, ?)",
-			targetUserID, targetUsername, targetContestID, tUntil.Format(time.RFC3339), reason, currentUser.WikiUsername,
+			targetUserID, targetUsername, targetContestID, chatTime(tUntil), reason, currentUser.WikiUsername,
 		)
 		h.createNotification(
 			int64(targetUserID), int64(targetContestID), nil, "chat_timeout",
@@ -651,20 +634,6 @@ func (h *Handler) GetMyChatStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var action string
-	var timeoutUntilStr sql.NullString
-	var reason string
-	err = h.db.QueryRow(`
-		SELECT action, timeout_until, reason
-		FROM user_chat_moderation
-		WHERE user_id = ? AND (contest_id = ? OR contest_id IS NULL)
-		ORDER BY id DESC
-		LIMIT 1
-	`, currentUser.UserID, targetContestID).Scan(&action, &timeoutUntilStr, &reason)
-	if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
-		err, action, reason = nil, "ban", why
-	}
-
 	var warningCount int
 	_ = h.db.QueryRow(
 		"SELECT COUNT(*) FROM user_chat_moderation WHERE user_id = ? AND (contest_id = ? OR contest_id IS NULL) AND action = 'warn'",
@@ -677,21 +646,16 @@ func (h *Handler) GetMyChatStatus(w http.ResponseWriter, r *http.Request) {
 		WarningCount: warningCount,
 	}
 
-	if err == nil {
-		if action == "ban" {
-			status.CanChat = false
-			status.Status = "banned"
-			status.BanReason = reason
-		} else if action == "timeout" && timeoutUntilStr.Valid {
-			tUntil := database.ParseFlexTime(timeoutUntilStr.String)
-			if tUntil != nil && tUntil.After(time.Now()) {
-				status.CanChat = false
-				status.Status = "timed_out"
-				tStr := tUntil.Format(time.RFC3339)
-				status.TimeoutUntil = &tStr
-				status.BanReason = reason
-			}
-		}
+	if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
+		status.CanChat = false
+		status.Status = "banned"
+		status.BanReason = why
+	} else if tUntil, why := h.activeChatTimeout(currentUser.UserID, targetContestID); tUntil != nil {
+		status.CanChat = false
+		status.Status = "timed_out"
+		tStr := tUntil.Format(time.RFC3339)
+		status.TimeoutUntil = &tStr
+		status.BanReason = why
 	}
 
 	jsonResponse(w, http.StatusOK, status)
@@ -710,3 +674,29 @@ func (h *Handler) activeChatBan(userID int64, contestID int) (bool, string) {
 	`, userID, contestID).Scan(&action, &reason)
 	return err == nil && action == "ban", reason
 }
+
+// activeChatTimeout returns the end of the user's running timeout in this
+// chat (or globally), or nil. Only timeout/unban/lift_timeout rows count:
+// reading the newest row of any kind let a later warning end a timeout.
+func (h *Handler) activeChatTimeout(userID int64, contestID int) (*time.Time, string) {
+	var action, reason string
+	var until sql.NullString
+	err := h.db.QueryRow(`
+		SELECT action, timeout_until, reason FROM user_chat_moderation
+		WHERE user_id = ? AND (contest_id = ? OR contest_id IS NULL) AND action IN ('timeout', 'unban', 'lift_timeout')
+		ORDER BY id DESC
+		LIMIT 1
+	`, userID, contestID).Scan(&action, &until, &reason)
+	if err != nil || action != "timeout" || !until.Valid {
+		return nil, ""
+	}
+	t := database.ParseFlexTime(until.String)
+	if t == nil || !t.After(time.Now()) {
+		return nil, ""
+	}
+	return t, reason
+}
+
+// chatTime stores a timeout end as a UTC "YYYY-MM-DD HH:MM:SS" string, which
+// both engines accept (AGENTS.md 5.N); RFC3339 "...Z" strings were stored.
+func chatTime(t time.Time) string { return t.UTC().Format("2006-01-02 15:04:05") }

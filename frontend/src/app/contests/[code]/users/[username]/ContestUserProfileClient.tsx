@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatUtcToTz } from "@/lib/time";
 import UserBadge from "@/components/users/UserBadge";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
 
@@ -31,7 +30,7 @@ export default function ContestUserProfileClient({
   username,
   initialProfile,
 }: ContestUserProfileClientProps) {
-  const { t, n } = useI18n();
+  const { t, n, formatDate } = useI18n();
 
   const [submissionsOpen, setSubmissionsOpen] = useState(true);
   const [reviewsOpen, setReviewsOpen] = useState(true);
@@ -106,9 +105,9 @@ export default function ContestUserProfileClient({
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
           <AlertTriangle className="h-6 w-6" />
         </div>
-        <h2 className="text-xl font-bold text-foreground">User Not Found</h2>
+        <h2 className="text-xl font-bold text-foreground">{t("feather-profile-not-found")}</h2>
         <p className="text-sm text-muted-foreground mt-1 mb-6">
-          The user &ldquo;{username}&rdquo; does not exist or has not participated in this contest yet.
+          {t("feather-profile-not-found-contest-desc", username)}
         </p>
         <div className="flex items-center justify-center gap-3">
           <Link href={`/contests/${code}`}>
@@ -327,7 +326,7 @@ export default function ContestUserProfileClient({
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:items-center gap-3 lg:gap-6 border-t lg:border-t-0 lg:border-l border-border/80 pt-4 lg:pt-0 lg:pl-6">
             <div className="space-y-0.5">
               <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                {profile.standing ? `#${profile.standing.rank}` : "—"}
+                {profile.standing ? `#${n(profile.standing.rank)}` : "—"}
               </div>
               <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
                 {t("feather-profile-rank")}
@@ -386,21 +385,21 @@ export default function ContestUserProfileClient({
             <div className="flex items-center gap-2">
               {totalAccepted > 0 && (
                 <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                  {totalAccepted} {t("feather-profile-stat-accepted")}
+                  {n(totalAccepted)} {t("feather-profile-stat-accepted")}
                 </Badge>
               )}
               {totalPending > 0 && (
                 <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20">
-                  {totalPending} {t("feather-profile-stat-pending")}
+                  {n(totalPending)} {t("feather-profile-stat-pending")}
                 </Badge>
               )}
               {totalRejected > 0 && (
                 <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/20">
-                  {totalRejected} {t("feather-profile-stat-rejected")}
+                  {n(totalRejected)} {t("feather-profile-stat-rejected")}
                 </Badge>
               )}
               <Badge variant="secondary" className="font-mono text-xs">
-                {profile.submissions.length}
+                {n(profile.submissions.length)}
               </Badge>
               {submissionsOpen ? (
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -416,7 +415,7 @@ export default function ContestUserProfileClient({
             {profile.submissions.length > 5 && (
               <div className="max-w-xs">
                 <Input
-                  placeholder="Filter articles..."
+                  placeholder={t("feather-profile-filter-articles")}
                   value={submissionSearch}
                   onChange={(e) => setSubmissionSearch(e.target.value)}
                   className="h-8 text-xs bg-background"
@@ -428,7 +427,7 @@ export default function ContestUserProfileClient({
               <p className="text-xs text-muted-foreground text-center py-8">
                 {profile.submissions.length === 0
                   ? t("feather-profile-no-participated")
-                  : "No submissions matching your filter."}
+                  : t("feather-profile-no-submissions-match")}
               </p>
             ) : (
               <div className="rounded-lg border border-border bg-card overflow-hidden">
@@ -550,7 +549,7 @@ export default function ContestUserProfileClient({
                               </td>
                             )}
                             <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">
-                              {formatUtcToTz(sub.submitted_at, "UTC", "MMM d, yyyy")}
+                              {formatDate(sub.submitted_at, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })}
                             </td>
                             <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               {sub.status === "rejected" ? (
@@ -667,7 +666,7 @@ export default function ContestUserProfileClient({
                     )}
                   </span>
                   <span className="text-[11px] text-muted-foreground/80 font-mono">
-                    {n(filteredSubmissions.length)} submissions
+                    {t("feather-profile-count-submissions", filteredSubmissions.length)}
                   </span>
                 </div>
               </div>
@@ -698,7 +697,7 @@ export default function ContestUserProfileClient({
 
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="font-mono text-xs">
-                  {profile.reviews.length}
+                  {n(profile.reviews.length)}
                 </Badge>
                 {reviewsOpen ? (
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -714,7 +713,7 @@ export default function ContestUserProfileClient({
               {profile.reviews.length > 5 && (
                 <div className="max-w-xs">
                   <Input
-                    placeholder="Filter evaluations..."
+                    placeholder={t("feather-profile-filter-reviews")}
                     value={reviewSearch}
                     onChange={(e) => setReviewSearch(e.target.value)}
                     className="h-8 text-xs bg-background"
@@ -724,7 +723,7 @@ export default function ContestUserProfileClient({
 
               {filteredReviews.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-8">
-                  No evaluations matching your filter.
+                  {t("feather-profile-no-reviews-match")}
                 </p>
               ) : (
                 <div className="rounded-lg border border-border bg-card overflow-hidden">
@@ -799,7 +798,7 @@ export default function ContestUserProfileClient({
                                 {rev.comment || <span className="text-muted-foreground/40">&mdash;</span>}
                               </td>
                               <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">
-                                {formatUtcToTz(rev.reviewed_at, "UTC", "MMM d, yyyy")}
+                                {formatDate(rev.reviewed_at, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })}
                               </td>
                             </tr>
                           );

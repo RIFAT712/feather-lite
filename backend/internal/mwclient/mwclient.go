@@ -197,6 +197,11 @@ func ExchangeCodeForToken(cfg *config.Config, code string) (string, string, erro
 // failure. Such a token will never work again.
 var ErrRefreshTokenRejected = errors.New("refresh token rejected")
 
+// ErrCaptchaRequired: the wiki asked for a CAPTCHA (typically when a newer
+// account creates a page). Retrying never helps; the editor must gain
+// the skipcaptcha right there (autoconfirmed/confirmed) first.
+var ErrCaptchaRequired = errors.New("mediawiki asked for a CAPTCHA: the editing account is too new on this wiki to create talk pages without one (it needs autoconfirmed or confirmed rights there)")
+
 func RefreshAccessToken(cfg *config.Config, refreshToken string) (string, string, error) {
 	if strings.TrimSpace(refreshToken) == "" {
 		return "", "", errors.New("empty refresh token")
@@ -1401,11 +1406,13 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 
 	var editRes struct {
 		Edit struct {
-			Result   string `json:"result"`
-			PageID   int    `json:"pageid"`
-			Title    string `json:"title"`
-			OldRevID int    `json:"oldrevid"`
-			NewRevID int    `json:"newrevid"`
+			Result string `json:"result"`
+			// Why a "Failure" happened: ConfirmEdit sets captcha,
+			// SpamBlacklist spamblacklist, AbuseFilter code/info.
+			Captcha       json.RawMessage `json:"captcha"`
+			SpamBlacklist string          `json:"spamblacklist"`
+			Code          string          `json:"code"`
+			Info          string          `json:"info"`
 		} `json:"edit"`
 		Error struct {
 			Code string `json:"code"`
@@ -1419,8 +1426,16 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	if editRes.Error.Code != "" {
 		return fmt.Errorf("mediawiki edit error: %s (%s)", editRes.Error.Info, editRes.Error.Code)
 	}
-	if editRes.Edit.Result != "Success" {
-		return fmt.Errorf("mediawiki edit failed with result: %s", editRes.Edit.Result)
+	if e := editRes.Edit; e.Result != "Success" {
+		switch {
+		case len(e.Captcha) > 0:
+			return ErrCaptchaRequired
+		case e.SpamBlacklist != "":
+			return fmt.Errorf("mediawiki edit failed: blocked by the spam blacklist (%s)", e.SpamBlacklist)
+		case e.Code != "" || e.Info != "":
+			return fmt.Errorf("mediawiki edit failed: %s (%s)", e.Info, e.Code)
+		}
+		return fmt.Errorf("mediawiki edit failed with result: %s", e.Result)
 	}
 
 	return nil

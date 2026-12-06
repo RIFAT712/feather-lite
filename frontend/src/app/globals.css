@@ -388,3 +388,50 @@ body,
 @utility safe-bottom-fixed {
   bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* ---- Illustrations (components/feather/illustrations.tsx). Only when motion is welcome;
+   otherwise the final frame shows. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .fx .fx-write { transform-box: fill-box; transform-origin: left center; animation: fx-write 8s ease-in-out infinite both; }
+  .fx .fx-grow { transform-box: fill-box; transform-origin: left center; animation: fx-grow 8s cubic-bezier(.2,.8,.2,1) infinite both; }
+  .fx .fx-quill { animation: fx-quill 8s ease-in-out infinite both; }
+  .fx .fx-pop { animation: fx-pop 8s ease-out infinite both; }
+  .fx .fx-draw { stroke-dasharray: 1; animation: fx-draw 8s ease-out infinite both; }
+  .fx .fx-pop-once { animation: fx-pop-once .7s .3s cubic-bezier(.3,1.5,.5,1) both; }
+  .fx .fx-draw-once { stroke-dasharray: 1; animation: fx-draw-once .5s .8s ease-out both; }
+  .fx .fx-rise { animation: fx-rise 4s ease-in-out infinite both; }
+  .fx .fx-ring { animation: fx-ring 8s linear infinite both; }
+  .fx .fx-twinkle { transform-box: fill-box; transform-origin: center; animation: fx-twinkle 3s ease-in-out infinite both; }
+  .fx .fx-float { animation: fx-float 3.2s ease-in-out infinite both; }
+  .fx .fx-hover { animation: fx-float 3s ease-in-out infinite both; }
+  .fx .fx-shadow-pulse { transform-box: fill-box; transform-origin: center; animation: fx-shadow-pulse 3s ease-in-out infinite both; }
+}
+@keyframes fx-write { 0% { transform: scaleX(0); } 8%, 86% { transform: scaleX(1); opacity: .32; } 94% { opacity: 0; } 100% { transform: scaleX(0); opacity: 0; } }
+@keyframes fx-grow { 0%, 10% { transform: scaleX(0); } 30%, 86% { transform: scaleX(1); } 94%, 100% { transform: scaleX(0); } }
+@keyframes fx-quill {
+  0.00% { transform: translate(170px, 116px); }
+  6.50% { transform: translate(320px, 116px); }
+  6.88% { transform: translate(170px, 136px); }
+  13.38% { transform: translate(298px, 136px); }
+  13.75% { transform: translate(170px, 156px); }
+  20.25% { transform: translate(312px, 156px); }
+  20.62% { transform: translate(170px, 176px); }
+  27.12% { transform: translate(266px, 176px); }
+  27.50% { transform: translate(170px, 196px); }
+  34.00% { transform: translate(306px, 196px); }
+  34.38% { transform: translate(170px, 216px); }
+  40.88% { transform: translate(240px, 216px); }
+  85% { transform: translate(240px, 236px); opacity: 1; }
+  92% { transform: translate(240px, 236px); opacity: 0; }
+  96% { transform: translate(170px, 116px); opacity: 0; }
+  100% { transform: translate(170px, 116px); opacity: 1; }
+}
+@keyframes fx-pop { 0%, 44% { transform: scale(0); } 50% { transform: scale(1.12); } 54%, 86% { transform: scale(1); } 93%, 100% { transform: scale(0); } }
+@keyframes fx-draw { 0%, 50% { stroke-dashoffset: 1; } 58%, 100% { stroke-dashoffset: 0; } }
+@keyframes fx-pop-once { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes fx-draw-once { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fx-rise { 0% { opacity: 0; transform: translateY(8px); } 12%, 78% { opacity: 1; transform: translateY(0); } 92%, 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes fx-ring { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 20; } }
+@keyframes fx-twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes fx-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes fx-shadow-pulse { 0%, 100% { transform: scaleX(1); opacity: .08; } 50% { transform: scaleX(.75); opacity: .05; } }

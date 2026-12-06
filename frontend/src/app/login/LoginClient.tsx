@@ -1,5 +1,6 @@
 "use client";
 
+import { WritingScene } from "@/components/feather/illustrations";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,7 +38,7 @@ export default function LoginClient({ returnTo }: LoginClientProps) {
   return (
     <div className="min-h-screen flex flex-col justify-between items-center px-4 py-8 bg-background selection:bg-primary/20">
       {/* Top Header Bar: Clean Back Link + Theme / Lang Controls */}
-      <div className="w-full max-w-[420px] flex items-center justify-between mb-4">
+      <div className="w-full max-w-5xl flex items-center justify-between mb-4">
         <Link
           href="/"
           className="text-xs text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1.5 cursor-pointer font-medium"
@@ -51,8 +52,13 @@ export default function LoginClient({ returnTo }: LoginClientProps) {
         </div>
       </div>
 
-      {/* Main Google/Wikipedia-style Sign-in Card */}
-      <div className="w-full max-w-[420px] my-auto">
+      {/* Illustration beside the sign-in card on wide screens */}
+      <div className="w-full max-w-5xl my-auto grid items-center gap-10 lg:grid-cols-[1fr_420px]">
+        <div className="hidden lg:flex flex-col gap-4">
+          <WritingScene className="max-w-xl" />
+          <p className="font-heading text-2xl text-foreground max-w-md">{t("feather-subtitle")}</p>
+        </div>
+      <div className="w-full max-w-[420px] mx-auto">
         <div className="rounded-2xl border border-border/80 bg-card p-8 sm:p-10 shadow-sm">
           {/* Feather Brand Icon */}
           <div className="flex justify-center mb-6">
@@ -105,6 +111,7 @@ export default function LoginClient({ returnTo }: LoginClientProps) {
             </p>
           </div>
         </div>
+      </div>
       </div>
 
       {/* Subtle Bottom Footer */}

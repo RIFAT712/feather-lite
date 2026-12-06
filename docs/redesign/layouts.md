@@ -57,6 +57,13 @@ the rest go into a "⋯ More" menu. Tab bars scroll sideways. Tables become card
 **States use shared pieces:** loading = skeleton of the same layout; empty, not
 found and access denied = `EmptyState` with one way forward.
 
+**Illustrations** (`components/feather/illustrations.tsx`, original, animated SVG in
+palette colours, still for reduced motion): `WritingScene` on login (done) and as an
+optional intro for logged-out visitors; `EmptyScene` in empty states (Home no-results
+done; submit "nothing to submit", contest not found); `DoneScene` for "queue is clear"
+in the review console and "all judged" on the jury hub. Not on working screens
+(tables, forms, the review flow itself). Never copy another tool's art.
+
 **Dates:** always `DateRange` / `formatDate` in the contest's wiki time zone.
 **Numbers:** `n()`, tabular figures, never monospace.
 

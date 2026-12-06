@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import { EmptyState } from "@/components/feather/ui";
+import { EmptyScene } from "@/components/feather/illustrations";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchContests, Contest, PlatformOverview } from "@/lib/api";
@@ -900,17 +902,17 @@ export default function HomeClient({ initialContests, initialOverview }: HomeCli
           })}
         </div>
       ) : (
-        /* Empty State */
-        <div className="p-8 text-center border border-dashed rounded-lg bg-muted/10 mt-5">
-          <Search className="mx-auto h-6 w-6 text-muted-foreground mb-2" />
-          <h2 className="font-semibold text-sm text-foreground">{t("feather-home-search-empty-title")}</h2>
-          <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-            {t("feather-home-search-empty-desc", searchQuery || statusFilter)}
-          </p>
-          <Button variant="outline" size="sm" className="mt-3 text-xs cursor-pointer" onClick={resetFilters}>
-            {t("feather-home-clear-filters")}
-          </Button>
-        </div>
+        <EmptyState
+          className="mt-5"
+          illustration={<EmptyScene />}
+          title={t("feather-home-search-empty-title")}
+          description={t("feather-home-search-empty-desc", searchQuery || statusFilter)}
+          action={
+            <Button variant="outline" size="sm" onClick={resetFilters}>
+              {t("feather-home-clear-filters")}
+            </Button>
+          }
+        />
       )}
     </div>
   );

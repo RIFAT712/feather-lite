@@ -108,12 +108,14 @@ export function StatCard({
 
 export function EmptyState({
   icon: Icon,
+  illustration,
   title,
   description,
   action,
   className,
 }: {
   icon?: LucideIcon;
+  illustration?: React.ReactNode; // a scene from ./illustrations, shown instead of the icon
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -121,7 +123,8 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center", className)}>
-      {Icon && <Icon className="size-8 text-muted-foreground" aria-hidden="true" />}
+      {illustration && <div className="mb-2 w-48">{illustration}</div>}
+      {!illustration && Icon && <Icon className="size-8 text-muted-foreground" aria-hidden="true" />}
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-2">{action}</div>}

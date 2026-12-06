@@ -5,6 +5,34 @@ Applies to every UI route. Colours, fonts and the shared components (`StatusBadg
 `DateRange`, `PageHeader`, `StatCard`, `EmptyState`, `ProgressBar` in
 `src/components/feather/ui.tsx`) are already built; this file decides where things go.
 
+## 0. What newer tools do (checked 6 Dec 2026)
+
+Inner pages screenshotted at 1440 and 390px: **Zury** (zury.toolforge.org, event
+pages `/wam/2026/bn`, `/submissions`, `/statistics`), **ProofSource**
+(proofsource.toolforge.org, Wikisource contests, 2026), **WikiEval**
+(wikicontest.toolforge.org, 2026; contest pages need login, landing page only),
+WMF **Collaboration list** (Special:AllEvents, Codex). CampWiz needs a login.
+
+Taken into this plan:
+- **Zury:** one event header (breadcrumb, title, status with countdown
+  "Active · 10 days left", dates/type/wiki on one line, primary button + `⋯`), then
+  one row of tabs: About · Submissions · Results · People · Statistics. On About,
+  the rules sit in a sidebar next to the description and timeline. Status cards on
+  Submissions double as filters (All / Accepted / Rejected / Pending + % reviewed).
+  Mobile: full-width Submit + `⋯`, tabs scroll sideways.
+- **ProofSource:** status tabs on the list show counts ("Active 9"); a central
+  (multi-project) contest is one row that expands to its editions; the contest
+  header has one progress line ("282 of 1,222 pages proofread · 23%").
+- **Collaboration list:** events grouped as Ongoing / Upcoming, then by month.
+
+Avoided:
+- Zury's look. Feather's current "Platform pulse" copies Zury's home stats block
+  (same items, icon circles, sparkline); it goes. No illustrations or hero banners
+  (WikiEval, Zury home): Feather opens on the contest list.
+- Heavy coloured top bars and big gradient heroes (ProofSource, WikiEval).
+- Note: WikiEval and ProofSource both use #006699, the same blue as Feather's
+  default "Wikimedia" palette. Paper and ink / Field notes do not share it.
+
 ## 1. Rules for every page
 
 **Three page widths, nothing else**
@@ -39,15 +67,19 @@ so moving between them feels like one place:
 
 ```
 Contests › Wiki Loves Children 2026 (campaign) › Bengali Wikipedia edition   ← breadcrumb
-● Active   Bengali Wikipedia   13 Oct – 13 Dec 2026
 Bengali Wiktionary Article Drive 2026                    [Submit articles] [Share] [⋯]
-Overview   Statistics   Chat   Jury hub*   Settings*                      ← route tabs
+● Active · 8 days left   13 Oct – 13 Dec 2026   Bengali Wiktionary   Writing contest
+12,481 of 48,976 judged · 25% ━━━━━━━━━──────────────────────            ← one progress line
+About  Submissions  Standings  People  Statistics  Chat  Jury hub*  Settings*   ← one tab row
 ──────────────────────────────────────────────────────────────────────────────────────
 (page content)
 ```
 
-- Route tabs are real links (`/contests/x`, `/stats`, `/chat`, `/jury`, `/settings`);
-  `*` = only juries/organizers (Jury hub) or organizers/admins (Settings).
+- One tab row for everything. About, Submissions, Standings and People live on
+  `/contests/x` and switch with `?tab=` (shareable links, no page split needed);
+  Statistics, Chat, Jury hub and Settings are their existing routes. `*` = only
+  juries/organizers (Jury hub) or organizers/admins (Settings). Campaigns add
+  **Communities** before About.
 - Primary button by role: participant → **Submit articles**; jury → **Open review queue**;
   ended contest → none (standings are the point). Share opens the existing share dialog.
 - `⋯` holds the rest: Export results, Copy link, Delete (organizers).
@@ -62,8 +94,8 @@ Overview   Statistics   Chat   Jury hub*   Settings*                      ← ro
 ```
 Contests  (6)                                                       ← no button: navbar has Create
 Coordinate, submit and judge writing drives across Wikimedia projects.
-┌ 20.9M words accepted │ 12,489 articles │ 56 contributors │ 6 wikis │ ▂▃▅▆▇ last 30 days ┐
-[Search contests…........]  Active | Upcoming | Ended | All    Format ▾  Project ▾  Language ▾
+20.9M words accepted · 12,489 articles · 56 contributors · 6 wikis      ← one quiet text line
+Active 5 | Upcoming 0 | Ended 3 | All 8      [Search contests…]  Format ▾  Project ▾  Language ▾
 ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
 │● Active  13 Oct–13 Dec        │  status + DateRange
 │Contest title (serif)          │
@@ -73,27 +105,36 @@ Coordinate, submit and judge writing drives across Wikimedia projects.
 │[View contest]  Submit  Review*│  1 primary, text buttons
 └──────────────┘ ...                                    3 / 2 / 1 columns
 ```
-- Platform pulse becomes one flat stat row (no pastel icon circles, no collapse);
-  "this month" numbers go into the sparkline tooltip.
+- Platform pulse (a copy of Zury's home block) becomes one line of text; the monthly
+  figures and sparkline move to the platform statistics, not the home page.
+- Status tabs show counts. A campaign card has "4 communities ▾" which expands its
+  editions in place (ProofSource pattern) instead of linking away.
 - Card drops the icon-only leaderboard/jury buttons; "Review" text button only for juries.
 - Countdown uses a server-provided `now` (fixes the hydration warning).
 - Empty result → `EmptyState` with "Clear filters" (and "Create contest" when there are none at all).
 
-### `/contests/[code]` Overview, single-wiki contest
+### `/contests/[code]` single-wiki contest
 ```
 [contest shell]
-┌ Submitted 48,976 │ Accepted 12,481 │ Pending 36,495 │ Participants 56 ┐  StatCard row
-Judging progress ━━━━━━━━━━━━━━━━━━━━──────── 25% judged   (accepted/rejected/pending legend)
-Standings | Submissions | Rules | People
-──────────────────────────────────────────
-(tab content)
+About (default before the contest starts; Standings is the default once it runs)
+┌ Description, "On-wiki page ↗"       ┐ ┌ Rules (sidebar) ─────────┐
+│ Timeline: start ● ──────── ○ end    │ │ Who can take part        │
+│ How to take part (3 steps)          │ │ ≥ 300 words · ≥ 3,000 B  │
+└─────────────────────────────────────┘ │ created in the window …  │
+                                        └──────────────────────────┘   sidebar drops below on mobile
+Submissions
+┌ All 48,976 │ Accepted 12,481 │ Rejected 1,020 │ Pending 35,475 │ ◔ 25% reviewed ┐  ← cards are the filter
+[Search title or user…]                     By participant | All   Words | Articles
+(virtualized table, keyset Load more)
 ```
 - **Standings**: table (rank, user, accepted, words, bytes) with the Export button in
   the tab's own header row. Mobile: card list.
-- **Submissions**: search + status chips + list/grouped toggle on one toolbar row;
+- **Submissions**: status cards (filter) + search + by-participant/all toggle;
   virtualized table, keyset "Load more" unchanged.
-- **Rules**: one compact definition list (min words, bytes, refs, creator, creation
-  window, namespace, redirects, talk template) instead of a grid of cards.
+- **Rules** become the About sidebar: one compact list (min words, bytes, refs,
+  creator, creation window, namespace, redirects, talk template) instead of a tab of cards.
+- The separate KPI strip and "Judging progress" card go: the shell's progress line
+  and the Submissions status cards carry those numbers.
 - **People**: organizers, juries with their workload table + export, and per-community
   panels for campaigns.
 - Description, organizer/jury rosters and the timeline move out of the header:

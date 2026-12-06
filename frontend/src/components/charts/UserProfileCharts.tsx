@@ -26,7 +26,7 @@ interface UserProfileChartsProps {
 }
 
 export default function UserProfileCharts({ profile }: UserProfileChartsProps) {
-  const { t, n } = useI18n();
+  const { t, n, convertDigits } = useI18n();
 
   const contestData = useMemo(() => {
     return profile.participated_contests
@@ -75,10 +75,12 @@ export default function UserProfileCharts({ profile }: UserProfileChartsProps) {
       }
     }
 
+    // label: the month in the locale's digits, for the axis and the tooltip.
     return Array.from(byMonth.values())
       .sort((a, b) => a.month.localeCompare(b.month))
-      .slice(-12);
-  }, [profile.participated_contests, profile.judged_contests]);
+      .slice(-12)
+      .map((item) => ({ ...item, label: convertDigits(item.month) }));
+  }, [profile.participated_contests, profile.judged_contests, convertDigits]);
 
   if (contestData.length === 0 && monthlyData.length === 0) {
     return null;
@@ -182,7 +184,7 @@ export default function UserProfileCharts({ profile }: UserProfileChartsProps) {
                 <BarChart data={monthlyData} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border/50" />
                   <XAxis
-                    dataKey="month"
+                    dataKey="label"
                     tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                     axisLine={false}
                     tickLine={false}

@@ -76,7 +76,7 @@ export default function CommunityChatPanel({
   currentUsername,
   contestRoles,
 }: CommunityChatPanelProps) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDate, n } = useI18n();
   const queryClient = useQueryClient();
   const pathname = usePathname();
   const isStandaloneChatPage = pathname?.endsWith("/chat");
@@ -518,7 +518,7 @@ export default function CommunityChatPanel({
                   <Info className="h-2.5 w-2.5 shrink-0" />
                   <span>{t("feather-chat-rules-hint")}</span>
                 </span>
-                <span className="shrink-0 ml-2 font-mono">{messageText.length}/1000</span>
+                <span className="shrink-0 ml-2 font-mono">{n(messageText.length)}/{n(1000)}</span>
               </div>
             </form>
           )}

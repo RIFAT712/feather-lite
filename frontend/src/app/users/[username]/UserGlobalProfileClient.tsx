@@ -83,9 +83,9 @@ export default function UserGlobalProfileClient({
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
           <AlertTriangle className="h-6 w-6" />
         </div>
-        <h2 className="text-xl font-bold text-foreground">User Not Found</h2>
+        <h2 className="text-xl font-bold text-foreground">{t("feather-profile-not-found")}</h2>
         <p className="text-sm text-muted-foreground mt-1 mb-6">
-          The user &ldquo;{username}&rdquo; does not exist or has not contributed to any Feather contests yet.
+          {t("feather-profile-not-found-desc", username)}
         </p>
         <Link href="/">
           <Button variant="outline" size="sm">
@@ -228,7 +228,7 @@ export default function UserGlobalProfileClient({
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="secondary" className="font-mono text-xs">
-                {profile.participated_contests.length}
+                {n(profile.participated_contests.length)}
               </Badge>
               {participatedOpen ? (
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -277,22 +277,22 @@ export default function UserGlobalProfileClient({
                         <div className="flex items-center gap-2 flex-wrap shrink-0">
                           {acceptedCount > 0 && (
                             <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                              {acceptedCount} accepted
+                              {t("feather-profile-count-accepted", acceptedCount)}
                             </Badge>
                           )}
                           {pendingCount > 0 && (
                             <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20">
-                              {pendingCount} pending
+                              {t("feather-profile-count-pending", pendingCount)}
                             </Badge>
                           )}
                           {rejectedCount > 0 && (
                             <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/20">
-                              {rejectedCount} rejected
+                              {t("feather-profile-count-rejected", rejectedCount)}
                             </Badge>
                           )}
 
                           <Badge variant="secondary" className="font-mono text-[11px]">
-                            {contest.articles.length} total
+                            {t("feather-profile-count-total", contest.articles.length)}
                           </Badge>
 
                           {isExpanded ? (
@@ -421,7 +421,7 @@ export default function UserGlobalProfileClient({
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="font-mono text-xs">
-                  {profile.judged_contests.length}
+                  {n(profile.judged_contests.length)}
                 </Badge>
                 {judgedOpen ? (
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -457,23 +457,23 @@ export default function UserGlobalProfileClient({
                             {contest.code}
                           </span>
                           <Badge variant="outline" className="text-[10px] uppercase font-bold py-0 h-4.5 border-primary/30 text-primary">
-                            {contest.role_in_contest}
+                            {contest.role_in_contest === "owner" ? t("feather-profile-role-creator") : contest.role_in_contest === "organizer" ? t("feather-role-organizer") : contest.role_in_contest === "jury" ? t("feather-role-jury") : contest.role_in_contest}
                           </Badge>
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap shrink-0">
                           {contest.stats?.accepted > 0 && (
                             <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                              {contest.stats.accepted} accepted
+                              {t("feather-profile-count-accepted", contest.stats.accepted)}
                             </Badge>
                           )}
                           {contest.stats?.rejected > 0 && (
                             <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/20">
-                              {contest.stats.rejected} rejected
+                              {t("feather-profile-count-rejected", contest.stats.rejected)}
                             </Badge>
                           )}
                           <Badge variant="secondary" className="font-mono text-[11px]">
-                            {contest.reviews.length} reviews
+                            {t("feather-profile-count-reviews", contest.reviews.length)}
                           </Badge>
 
                           {isExpanded ? (

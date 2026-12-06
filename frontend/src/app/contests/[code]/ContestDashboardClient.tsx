@@ -2222,19 +2222,19 @@ export default function ContestDashboardClient({
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
                 <span className="text-muted-foreground">{t("feather-contest-filter-accepted")}:</span>
                 <span className="font-semibold text-foreground font-mono">{n(judgingProgress.accepted)}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">({Math.round(judgingProgress.acceptedPct)}%)</span>
+                <span className="text-[10px] text-muted-foreground font-mono">({n(Math.round(judgingProgress.acceptedPct))}%)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
                 <span className="text-muted-foreground">{t("feather-contest-filter-rejected")}:</span>
                 <span className="font-semibold text-foreground font-mono">{n(judgingProgress.rejected)}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">({Math.round(judgingProgress.rejectedPct)}%)</span>
+                <span className="text-[10px] text-muted-foreground font-mono">({n(Math.round(judgingProgress.rejectedPct))}%)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-amber-400 dark:bg-amber-500 shrink-0" />
                 <span className="text-muted-foreground">{t("feather-contest-filter-pending")}:</span>
                 <span className="font-semibold text-foreground font-mono">{n(judgingProgress.pending)}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">({Math.round(judgingProgress.pendingPct)}%)</span>
+                <span className="text-[10px] text-muted-foreground font-mono">({n(Math.round(judgingProgress.pendingPct))}%)</span>
               </div>
             </div>
           </CardContent>
@@ -2283,7 +2283,7 @@ export default function ContestDashboardClient({
                   <Layers className="h-3.5 w-3.5" />
                   <span>{t("feather-campaign-tab-communities")}</span>
                   <span className="ml-1 px-1.5 py-0.2 rounded-xs bg-muted text-[10px] font-mono">
-                    {contest.sub_contest_count || contest.sub_contests?.length || 0}
+                    {n(contest.sub_contest_count || contest.sub_contests?.length || 0)}
                   </span>
                 </TabsTrigger>
               )}
@@ -2296,7 +2296,7 @@ export default function ContestDashboardClient({
                 <span>{contest.is_umbrella ? t("feather-campaign-tab-submissions") : t("feather-contest-tab-submissions")}</span>
                 {contest.total_articles ? (
                   <span className="ml-1 px-1.5 py-0.2 rounded-xs bg-muted text-[10px] font-mono">
-                    {contest.total_articles}
+                    {n(contest.total_articles ?? 0)}
                   </span>
                 ) : null}
               </TabsTrigger>
@@ -2311,7 +2311,7 @@ export default function ContestDashboardClient({
                 <span>{contest.is_umbrella ? t("feather-campaign-tab-organizers") : t("feather-contest-tab-juries")}</span>
                 {contest.juries && contest.juries.length > 0 ? (
                   <span className="ml-1 px-1.5 py-0.2 rounded-xs bg-muted text-[10px] font-mono">
-                    {contest.juries.length}
+                    {n(contest.juries.length)}
                   </span>
                 ) : null}
               </TabsTrigger>
@@ -3304,17 +3304,17 @@ export default function ContestDashboardClient({
                               {s.rank === 1 ? (
                                 <span className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30 shadow-2xs">
                                   <Medal className="h-3.5 w-3.5 fill-amber-500/80 text-amber-600 dark:text-amber-400" />
-                                  <span>1st</span>
+                                  <span>{t("feather-standings-rank-1st")}</span>
                                 </span>
                               ) : s.rank === 2 ? (
                                 <span className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-300 dark:border-slate-700 shadow-2xs">
                                   <Medal className="h-3.5 w-3.5 fill-slate-400 text-slate-500" />
-                                  <span>2nd</span>
+                                  <span>{t("feather-standings-rank-2nd")}</span>
                                 </span>
                               ) : s.rank === 3 ? (
                                 <span className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md bg-amber-700/10 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 font-bold text-xs border border-amber-700/25 shadow-2xs">
                                   <Medal className="h-3.5 w-3.5 fill-amber-700/60 text-amber-700 dark:text-amber-400" />
-                                  <span>3rd</span>
+                                  <span>{t("feather-standings-rank-3rd")}</span>
                                 </span>
                               ) : (
                                 <span className="text-muted-foreground font-mono text-xs">#{n(s.rank)}</span>
@@ -3384,17 +3384,17 @@ export default function ContestDashboardClient({
                             {s.rank === 1 ? (
                               <span className="inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30 shrink-0">
                                 <Medal className="h-3.5 w-3.5 fill-amber-500/80 text-amber-600 dark:text-amber-400" />
-                                <span>1st</span>
+                                <span>{t("feather-standings-rank-1st")}</span>
                               </span>
                             ) : s.rank === 2 ? (
                               <span className="inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-300 dark:border-slate-700 shrink-0">
                                 <Medal className="h-3.5 w-3.5 fill-slate-400 text-slate-500" />
-                                <span>2nd</span>
+                                <span>{t("feather-standings-rank-2nd")}</span>
                               </span>
                             ) : s.rank === 3 ? (
                               <span className="inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md bg-amber-700/10 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 font-bold text-xs border border-amber-700/25 shrink-0">
                                 <Medal className="h-3.5 w-3.5 fill-amber-700/60 text-amber-700 dark:text-amber-400" />
-                                <span>3rd</span>
+                                <span>{t("feather-standings-rank-3rd")}</span>
                               </span>
                             ) : (
                               <span className="inline-flex items-center justify-center h-6 w-6 rounded-md bg-muted/50 text-muted-foreground font-mono text-xs shrink-0">
@@ -3702,7 +3702,7 @@ export default function ContestDashboardClient({
                                         <span>{n(sub.accepted)}</span>
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/40 font-mono">0</span>
+                                      <span className="text-muted-foreground/40 font-mono">{n(0)}</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right text-xs">
@@ -3712,7 +3712,7 @@ export default function ContestDashboardClient({
                                         <span>{n(sub.pending)}</span>
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/40 font-mono">0</span>
+                                      <span className="text-muted-foreground/40 font-mono">{n(0)}</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right text-xs">
@@ -3722,7 +3722,7 @@ export default function ContestDashboardClient({
                                         <span>{n(sub.rejected)}</span>
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/40 font-mono">0</span>
+                                      <span className="text-muted-foreground/40 font-mono">{n(0)}</span>
                                     )}
                                   </TableCell>
                                   {showWords && (

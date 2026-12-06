@@ -262,7 +262,9 @@ func (w *TalkQueueWorker) processNextJob() {
 	// caused the job (q.requested_by_id: the participant submitting
 	// their own article, or the organizer who submitted on someone's
 	// behalf / enqueued it). Jobs created before requested_by_id
-	// existed fall back to the submitter. Never any other user's token.
+	// existed fall back to the submitter. If that user has no usable
+	// session, the platform owner (OWNER_USERNAME) edits instead; never
+	// any other user.
 	// The submitter's username fills $USER/$SUBMITTER placeholders.
 	row := w.db.QueryRow(`
 		SELECT q.id, q.contest_id, q.article_id, q.title, q.attempts,
@@ -339,8 +341,16 @@ func (w *TalkQueueWorker) processNextJob() {
 		}
 	}
 
-	// If the editor's token is missing or still expired (no valid
-	// refresh token), hold the job — never edit as someone else.
+	// Editor never logged in again (or never authorized): edit as the
+	// platform owner (OWNER_USERNAME) instead, so jobs do not wait forever.
+	if (oauthToken == "" || mwclient.IsTokenExpired(oauthToken)) && w.cfg != nil && w.cfg.OwnerUsername != "" {
+		if id, access, refresh, name, ok := w.ownerToken(); ok && id != editorUserID {
+			log.Printf("[TalkQueueWorker] %s has no usable Wikimedia session; editing %s as the owner %s", editorUsername, title, name)
+			editorUserID, oauthToken, refreshToken, editorUsername = id, access, refresh, name
+		}
+	}
+
+	// If neither the editor's nor the owner's token is usable, hold the job.
 	// After maxAuthHolds holds, mark it failed so it stops looping
 	// forever in 'queued' and shows up in the Talk Queue Monitor;
 	// a failed job can be retried after the user logs in again.
@@ -515,6 +525,25 @@ func authExpiredError(username string) string {
 // token is cleared, so the user shows as needing to log in again
 // instead of every job being held forever behind a token that can
 // never work.
+// ownerToken returns the platform owner's usable OAuth token, refreshing it
+// if it has expired.
+func (w *TalkQueueWorker) ownerToken() (id int64, access, refresh, name string, ok bool) {
+	err := w.db.QueryRow(`SELECT id, COALESCE(oauth_access_token, ''), COALESCE(oauth_refresh_token, ''), wiki_username
+		FROM users WHERE LOWER(wiki_username) = LOWER(?)`, w.cfg.OwnerUsername).Scan(&id, &access, &refresh, &name)
+	if err != nil || access == "" {
+		return 0, "", "", "", false
+	}
+	if mwclient.IsTokenExpired(access) {
+		if refresh == "" {
+			return 0, "", "", "", false
+		}
+		if access, refresh, ok = w.refreshUserToken(id, refresh); !ok {
+			return 0, "", "", "", false
+		}
+	}
+	return id, access, refresh, name, true
+}
+
 func (w *TalkQueueWorker) refreshUserToken(userID int64, refreshToken string) (string, string, bool) {
 	newAccess, newRefresh, err := mwclient.RefreshAccessToken(w.cfg, refreshToken)
 	if err != nil {

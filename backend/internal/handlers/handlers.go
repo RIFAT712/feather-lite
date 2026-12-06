@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -617,6 +618,11 @@ func (h *Handler) CreateContest(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	startDate := parseFlexibleDate(req.StartDate, wikiTZ, now)
 	endDate := parseFlexibleDate(req.EndDate, wikiTZ, now.Add(30*24*time.Hour))
+	// Community editions created below share these dates.
+	if endDate.Before(startDate) {
+		jsonError(w, http.StatusBadRequest, "End date cannot be earlier than start date")
+		return
+	}
 
 	tx, err := h.db.Begin()
 	if err != nil {
@@ -875,7 +881,7 @@ func (h *Handler) ListContests(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := `
-		SELECT c.id, c.code, c.name, c.description, c.wiki_dbname, c.wiki_url, c.wiki_lang, COALESCE(c.onwiki_page_url, '') as onwiki_page_url,
+		SELECT c.id, c.code, c.name, c.description, c.wiki_dbname, c.wiki_url, c.wiki_lang, COALESCE(c.wiki_tz, 'UTC') as wiki_tz, COALESCE(c.onwiki_page_url, '') as onwiki_page_url,
 		       c.start_date, c.end_date, c.status, c.is_draft,
 		       COALESCE(c.is_umbrella, 0) as is_umbrella,
 		       c.parent_contest_id,
@@ -920,7 +926,7 @@ func (h *Handler) ListContests(w http.ResponseWriter, r *http.Request) {
 		var juryNames string
 		var isUmbrellaInt int
 		err := rows.Scan(
-			&c.ID, &c.Code, &c.Name, &c.Description, &c.WikiDbName, &c.WikiURL, &c.WikiLang, &c.OnwikiPageURL,
+			&c.ID, &c.Code, &c.Name, &c.Description, &c.WikiDbName, &c.WikiURL, &c.WikiLang, &c.WikiTZ, &c.OnwikiPageURL,
 			&c.StartDate, &c.EndDate, &c.Status, &c.IsDraft,
 			&isUmbrellaInt, &c.ParentContestID, &c.SubContestCount,
 			&c.TotalArticles, &c.AcceptedArticles, &c.TotalJuries, &juryNames,
@@ -1176,20 +1182,22 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status := strings.ToLower(strings.TrimSpace(req.Status))
-	if status != "active" && status != "ended" && status != "draft" {
-		status = "active"
-	}
-	// Only platform admins decide approval: an organizer saving the
-	// settings of a contest that is awaiting approval (or was rejected)
-	// must not make it live. This used to coerce it to "active".
+	// Approval is decided only by ApproveContest/RejectContest: saving the
+	// settings of a contest that is awaiting approval (or was rejected) keeps
+	// that status, even for an admin, and an unknown status keeps the current
+	// one. Both used to be coerced to "active".
 	var currentStatus string
-	_ = h.db.QueryRow("SELECT status FROM contests WHERE id = ?", contestID).Scan(&currentStatus)
+	if err := h.db.QueryRow("SELECT status FROM contests WHERE id = ?", contestID).Scan(&currentStatus); err != nil {
+		jsonError(w, http.StatusInternalServerError, "Database query error")
+		return
+	}
 	if currentStatus == "deleted" {
 		// Saving settings must never undo a soft delete; only restore does.
 		jsonError(w, http.StatusConflict, "This contest is deleted. Restore it before changing its settings.")
 		return
 	}
-	if (currentStatus == "pending_approval" || currentStatus == "rejected") && !h.isPlatformAdminOrOwner(currentUser) {
+	if currentStatus == "pending_approval" || currentStatus == "rejected" ||
+		(status != "active" && status != "ended" && status != "draft") {
 		status = currentStatus
 	}
 
@@ -1324,7 +1332,9 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 	// Sync child competitions when mode is umbrella or switched back to standard
 	if isUmbrellaBool {
 		if req.ExistingContestCodes != nil {
-			_, _ = tx.Exec("UPDATE contests SET parent_contest_id = NULL WHERE parent_contest_id = ?", contestID)
+			// Soft-deleted editions are not in the settings list; keep them
+			// linked so a restore brings them back into the campaign.
+			_, _ = tx.Exec("UPDATE contests SET parent_contest_id = NULL WHERE parent_contest_id = ? AND status != 'deleted'", contestID)
 			seenCodes := make(map[string]bool)
 			for _, rawCode := range req.ExistingContestCodes {
 				cCode := strings.TrimSpace(rawCode)
@@ -1390,10 +1400,11 @@ func (h *Handler) CreateSubContest(w http.ResponseWriter, r *http.Request) {
 	var parentName, parentTZ string
 	var parentStart, parentEnd time.Time
 	var isUmbrella int
+	var parentStatus string
 	err := h.db.QueryRow(`
-		SELECT id, name, wiki_tz, start_date, end_date, is_umbrella 
+		SELECT id, name, wiki_tz, start_date, end_date, is_umbrella, status
 		FROM contests WHERE code = ?
-	`, parentCode).Scan(&parentID, &parentName, &parentTZ, &parentStart, &parentEnd, &isUmbrella)
+	`, parentCode).Scan(&parentID, &parentName, &parentTZ, &parentStart, &parentEnd, &isUmbrella, &parentStatus)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "Parent campaign not found")
 		return
@@ -1457,6 +1468,13 @@ func (h *Handler) CreateSubContest(w http.ResponseWriter, r *http.Request) {
 		createdByID = &currentUser.UserID
 	}
 
+	// An edition of a campaign that awaits approval awaits it too
+	// (ApproveContest cascades to the editions).
+	subStatus := "active"
+	if parentStatus == "pending_approval" {
+		subStatus = "pending_approval"
+	}
+
 	tx, err := h.db.Begin()
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to begin transaction")
@@ -1473,14 +1491,14 @@ func (h *Handler) CreateSubContest(w http.ResponseWriter, r *http.Request) {
 			add_talk_template, talk_template_name, is_umbrella, parent_contest_id, created_by_id
 		) VALUES (
 			?, ?, '', ?, ?, ?, ?,
-			?, ?, 'active', 0,
+			?, ?, ?, 0,
 			?, 1, 1, 1, 1,
 			?, ?, ?, 0, 0,
 			?, ?, 0, ?, ?
 		)
 	`,
 		subCode, name, wikiDbName, wikiURL, wikiLang, wikiTZ,
-		parentStart, parentEnd,
+		parentStart, parentEnd, subStatus,
 		mustBeCreator,
 		req.MinBytes, req.MinWords, req.MinRefs,
 		addTalkTemplate, talkTemplate, parentID, createdByID,
@@ -2049,7 +2067,8 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 		       rule_must_be_creator, rule_no_redirect, COALESCE(rule_no_disambig, 1), rule_created_in_window,
 		       custom_creation_start_date, custom_creation_end_date, start_date, end_date,
 		       COALESCE(distribute_jury_queue, 0),
-		       COALESCE(add_talk_template, 0), COALESCE(talk_template_name, '')
+		       COALESCE(add_talk_template, 0), COALESCE(talk_template_name, ''),
+		       COALESCE(is_umbrella, 0)
 		FROM contests WHERE code = ?
 	`, code).Scan(
 		&contest.ID, &contest.Name, &contest.Status, &contest.WikiURL, &contest.MinBytes,
@@ -2061,6 +2080,7 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 		// always false here and no submission ever queued a talk page
 		// edit: only the organizer's "enqueue missing" button did.
 		&contest.AddTalkTemplate, &contest.TalkTemplateName,
+		&contest.IsUmbrella,
 	)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "Contest not found")
@@ -2120,6 +2140,11 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 	// may still add entries (e.g. to fix a missed submission).
 	if contest.Status == "deleted" {
 		jsonError(w, http.StatusNotFound, "Contest not found")
+		return
+	}
+	// A campaign has no wiki of its own: entries belong to an edition.
+	if contest.IsUmbrella {
+		jsonError(w, http.StatusBadRequest, "This is a multi-community campaign. Submit articles to one of its community editions instead.")
 		return
 	}
 	if now := time.Now(); (now.Before(contest.StartDate) || now.After(contest.EndDate)) &&
@@ -2712,13 +2737,17 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 
 	// Handle Undo / rollback to pending
 	if req.Status == "pending" {
-		if err := h.undoReviewDecision(articleID, reviewerID, false); err != nil {
+		status, err := h.undoReviewDecision(articleID, reviewerID, false)
+		if errors.Is(err, errNothingToUndo) {
+			jsonError(w, http.StatusConflict, "You have no decision on this article to undo")
+			return
+		} else if err != nil {
 			jsonError(w, http.StatusInternalServerError, "Failed to undo the decision")
 			return
 		}
 		jsonResponse(w, http.StatusOK, map[string]string{
 			"message":  "Decision undone successfully",
-			"status":   "pending",
+			"status":   status,
 			"reviewer": reviewer,
 		})
 		return
@@ -2735,6 +2764,8 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 
 	err = upsertReview(h.db, articleID, reviewerID, req.Status, req.Comment)
 	if err != nil {
+		// Don't leave the article locked for 5 minutes after a failure.
+		_, _ = h.db.Exec("UPDATE articles SET locked_until = NULL, locked_by_id = NULL WHERE id = ? AND locked_by_id = ?", articleID, reviewerID)
 		jsonError(w, http.StatusInternalServerError, "Failed to record review")
 		return
 	}
@@ -2985,7 +3016,11 @@ func (h *Handler) UndoReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.undoReviewDecision(articleID, currentUser.UserID, currentUser.Role == "owner"); err != nil {
+	status, err := h.undoReviewDecision(articleID, currentUser.UserID, currentUser.Role == "owner")
+	if errors.Is(err, errNothingToUndo) {
+		jsonError(w, http.StatusConflict, "You have no decision on this article to undo")
+		return
+	} else if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to undo the decision")
 		return
 	}
@@ -2993,7 +3028,7 @@ func (h *Handler) UndoReview(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, map[string]any{
 		"success": true,
 		"message": "Decision undone successfully",
-		"status":  "pending",
+		"status":  status,
 		"article": title,
 	})
 }
@@ -3120,19 +3155,28 @@ func (h *Handler) BulkReview(w http.ResponseWriter, r *http.Request) {
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": fmt.Sprintf("Article is currently being judged by %s", lockedByUsername.String)})
 			continue
 		}
-		if locked, err := tryLockArticle(tx, articleID, currentUser.UserID); err != nil || !locked {
+		if locked, err := tryLockArticle(tx, articleID, currentUser.UserID); err != nil {
+			log.Printf("[BulkReview] Locking article %d failed: %v", articleID, err)
+			failed = append(failed, map[string]any{"article_id": articleID, "detail": "Database error while locking the article"})
+			continue
+		} else if !locked {
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": "Article is being judged by another jury, or its contest is closed"})
 			continue
+		}
+		releaseLock := func() {
+			_, _ = tx.Exec("UPDATE articles SET locked_until = NULL, locked_by_id = NULL WHERE id = ? AND locked_by_id = ?", articleID, currentUser.UserID)
 		}
 
 		err = upsertReview(tx, articleID, currentUser.UserID, req.Status, req.Comment)
 		if err != nil {
+			releaseLock()
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": err.Error()})
 			continue
 		}
 
 		_, err = tx.Exec("UPDATE articles SET status = ?, locked_until = NULL, locked_by_id = NULL, re_review_requested = 0, re_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?", req.Status, articleID)
 		if err != nil {
+			releaseLock()
 			failed = append(failed, map[string]any{"article_id": articleID, "detail": err.Error()})
 			continue
 		}
@@ -3318,7 +3362,9 @@ func (h *Handler) GetJuryStats(w http.ResponseWriter, r *http.Request) {
 	revMap := make(map[int64]reviewStat)
 	if revRows, err := h.db.Query(`
 		SELECT r.reviewer_id,
-		       COUNT(r.id),
+		       -- A skip is not a judgment: it must not count as judged or in
+		       -- the acceptance-rate denominator.
+		       COUNT(CASE WHEN r.status IN ('accepted', 'rejected') THEN 1 END),
 		       COUNT(CASE WHEN r.status = 'accepted' THEN 1 END),
 		       COUNT(CASE WHEN r.status = 'rejected' THEN 1 END),
 		       COUNT(CASE WHEN r.status = 'skipped' THEN 1 END)
@@ -3394,11 +3440,17 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
 	var contestID int64
 	var isUmbrella int
-	var startDate, endDate string
-	err := h.db.QueryRow("SELECT id, COALESCE(is_umbrella, 0), COALESCE(start_date, ''), COALESCE(end_date, '') FROM contests WHERE code = ?", code).Scan(&contestID, &isUmbrella, &startDate, &endDate)
+	var startDate, endDate, wikiTZ string
+	err := h.db.QueryRow("SELECT id, COALESCE(is_umbrella, 0), COALESCE(start_date, ''), COALESCE(end_date, ''), COALESCE(wiki_tz, 'UTC') FROM contests WHERE code = ?", code).Scan(&contestID, &isUmbrella, &startDate, &endDate, &wikiTZ)
 	if err != nil {
 		jsonError(w, http.StatusNotFound, "Contest not found")
 		return
+	}
+	// Days are the contest's local days, not UTC days. Rows are grouped by
+	// UTC minute (offsets like +05:30 are not whole hours) and then shifted.
+	loc, locErr := time.LoadLocation(wikiTZ)
+	if locErr != nil {
+		loc = time.UTC
 	}
 
 	statusCounts := map[string]int{
@@ -3472,18 +3524,18 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	var subRows *sql.Rows
 	if isUmbrella == 1 {
 		subRows, err = h.db.Query(`
-			SELECT SUBSTR(submitted_at, 1, 10) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
+			SELECT SUBSTR(submitted_at, 1, 16) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
 			FROM articles
 			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND submitted_at IS NOT NULL
-			GROUP BY SUBSTR(submitted_at, 1, 10)
+			GROUP BY SUBSTR(submitted_at, 1, 16)
 		`, contestID, contestID)
 	} else {
 		subRows, err = h.db.Query(`
-			SELECT SUBSTR(submitted_at, 1, 10) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
+			SELECT SUBSTR(submitted_at, 1, 16) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
 			FROM articles
 			WHERE contest_id = ? AND submitted_at IS NOT NULL
-			GROUP BY SUBSTR(submitted_at, 1, 10)
+			GROUP BY SUBSTR(submitted_at, 1, 16)
 		`, contestID)
 	}
 	if err == nil {
@@ -3492,10 +3544,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			var day sql.NullString
 			var cnt, wCnt int
 			if err := subRows.Scan(&day, &cnt, &wCnt); err == nil && day.Valid && day.String != "" {
-				d := day.String
-				if len(d) >= 10 {
-					d = d[:10]
-				}
+				d := localDay(day.String, loc)
 				submissionsByDay[d] += cnt
 				wordsByDay[d] += wCnt
 			}
@@ -3507,23 +3556,23 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	var jRows *sql.Rows
 	if isUmbrella == 1 {
 		jRows, err = h.db.Query(`
-			SELECT SUBSTR(r.timestamp, 1, 10) as rday, COUNT(r.id)
+			SELECT SUBSTR(r.timestamp, 1, 16) as rday, COUNT(r.id)
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
 			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
 			  AND r.status != 'skipped'
 			  AND r.timestamp IS NOT NULL
-			GROUP BY SUBSTR(r.timestamp, 1, 10)
+			GROUP BY SUBSTR(r.timestamp, 1, 16)
 		`, contestID, contestID)
 	} else {
 		jRows, err = h.db.Query(`
-			SELECT SUBSTR(r.timestamp, 1, 10) as rday, COUNT(r.id)
+			SELECT SUBSTR(r.timestamp, 1, 16) as rday, COUNT(r.id)
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
 			WHERE a.contest_id = ?
 			  AND r.status != 'skipped'
 			  AND r.timestamp IS NOT NULL
-			GROUP BY SUBSTR(r.timestamp, 1, 10)
+			GROUP BY SUBSTR(r.timestamp, 1, 16)
 		`, contestID)
 	}
 	if err == nil {
@@ -3532,10 +3581,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			var day sql.NullString
 			var cnt int
 			if err := jRows.Scan(&day, &cnt); err == nil && day.Valid && day.String != "" {
-				d := day.String
-				if len(d) >= 10 {
-					d = d[:10]
-				}
+				d := localDay(day.String, loc)
 				judgedByDay[d] += cnt
 			}
 		}
@@ -3559,7 +3605,9 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	var busiestDayCount int
 	activeSubmissionDays := 0
 
-	for d, cnt := range submissionsByDay {
+	// Walk the sorted dates, not the map, so a tie picks the earliest day.
+	for _, d := range allDates {
+		cnt := submissionsByDay[d]
 		if cnt > 0 {
 			activeSubmissionDays++
 		}
@@ -3573,12 +3621,13 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 		minDateStr := allDates[0]
 		maxDateStr := allDates[len(allDates)-1]
 
-		if len(startDate) >= 10 && startDate[:10] < minDateStr {
-			minDateStr = startDate[:10]
+		startDay, endDay := localDay(startDate, loc), localDay(endDate, loc)
+		if len(startDay) == 10 && startDay < minDateStr {
+			minDateStr = startDay
 		}
-		todayStr := time.Now().UTC().Format("2006-01-02")
-		if len(endDate) >= 10 && endDate[:10] > maxDateStr && endDate[:10] <= todayStr {
-			maxDateStr = endDate[:10]
+		todayStr := time.Now().In(loc).Format("2006-01-02")
+		if len(endDay) == 10 && endDay > maxDateStr && endDay <= todayStr {
+			maxDateStr = endDay
 		}
 
 		tMin, errMin := time.Parse("2006-01-02", minDateStr)
@@ -3988,16 +4037,18 @@ func (h *Handler) GetStandings(w http.ResponseWriter, r *http.Request) {
 		FROM articles a
 		JOIN contests c ON a.contest_id = c.id
 		JOIN users u ON a.submitter_id = u.id
-		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR parent_contest_id = ?) AND a.status != 'validation_failed'
+		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')) AND a.status != 'validation_failed'
 	`
 	args := []any{contestID, contestID}
 	if wikiFilter != "" {
 		query += " AND c.wiki_dbname = ?"
 		args = append(args, wikiFilter)
 	}
+	// u.id is the final tiebreaker, so equal scores keep a stable order
+	// (and the same rank as on the contest user profile page).
 	query += `
 		GROUP BY u.id
-	` + "\n\t\t" + orderClause + "\n"
+	` + "\n\t\t" + orderClause + ", u.id ASC\n"
 	rows, err := h.db.Query(query, args...)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to calculate standings")
@@ -4260,15 +4311,19 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	// A campaign's profile covers its live editions too (AGENTS.md 5.N); for
+	// a plain contest the parent_contest_id branch matches nothing.
+	const inContest = "a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))"
+
 	// 1. Fetch user submissions in this contest (keyset limited for fast sub-millisecond SSR payload)
 	subQuery := `
-		SELECT a.id, a.title, a.status, COALESCE(a.validation_error, ''), 
+		SELECT a.id, a.title, a.status, COALESCE(a.validation_error, ''),
 		       a.word_count, a.byte_count, a.submitted_at,
 		       COALESCE(a.re_review_requested, 0), COALESCE(a.re_review_note, ''), a.re_reviewed_at
 		FROM articles a
-		WHERE a.contest_id = ? AND a.submitter_id = ? AND a.status != 'validation_failed'
+		WHERE ` + inContest + ` AND a.submitter_id = ? AND a.status != 'validation_failed'
 	`
-	subArgs := []any{contestID, userID}
+	subArgs := []any{contestID, contestID, userID}
 	if beforeID > 0 {
 		subQuery += " AND a.id < ?"
 		subArgs = append(subArgs, beforeID)
@@ -4316,10 +4371,10 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
 			LEFT JOIN users ju ON r.reviewer_id = ju.id
-			WHERE a.contest_id = ? AND a.submitter_id = ?
+			WHERE ` + inContest + ` AND a.submitter_id = ?
 			ORDER BY r.timestamp DESC
 		`
-		rRows, err := h.db.Query(reviewsQuery, contestID, userID)
+		rRows, err := h.db.Query(reviewsQuery, contestID, contestID, userID)
 		if err == nil {
 			for rRows.Next() {
 				var articleID int64
@@ -4340,10 +4395,10 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 		FROM reviews r
 		JOIN articles a ON r.article_id = a.id
 		LEFT JOIN users su ON a.submitter_id = su.id
-		WHERE a.contest_id = ? AND r.reviewer_id = ?
+		WHERE ` + inContest + ` AND r.reviewer_id = ?
 		ORDER BY r.timestamp DESC
 	`
-	revRows, err := h.db.Query(revQuery, contestID, userID)
+	revRows, err := h.db.Query(revQuery, contestID, contestID, userID)
 	reviews := make([]models.GlobalProfileReview, 0)
 	if err == nil {
 		for revRows.Next() {
@@ -4376,10 +4431,10 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 		       COALESCE(SUM(a.byte_count), 0) as submitted_bytes
 		FROM articles a
 		JOIN users u ON a.submitter_id = u.id
-		WHERE a.contest_id = ?
+		WHERE ` + inContest + ` AND a.status != 'validation_failed'
 		GROUP BY u.id
-	` + "\n\t\t" + orderClause
-	stRows, err := h.db.Query(standingsQuery, contestID)
+	` + "\n\t\t" + orderClause + ", u.id ASC" // same rows and order as GetStandings
+	stRows, err := h.db.Query(standingsQuery, contestID, contestID)
 	if err == nil {
 		rank := 1
 		for stRows.Next() {
@@ -5164,10 +5219,16 @@ func jsonError(w http.ResponseWriter, status int, message string) {
 func (h *Handler) HideDeletedContests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rest, ok := strings.CutPrefix(r.URL.Path, "/api/contests/")
+		if !ok {
+			rest, ok = strings.CutPrefix(r.URL.Path, "/api/campaigns/")
+		}
 		code, sub, hasSub := strings.Cut(rest, "/")
-		if r.Method == http.MethodGet && ok && hasSub && code != "" && sub != "" && !h.isPlatformAdminOrOwner(auth.GetUser(r.Context())) {
+		if r.Method == http.MethodGet && ok && hasSub && code != "" && sub != "" {
+			// Status first: the admin check costs two queries and is only
+			// needed for the rare deleted contest.
 			var status string
-			if h.db.QueryRow("SELECT status FROM contests WHERE code = ?", code).Scan(&status) == nil && status == "deleted" {
+			if h.db.QueryRow("SELECT status FROM contests WHERE code = ?", code).Scan(&status) == nil && status == "deleted" &&
+				!h.isPlatformAdminOrOwner(auth.GetUser(r.Context())) {
 				jsonError(w, http.StatusNotFound, "Contest not found")
 				return
 			}
@@ -5219,23 +5280,46 @@ func isOwnArticle(user *auth.Claims, submitterID int64, wikiCreator sql.NullStri
 		(wikiCreator.Valid && strings.EqualFold(strings.TrimSpace(wikiCreator.String), strings.TrimSpace(user.WikiUsername)))
 }
 
+// localDay turns a UTC "YYYY-MM-DD HH:MM" prefix (either separator) into
+// the date in loc. Anything shorter is taken as a date already.
+func localDay(utc string, loc *time.Location) string {
+	if len(utc) < 16 {
+		return utc[:min(len(utc), 10)]
+	}
+	t, err := time.Parse("2006-01-02 15:04", utc[:10]+" "+utc[11:16])
+	if err != nil {
+		return utc[:10]
+	}
+	return t.In(loc).Format("2006-01-02")
+}
+
 // undoReviewDecision removes the user's own review of an article (every
 // review, for the platform owner). If a review was removed, the article
 // takes the latest accept/reject decision still on record, or pending when
-// none is left, so undoing never wipes a colleague's decision.
-func (h *Handler) undoReviewDecision(articleID, userID int64, allReviewers bool) error {
+// none is left, so undoing never wipes a colleague's decision. It returns
+// errNothingToUndo when the user has no review of the article, and otherwise
+// the article's status afterwards.
+func (h *Handler) undoReviewDecision(articleID, userID int64, allReviewers bool) (string, error) {
 	res, err := h.db.Exec("DELETE FROM reviews WHERE article_id = ? AND (reviewer_id = ? OR ?)", articleID, userID, allReviewers)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil
+		return "", errNothingToUndo
 	}
-	_, err = h.db.Exec(`UPDATE articles SET status = COALESCE(
-		(SELECT r.status FROM reviews r WHERE r.article_id = ? AND r.status IN ('accepted', 'rejected') ORDER BY r.id DESC LIMIT 1),
-		'pending') WHERE id = ?`, articleID, articleID)
-	return err
+	// upsertReview keeps a jury's row id when it changes its decision, so
+	// "latest" is by timestamp, then id.
+	if _, err = h.db.Exec(`UPDATE articles SET status = COALESCE(
+		(SELECT r.status FROM reviews r WHERE r.article_id = ? AND r.status IN ('accepted', 'rejected') ORDER BY r.timestamp DESC, r.id DESC LIMIT 1),
+		'pending') WHERE id = ?`, articleID, articleID); err != nil {
+		return "", err
+	}
+	var status string
+	err = h.db.QueryRow("SELECT status FROM articles WHERE id = ?", articleID).Scan(&status)
+	return status, err
 }
+
+var errNothingToUndo = errors.New("you have no decision on this article to undo")
 
 // invalidWikiSettings checks a contest's wiki URL and talk templates before
 // they are stored. The talk worker sends users' OAuth tokens to the wiki URL

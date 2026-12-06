@@ -102,8 +102,9 @@ func TestAuditFixes(t *testing.T) {
 		a := article("Judged by one", part, "accepted")
 		mustExec("INSERT INTO reviews (article_id, reviewer_id, status) VALUES (?, ?, 'accepted')", a, jury1.UserID)
 		for name, fn := range map[string]http.HandlerFunc{"UndoReview": h.UndoReview, "ReviewArticle(pending)": h.ReviewArticle} {
-			if rec := call(fn, jury2, idParam(a), `{"status":"pending"}`); rec.Code != http.StatusOK {
-				t.Fatalf("%s = %d: %s", name, rec.Code, rec.Body.String())
+			if rec := call(fn, jury2, idParam(a), `{"status":"pending"}`); rec.Code != http.StatusConflict {
+				// Nothing of theirs to undo: reported, not a silent success.
+				t.Fatalf("%s = %d, want 409: %s", name, rec.Code, rec.Body.String())
 			}
 			if s := statusOf(a); s != "accepted" {
 				t.Errorf("%s by a jury who never judged it reset the status to %q", name, s)

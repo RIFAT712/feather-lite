@@ -128,6 +128,9 @@ func (w *Watcher) indexLoop(ctx context.Context) {
 	}
 }
 
+// StreamIdle is how long the edit stream may stay silent before reconnecting.
+var StreamIdle = 2 * time.Minute
+
 // RefreshGap spaces the startup refresh's MediaWiki requests.
 var RefreshGap = 250 * time.Millisecond
 
@@ -147,7 +150,11 @@ func (w *Watcher) refreshAll(ctx context.Context) {
 			return
 		}
 		if i > 0 && RefreshGap > 0 {
-			time.Sleep(RefreshGap)
+			select {
+			case <-ctx.Done(): // don't hold up shutdown
+				return
+			case <-time.After(RefreshGap):
+			}
 		}
 		if err := w.refresh(tg); err != nil {
 			failed++
@@ -237,6 +244,18 @@ func (w *Watcher) reindex() error {
 	}
 	w.mu.Lock()
 	w.tracked = tracked
+	// Forget the moves of articles no longer tracked (contest ended,
+	// article deleted), so these maps don't grow for ever.
+	for k := range w.movedTo {
+		if tracked[k] == nil {
+			delete(w.movedTo, k)
+		}
+	}
+	for a, k := range w.alias {
+		if tracked[k] == nil {
+			delete(w.alias, a)
+		}
+	}
 	w.mu.Unlock()
 	return nil
 }
@@ -310,7 +329,15 @@ func (w *Watcher) streamLoop(ctx context.Context) {
 
 // follow reads one EventStreams connection (Server-Sent Events) until it
 // ends. lastID resumes from the last event seen after a reconnect.
-func (w *Watcher) follow(ctx context.Context, lastID *string) error {
+func (w *Watcher) follow(parent context.Context, lastID *string) error {
+	// A connection that goes silent without closing would block the read
+	// for ever; recentchange sends several events a second, so silence for
+	// StreamIdle means the stream is dead.
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	idle := time.AfterFunc(StreamIdle, cancel)
+	defer idle.Stop()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.StreamURL, nil)
 	if err != nil {
 		return err
@@ -333,6 +360,7 @@ func (w *Watcher) follow(ctx context.Context, lastID *string) error {
 	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	var data strings.Builder
 	for sc.Scan() {
+		idle.Reset(StreamIdle)
 		line := sc.Text()
 		switch {
 		case line == "":
@@ -352,6 +380,9 @@ func (w *Watcher) follow(ctx context.Context, lastID *string) error {
 		case strings.HasPrefix(line, "id:"):
 			*lastID = strings.TrimSpace(strings.TrimPrefix(line, "id:"))
 		}
+	}
+	if ctx.Err() != nil && parent.Err() == nil {
+		return fmt.Errorf("no data for %s", StreamIdle)
 	}
 	if err := sc.Err(); err != nil {
 		return err

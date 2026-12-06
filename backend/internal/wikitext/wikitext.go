@@ -7,7 +7,9 @@ import (
 )
 
 var (
-	reComments = regexp.MustCompile(`(?s)<!--.*?-->`)
+	// An unclosed <!-- hides the rest of the page, as MediaWiki renders it.
+	reComments = regexp.MustCompile(`(?s)<!--.*?(?:-->|$)`)
+	reNowiki   = regexp.MustCompile(`(?is)<nowiki\s*>.*?</nowiki\s*>`)
 	reMath     = regexp.MustCompile(`(?is)<math\b[^>]*>.*?</math\s*>`)
 	// Refs: self-closing ones (<ref name="x" />) must go first and a paired
 	// ref may only open at a tag that is not self-closing. The old pattern
@@ -18,22 +20,31 @@ var (
 	reRefPaired          = regexp.MustCompile(`(?is)<ref\b[^>]*>.*?</ref\s*>`)
 	reRefStray           = regexp.MustCompile(`(?i)</?ref\b[^>]*>`)
 	reReferences         = regexp.MustCompile(`(?is)<references\b[^>]*/\s*>|<references\b[^>]*>.*?</references\s*>`)
-	reNamespacedLinkLine = regexp.MustCompile(`(?m)^[ \t]*\[\[[^\[\]|\n]+:[^\[\]\n]*\]\][ \t]*$`)
-	reMediaLinks         = regexp.MustCompile(`(?is)\[\[[^\[\]|\n]*?:[^\[\]|\n]*?\.(?:jpe?g|png|gif|svg|webp|tiff?|bmp|xcf|ogg|oga|ogv|mp3|mp4|wav|flac|webm|pdf|djvu).*?\]\]`)
-	reOpaqueBlocks       = regexp.MustCompile(`(?is)<(gallery|timeline|syntaxhighlight|source|score|graph|mapframe|maplink|imagemap)\b[^>]*>.*?</(gallery|timeline|syntaxhighlight|source|score|graph|mapframe|maplink|imagemap)>`)
-	reTableOpen          = regexp.MustCompile(`(?m)^\s*\{\|.*$`)
-	reTableRow           = regexp.MustCompile(`(?m)^\s*\|-.*$`)
-	reTableClose         = regexp.MustCompile(`(?m)^\s*\|\}.*$`)
-	reCellAttrs          = regexp.MustCompile(`(?m)^([!|]{1,2})[^|\n]*?=[^|\n]*?\|([^|\n]|$)`)
-	reInlineCellAttrs    = regexp.MustCompile(`(?:\|\||!!)[^|\n]*?=[^|\n]*?\|([^|\n]|$)`)
-	reURL                = regexp.MustCompile(`(?i)(?:https?:)?//\S+|\bwww\.[^\s|\]]+`)
-	reHTMLTag            = regexp.MustCompile(`<[^>]+>`)
-	reHeading            = regexp.MustCompile(`(?m)^==+.*==+$`)
-	reListMarker         = regexp.MustCompile(`(?m)^[;:*#]+`)
-	rePunctuation        = regexp.MustCompile(`[।॥\.,\?\!\(\)\[\]\{\}:;=\-_\|"«»“”‘’…、。！？，]`)
-	reRefTag             = regexp.MustCompile(`(?i)<ref[\s/>]`)
+	reNamespacedLinkLine = regexp.MustCompile(`(?m)^[ \t]*\[\[[^\[\]|\n:][^\[\]|\n]*:[^\[\]\n]*\]\][ \t]*$`)
+	// Category links (anywhere, with or without a sort key) and pipeless
+	// interlanguage links ([[en:Dhaka]]) render nothing in the text. A leading
+	// colon ([[:Category:X|label]]) makes a visible link and is left alone,
+	// and so is a labelled interwiki link ([[w:Dhaka|Dhaka]]).
+	reCategoryLink    = regexp.MustCompile(`(?i)\[\[\s*(?:category|বিষয়শ্রেণী|বিষয়শ্রেণি|श्रेणी|تصنيف|رده|kategorie|catégorie|categoría|categoria)\s*:[^\[\]\n]*\]\]`)
+	reInterlanguage   = regexp.MustCompile(`\[\[\s*(?:[a-z]{2,3}(?:-[a-z]+)*|simple)\s*:[^\[\]|\n]*\]\]`)
+	reMediaTarget     = regexp.MustCompile(`(?i)^[^\[\]|\n]*:[^\[\]|\n]*\.(?:jpe?g|png|gif|svg|webp|tiff?|bmp|xcf|ogg|oga|ogv|mp3|mp4|wav|flac|webm|pdf|djvu)\s*$`)
+	reMagicWord       = regexp.MustCompile(`__[\p{L}\p{N}]+__`)
+	reEntity          = regexp.MustCompile(`&(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#[xX][0-9a-fA-F]+);`)
+	reOpaqueBlocks    = regexp.MustCompile(`(?is)<(gallery|timeline|syntaxhighlight|source|score|graph|mapframe|maplink|imagemap)\b[^>]*>.*?</(gallery|timeline|syntaxhighlight|source|score|graph|mapframe|maplink|imagemap)\s*>`)
+	reTableOpen       = regexp.MustCompile(`(?m)^\s*\{\|.*$`)
+	reTableRow        = regexp.MustCompile(`(?m)^\s*\|-.*$`)
+	reTableClose      = regexp.MustCompile(`(?m)^\s*\|\}.*$`)
+	reCellAttrs       = regexp.MustCompile(`(?m)^([!|]{1,2})[^|\n]*?=[^|\n]*?\|([^|\n]|$)`)
+	reInlineCellAttrs = regexp.MustCompile(`(?:\|\||!!)[^|\n]*?=[^|\n]*?\|([^|\n]|$)`)
+	reURL             = regexp.MustCompile(`(?i)(?:https?:)?//\S+|\bwww\.[^\s|\]]+`)
+	// Only a tag-like "<": "x < y and z > w" keeps its words.
+	reHTMLTag     = regexp.MustCompile(`</?[a-zA-Z!][^>]*>`)
+	reHeading     = regexp.MustCompile(`(?m)^==+.*==+[ \t]*$`)
+	reListMarker  = regexp.MustCompile(`(?m)^[;:*#]+`)
+	rePunctuation = regexp.MustCompile(`[।॥\.,\?\!\(\)\[\]\{\}:;=\-_\|"«»“”‘’…、。！？，]`)
+	reRefTag      = regexp.MustCompile(`(?i)<ref[\s/>]`)
 	// [[Target|Label]] shows only Label; the punctuation pass would count both.
-	rePipedLink          = regexp.MustCompile(`\[\[[^\[\]|\n]*\|([^\[\]\n]*)\]\]`)
+	rePipedLink = regexp.MustCompile(`\[\[[^\[\]|\n]*\|([^\[\]\n]*)\]\]`)
 )
 
 // StripTemplates removes every {{...}} call, contents and all, nesting included,
@@ -90,6 +101,58 @@ func StripTemplates(text string) string {
 	return sb.String()
 }
 
+// stripMediaLinks removes [[File:x.jpg|thumb|caption]] links whole. The
+// caption may itself hold links ([[File:x.jpg|thumb|A [[Dhaka]] street]]),
+// so the closing ]] is found by counting nesting, not by a regex.
+func stripMediaLinks(text string) string {
+	var sb strings.Builder
+	cursor := 0
+	for i := 0; i+1 < len(text); {
+		if text[i:i+2] != "[[" {
+			i++
+			continue
+		}
+		j := linkEnd(text, i)
+		if j < 0 {
+			break // unclosed: leave the rest as it is
+		}
+		target := text[i+2 : j-2]
+		if k := strings.IndexByte(target, '|'); k >= 0 {
+			target = target[:k]
+		}
+		if reMediaTarget.MatchString(target) {
+			sb.WriteString(text[cursor:i])
+			sb.WriteString(" ")
+			cursor = j
+			i = j
+		} else {
+			i += 2
+		}
+	}
+	return sb.String() + text[cursor:]
+}
+
+// linkEnd returns the index just past the ]] that closes the [[ at i, or -1.
+func linkEnd(text string, i int) int {
+	depth := 0
+	for j := i; j+1 < len(text); {
+		switch text[j : j+2] {
+		case "[[":
+			depth++
+			j += 2
+		case "]]":
+			depth--
+			j += 2
+			if depth == 0 {
+				return j
+			}
+		default:
+			j++
+		}
+	}
+	return -1
+}
+
 // CleanWikitext cleans raw wikitext into plain prose suitable for accurate word counting.
 func CleanWikitext(raw string) string {
 	if raw == "" {
@@ -104,7 +167,9 @@ func CleanWikitext(raw string) string {
 	text = reRefStray.ReplaceAllString(text, " ")
 	text = reOpaqueBlocks.ReplaceAllString(text, " ")
 	text = reNamespacedLinkLine.ReplaceAllString(text, "")
-	text = reMediaLinks.ReplaceAllString(text, "")
+	text = reCategoryLink.ReplaceAllString(text, " ")
+	text = reInterlanguage.ReplaceAllString(text, " ")
+	text = stripMediaLinks(text)
 	text = StripTemplates(text)
 	text = rePipedLink.ReplaceAllString(text, "$1")
 
@@ -116,6 +181,8 @@ func CleanWikitext(raw string) string {
 	text = reInlineCellAttrs.ReplaceAllString(text, " $1")
 	text = reURL.ReplaceAllString(text, " ")
 	text = reHTMLTag.ReplaceAllString(text, " ")
+	text = reMagicWord.ReplaceAllString(text, " ") // __NOTOC__
+	text = reEntity.ReplaceAllString(text, " ")    // &ndash; &nbsp; &#160;
 
 	text = strings.ReplaceAll(text, "'''", "")
 	text = strings.ReplaceAll(text, "''", "")
@@ -172,6 +239,8 @@ func CountRefs(raw string) int {
 	if raw == "" {
 		return 0
 	}
+	// A ref inside a comment or <nowiki> is not rendered.
+	raw = reNowiki.ReplaceAllString(reComments.ReplaceAllString(raw, ""), "")
 	matches := reRefTag.FindAllStringIndex(raw, -1)
 	return len(matches)
 }

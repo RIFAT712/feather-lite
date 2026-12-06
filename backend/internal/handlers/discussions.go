@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -151,8 +152,9 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 	msgID, _ := res.LastInsertId()
 
 	snippet := msgText
-	if len(snippet) > 80 {
-		snippet = snippet[:77] + "..."
+	// Cut by characters, not bytes: a byte cut splits Bengali letters.
+	if r := []rune(snippet); len(r) > 80 {
+		snippet = string(r[:77]) + "..."
 	}
 
 	// Every comment notification opens the article's discussion at this comment.
@@ -238,11 +240,12 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 	var status, title, contestCode, contestName, contestWikiURL, submitterUsername string
 	var reReviewRequested int
 	var currentByteCount, currentWordCount int
+	var contestEnd time.Time
 	err = h.db.QueryRow(`
 		SELECT a.contest_id, a.submitter_id, a.assigned_to_id, a.status, a.title, 
 		       c.code, c.name, COALESCE(c.wiki_url, 'https://bn.wikipedia.org'),
 		       u.wiki_username, COALESCE(a.re_review_requested, 0),
-		       a.byte_count, a.word_count
+		       a.byte_count, a.word_count, c.end_date
 		FROM articles a
 		JOIN contests c ON a.contest_id = c.id
 		JOIN users u ON a.submitter_id = u.id
@@ -251,7 +254,7 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 		&contestID, &submitterID, &assignedToID, &status, &title,
 		&contestCode, &contestName, &contestWikiURL,
 		&submitterUsername, &reReviewRequested,
-		&currentByteCount, &currentWordCount,
+		&currentByteCount, &currentWordCount, &contestEnd,
 	)
 	if err == sql.ErrNoRows {
 		jsonError(w, http.StatusNotFound, "Article not found")
@@ -280,12 +283,16 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 	// Re-evaluate page metrics from Wikipedia (author likely updated or expanded the article)
 	newByteCount := currentByteCount
 	newWordCount := currentWordCount
-	if pageInfo, fetchErr := mwclient.FetchLatestPageMetrics(contestWikiURL, title); fetchErr == nil && pageInfo != nil && pageInfo.Exists {
-		if pageInfo.ByteSize > 0 {
-			newByteCount = pageInfo.ByteSize
-		}
-		if pageInfo.WordCount > 0 {
-			newWordCount = pageInfo.WordCount
+	// Counts freeze when the contest ends (as in livecount): edits made
+	// afterwards must not change an ended contest's ranking.
+	if time.Now().Before(contestEnd) {
+		if pageInfo, fetchErr := mwclient.FetchLatestPageMetrics(contestWikiURL, title); fetchErr == nil && pageInfo != nil && pageInfo.Exists {
+			if pageInfo.ByteSize > 0 {
+				newByteCount = pageInfo.ByteSize
+			}
+			if pageInfo.WordCount > 0 {
+				newWordCount = pageInfo.WordCount
+			}
 		}
 	}
 

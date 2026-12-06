@@ -88,6 +88,9 @@ function ParticipantArticlesDrawer({
   const [currentCursor, setCurrentCursor] = useState<number | undefined>(undefined);
   const [hasMoreCursor, setHasMoreCursor] = useState<boolean>(false);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const drawerKey = `${username}|${statusParam}`;
+  const drawerKeyRef = useRef(drawerKey);
+  drawerKeyRef.current = drawerKey;
 
   // Sync cursor state when initialData arrives or query inputs change
   useEffect(() => {
@@ -119,9 +122,11 @@ function ParticipantArticlesDrawer({
   // Infinite scroll trigger: load next batch when scrolling near the bottom
   const loadMoreData = useCallback(async () => {
     if (hasAll || !currentCursor || isLoadingMore || !hasMoreCursor) return;
+    const requestedFor = drawerKey;
     setIsLoadingMore(true);
     try {
       const res = await fetchArticles(code, currentCursor, statusParam, PAGE_SIZE, undefined, username);
+      if (drawerKeyRef.current !== requestedFor) return; // the drawer switched user or filter meanwhile
       setExtraItems((prev) => [...prev, ...res.items]);
       setCurrentCursor(res.next_cursor);
       setHasMoreCursor(res.has_more);
@@ -130,7 +135,7 @@ function ParticipantArticlesDrawer({
     } finally {
       setIsLoadingMore(false);
     }
-  }, [hasAll, currentCursor, isLoadingMore, hasMoreCursor, code, statusParam, username, t]);
+  }, [hasAll, currentCursor, isLoadingMore, hasMoreCursor, code, statusParam, username, t, drawerKey]);
 
   // Virtualizer for 60 FPS viewport rendering (unrenders off-screen DOM nodes)
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -321,6 +326,7 @@ interface ContestDashboardClientProps {
   initialStandings?: StandingEntry[];
   initialArticles?: KeysetResponse | null;
   initialJuryStats?: JuryStatsResponse | null;
+  serverNow?: number;
 }
 
 export default function ContestDashboardClient({
@@ -330,6 +336,7 @@ export default function ContestDashboardClient({
   initialStandings,
   initialArticles,
   initialJuryStats,
+  serverNow,
 }: ContestDashboardClientProps) {
   const { t, n, formatDate, locale, isRtl } = useI18n();
   const router = useRouter();
@@ -340,14 +347,21 @@ export default function ContestDashboardClient({
   // Local search and filter states
   const [standingsSearch, setStandingsSearch] = useState("");
   const [submissionsSearch, setSubmissionsSearch] = useState("");
+  // The article list is paged, so search has to run on the server (q), not only over the loaded rows.
+  const [serverSearch, setServerSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setServerSearch(submissionsSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [submissionsSearch]);
   const [communitySearch, setCommunitySearch] = useState("");
   const [communityFilter, setCommunityFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [isCopied, setIsCopied] = useState(false);
   const [discussionArticle, setDiscussionArticle] = useState<Article | null>(null);
 
-  // Live ticking countdown timer state (1-second tick)
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  // Live ticking countdown timer state (1-second tick). It starts from the server's render time,
+  // so the hydrating client renders the same text as the server did, then ticks to the real time.
+  const [nowMs, setNowMs] = useState<number>(() => serverNow ?? Date.now());
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -403,28 +417,33 @@ export default function ContestDashboardClient({
     queryKey: ["contest", code],
     queryFn: () => fetchContest(code),
     initialData: initialContest || undefined,
-    initialDataUpdatedAt: initialContest ? Date.now() : undefined,
-    staleTime: 60 * 1000,
-    refetchOnMount: false,
+    initialDataUpdatedAt: 0,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const { data: standings, isLoading: standingsLoading } = useQuery<StandingEntry[]>({
     queryKey: ["standings", code, communityFilter],
     queryFn: () => fetchStandings(code, communityFilter === "all" ? undefined : communityFilter),
     initialData: communityFilter === "all" ? (initialStandings ?? undefined) : undefined,
-    initialDataUpdatedAt: communityFilter === "all" && initialStandings ? Date.now() : undefined,
-    staleTime: 60 * 1000,
-    refetchOnMount: false,
+    initialDataUpdatedAt: 0,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const { data: articlesData, isLoading: articlesLoading } = useQuery<KeysetResponse>({
-    queryKey: ["articles", code, statusFilter],
-    queryFn: () => fetchArticles(code, undefined, statusFilter === "all" ? undefined : statusFilter, 100),
-    initialData: statusFilter === "all" ? (initialArticles ?? undefined) : undefined,
-    initialDataUpdatedAt: statusFilter === "all" && initialArticles ? Date.now() : undefined,
-    staleTime: 60 * 1000,
-    refetchOnMount: false,
+    queryKey: ["articles", code, statusFilter, serverSearch],
+    queryFn: () =>
+      fetchArticles(code, undefined, statusFilter === "all" ? undefined : statusFilter, 100, undefined, undefined, serverSearch),
+    initialData: statusFilter === "all" && !serverSearch ? (initialArticles ?? undefined) : undefined,
+    initialDataUpdatedAt: 0,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
+  // Which list a load-more response belongs to: one for a previous filter or search must not be appended.
+  const listKey = `${statusFilter}|${serverSearch}`;
+  const listKeyRef = useRef(listKey);
+  listKeyRef.current = listKey;
 
   const [extraArticles, setExtraArticles] = useState<Article[]>([]);
   const [nextCursor, setNextCursor] = useState<number | undefined>(initialArticles?.next_cursor);
@@ -437,18 +456,22 @@ export default function ContestDashboardClient({
       setHasMoreArticles(articlesData.has_more ?? false);
       setExtraArticles([]);
     }
-  }, [articlesData, statusFilter]);
+  }, [articlesData, statusFilter, serverSearch]);
 
   const handleLoadMoreArticles = async () => {
     if (!nextCursor || isLoadingMore) return;
+    const requestedFor = listKey;
     setIsLoadingMore(true);
     try {
-      const res = await fetchArticles(code, nextCursor, statusFilter === "all" ? undefined : statusFilter, 100);
+      const res = await fetchArticles(
+        code, nextCursor, statusFilter === "all" ? undefined : statusFilter, 100, undefined, undefined, serverSearch
+      );
+      if (listKeyRef.current !== requestedFor) return;
       setExtraArticles((prev) => [...prev, ...res.items]);
       setNextCursor(res.next_cursor);
       setHasMoreArticles(res.has_more ?? false);
     } catch {
-      toast.error("Failed to load more articles");
+      toast.error(t("feather-contest-load-more-error"));
     } finally {
       setIsLoadingMore(false);
     }
@@ -2850,7 +2873,7 @@ export default function ContestDashboardClient({
                       const subDisplayName = sub.name.includes("???")
                         ? `${contest.name} (${wikiInfo?.nativeName || wikiInfo?.englishName || sub.wiki_dbname})`
                         : sub.name;
-                      const subTime = getTimeRemaining(sub.start_date || contest.start_date, sub.end_date || contest.end_date);
+                      const subTime = getTimeRemaining(sub.start_date || contest.start_date, sub.end_date || contest.end_date, nowMs);
                       const isSubEnded = sub.status === "ended" || subTime.isEnded;
                       const isSubUpcoming = !isSubEnded && sub.status === "active" && subTime.notStarted;
                       const isSubActive = !isSubEnded && sub.status === "active" && !subTime.notStarted;

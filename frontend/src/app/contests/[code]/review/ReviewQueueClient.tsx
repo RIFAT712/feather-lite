@@ -97,7 +97,7 @@ async function postBulkInChunks(url: string, ids: number[], extraBody: any = {})
         body: JSON.stringify({ ...extraBody, article_ids: chunk }),
       });
       const result = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(result.detail || `Request failed (${res.status})`);
+      if (!res.ok) throw new Error(result.error || result.detail || `Request failed (${res.status})`);
       succeeded.push(...(result.succeeded || []));
       failed.push(...(result.failed || []));
     } catch (err: any) {
@@ -1293,16 +1293,19 @@ export default function ReviewQueueClient({
     setReviewError("");
     try {
       await undoArticleReview(pending.articleId);
+      // Build the restored article once: `articles` here is this render's (pre-undo) state.
+      // Like the backend, fall back to the latest remaining accept/reject, else pending.
+      const original = articles.find((a) => a.article_id === pending.articleId);
+      const remainingReviews = (original?.reviews || []).filter((r: any) => r.reviewer !== myUsername);
+      const restored = original && {
+        ...original,
+        status:
+          remainingReviews.filter((r: any) => r.decision === "accepted" || r.decision === "rejected").at(-1)
+            ?.decision || "pending",
+        reviews: remainingReviews,
+      };
       setArticles((prev) =>
-        prev.map((article) =>
-          article.article_id === pending.articleId
-            ? {
-                ...article,
-                status: "pending",
-                reviews: (article.reviews || []).filter((r: any) => r.reviewer !== myUsername),
-              }
-            : article
-        )
+        prev.map((article) => (restored && article.article_id === pending.articleId ? restored : article))
       );
       setContest((prev) =>
         prev
@@ -1317,7 +1320,6 @@ export default function ReviewQueueClient({
           : prev
       );
       dismissUndo();
-      const restored = articles.find((a) => a.article_id === pending.articleId);
       if (restored) {
         selectArticle(restored);
         setComment(pending.comment || "");
@@ -1421,6 +1423,13 @@ export default function ReviewQueueClient({
     } catch (error: any) {
       console.error("Error submitting review", error);
       setReviewError(error.message || "Review failed");
+      // Still on this article: keep its lock alive (selectArticle started this heartbeat).
+      if (reviewedArticle.status === "pending" && !isOwnArticle(reviewedArticle)) {
+        clearInterval(lockHeartbeatTimerRef.current);
+        lockHeartbeatTimerRef.current = setInterval(() => {
+          acquireArticleLock(reviewedArticleId).catch(() => {});
+        }, 120000);
+      }
     } finally {
       setIsSubmitting(false);
       setSubmittingAction(null);
@@ -1479,8 +1488,16 @@ export default function ReviewQueueClient({
         comment: reviewComment,
       });
 
-      setSelectedForBulk([]);
-      setBulkComment("");
+      // Failed articles stay in the queue and stay selected, so the jury can see and retry them.
+      const failedIds = failed.map((f) => f.article_id);
+      setSelectedForBulk(selectedIds.filter((id) => failedIds.includes(id)));
+      if (failed.length) {
+        toast.error(
+          t("feather-review-bulk-failed", n(failed.length), [...new Set(failed.map((f) => f.detail))].join("; "))
+        );
+      } else {
+        setBulkComment("");
+      }
 
       const optimisticReview = {
         reviewer: myUsername,
@@ -1591,8 +1608,9 @@ export default function ReviewQueueClient({
     setShortcutError("");
   };
 
-  const handleShortcut = useCallback(
-    (event: KeyboardEvent) => {
+  // A plain function read through a ref, so the listener always sees this render's state
+  // (comment, lastDecision, handleDecision...). A memoized copy kept stale closures.
+  const handleShortcut = (event: KeyboardEvent) => {
       if (
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
@@ -1709,12 +1727,14 @@ export default function ReviewQueueClient({
         return;
       }
 
-      if (!currentArticle || isSubmitting) return;
+      if (isSubmitting) return;
 
       const key = normalizeShortcutKey(event.key);
       if (heldKeysRef.current.has(key)) return;
       const action = SHORTCUT_ACTIONS.find((a) => shortcuts[a.id] === key)?.id;
       if (!action) return;
+      // Undo needs no open article: after judging the last one, none is open.
+      if (action === "undo" ? !lastDecision : !currentArticle) return;
 
       if (ACTIVATION_KEYS.has(key) && isInteractiveTarget(document.activeElement)) return;
       heldKeysRef.current.add(key);
@@ -1723,7 +1743,7 @@ export default function ReviewQueueClient({
       switch (action) {
         case "accept":
           if (isLockedByOther) {
-            toast.error(`${currentArticle.locked_by} is currently judging this article`);
+            toast.error(t("feather-review-lock-banner", currentArticle.locked_by));
             return;
           }
           if (isSelfArticle) {
@@ -1756,26 +1776,12 @@ export default function ReviewQueueClient({
           toggleWikitext();
           break;
       }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      activeTab.id,
-      capturingAction,
-      currentArticle,
-      isLockedByOther,
-      isSelfArticle,
-      isSubmitting,
-      rowArticles,
-      selectedForBulk,
-      shortcuts,
-      showShortcutHelp,
-      sidebarCollapsed,
-      t,
-    ]
-  );
+  };
+  const handleShortcutRef = useRef(handleShortcut);
+  handleShortcutRef.current = handleShortcut;
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => handleShortcut(e);
+    const onKeyDown = (e: KeyboardEvent) => handleShortcutRef.current(e);
     const onKeyUp = (e: KeyboardEvent) => heldKeysRef.current.delete(normalizeShortcutKey(e.key));
     const onBlur = () => heldKeysRef.current.clear();
 
@@ -1791,7 +1797,7 @@ export default function ReviewQueueClient({
       clearTimeout(focusOpenTimerRef.current);
       clearInterval(lockHeartbeatTimerRef.current);
     };
-  }, [handleShortcut]);
+  }, []);
 
   useEffect(() => {
     return () => {

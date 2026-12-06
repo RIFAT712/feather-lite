@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +47,35 @@ import {
 } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { UserAutocompleteInput } from "@/components/contests/UserAutocompleteInput";
+
+// A pasted line may be a title or an article URL (.../wiki/Title or
+// index.php?title=Title). Returns the bare title: decoded, without #fragment,
+// underscores as spaces.
+function parseTitleInput(line: string): string {
+  let s = line.trim();
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      const path = u.pathname.match(/\/wiki\/(.+)/);
+      s = u.searchParams.get("title") ?? (path ? path[1] : s);
+    } catch {
+      // not a valid URL: treat the line as a title
+    }
+  }
+  try {
+    s = decodeURIComponent(s);
+  } catch {
+    // a literal "%" in a title
+  }
+  return s.split("#")[0].replace(/_/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// MediaWiki compares titles exactly except for the first letter, which is
+// case-folded on wikis with $wgCapitalLinks (all but Wiktionary).
+function titleKey(title: string, caseSensitiveFirst: boolean): string {
+  const s = title.replace(/_/g, " ").trim();
+  return caseSensitiveFirst ? s : s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 function isDisambigTitle(title: string): boolean {
   const tLower = title.toLowerCase().trim();
@@ -141,6 +170,7 @@ export default function SubmitArticlesClient({
   const isOrganizer = useMemo(() => {
     if (!me?.is_authenticated) return false;
     if (me.role === "owner" || me.role === "admin" || me.is_owner || me.is_admin) return true;
+    if (contest?.viewer_is_organizer) return true;
     if (contest?.created_by_id && me.user_id && contest.created_by_id === me.user_id) return true;
     const meLower = me.wiki_username?.trim().toLowerCase();
     if (!meLower) return false;
@@ -177,6 +207,7 @@ export default function SubmitArticlesClient({
   const [selectedArticles, setSelectedArticles] = useState<string[]>([]);
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const fetchSeq = useRef(0);
 
   // Manual fallback textarea
   const [manualTitles, setManualTitles] = useState("");
@@ -198,20 +229,30 @@ export default function SubmitArticlesClient({
   const [results, setResults] = useState<SubmissionResultItem[]>([]);
 
   // 5. Contest Window Validation
+  // The window is the selected edition's for campaigns. Organizers may submit
+  // outside it (the backend allows them); nobody may submit to a pending or
+  // deleted contest.
   const now = Date.now();
-  const isContestClosed = contest?.end_date ? now > new Date(contest.end_date).getTime() : false;
-  const isContestNotOpen = contest?.start_date ? now < new Date(contest.start_date).getTime() : false;
-  const isPendingApproval = contest?.status === "pending_approval";
+  const windowSource = activeSubContest ?? contest;
+  const isContestClosed = windowSource?.end_date ? now > new Date(windowSource.end_date).getTime() : false;
+  const isContestNotOpen = windowSource?.start_date ? now < new Date(windowSource.start_date).getTime() : false;
+  const isPendingApproval = contest?.status === "pending_approval" || windowSource?.status === "pending_approval";
+  const isDeleted = contest?.status === "deleted" || windowSource?.status === "deleted";
+  const isOutsideWindowBlocked = !isOrganizer && (isContestClosed || isContestNotOpen);
 
   // 6. Fetch User Created Articles from Target Wiki
   const handleFetchArticles = useCallback(async () => {
     if (!contest || !targetUsername) return;
+    // A response for an earlier username or edition must not be applied.
+    const seq = ++fetchSeq.current;
+    const isStale = () => seq !== fetchSeq.current;
     setIsFetching(true);
     setFetchError(null);
 
     try {
       // 1. Try server-side endpoint first using effective contest code
       const data = await fetchUserCreatedArticles(effectiveCode, targetUsername);
+      if (isStale()) return;
       const cleanArticles = (data.articles || []).filter((a) => a && a.title && !isDisambigTitle(a.title));
       setFetchedArticles(cleanArticles);
       setAlreadySubmitted(data.already_submitted || []);
@@ -349,37 +390,61 @@ export default function SubmitArticlesClient({
           }
         }
 
+        if (isStale()) return;
         setFetchedArticles(filteredList);
         setSelectedArticles([]);
       } catch (fallbackErr: any) {
-        setFetchError("Failed to fetch user created articles. Please check username or try manual entry.");
+        if (!isStale()) setFetchError("Failed to fetch user created articles. Please check username or try manual entry.");
       }
     } finally {
-      setIsFetching(false);
+      if (!isStale()) setIsFetching(false);
     }
   }, [contest, targetUsername, effectiveCode, effectiveWikiUrl]);
 
-  // Auto-fetch when targetUsername or contest becomes available
+  // Auto-fetch when the target user or edition changes (debounced while an
+  // organizer types a username). The previous user's list is dropped at once
+  // so it cannot be submitted for the new one.
+  const contestId = contest?.id;
   useEffect(() => {
-    if (targetUsername && contest && fetchedArticles.length === 0 && !isFetching) {
-      handleFetchArticles();
-    }
-  }, [targetUsername, contest, effectiveCode]);
+    if (!targetUsername || !contestId) return;
+    fetchSeq.current++;
+    setFetchedArticles([]);
+    setAlreadySubmitted([]);
+    setSelectedArticles([]);
+    setIsFetching(false);
+    const timer = setTimeout(() => handleFetchArticles(), isOnBehalf ? 400 : 0);
+    return () => clearTimeout(timer);
+  }, [targetUsername, contestId, effectiveCode]);
 
   // 7. Filter & Sort Articles
+  const caseSensitiveFirst = effectiveDbName.endsWith("wiktionary");
   const availableArticles = useMemo(() => {
-    const submittedSet = new Set(alreadySubmitted.map((s) => s.toLowerCase()));
+    const submittedSet = new Set(alreadySubmitted.map((s) => titleKey(s, caseSensitiveFirst)));
     return fetchedArticles.filter(
-      (a) => a && a.title && !submittedSet.has(a.title.toLowerCase()) && !isDisambigTitle(a.title)
+      (a) => a && a.title && !submittedSet.has(titleKey(a.title, caseSensitiveFirst)) && !isDisambigTitle(a.title)
     );
-  }, [fetchedArticles, alreadySubmitted]);
+  }, [fetchedArticles, alreadySubmitted, caseSensitiveFirst]);
 
   const submittedArticles = useMemo(() => {
-    const submittedSet = new Set(alreadySubmitted.map((s) => s.toLowerCase()));
+    const submittedSet = new Set(alreadySubmitted.map((s) => titleKey(s, caseSensitiveFirst)));
     return fetchedArticles.filter(
-      (a) => a && a.title && submittedSet.has(a.title.toLowerCase()) && !isDisambigTitle(a.title)
+      (a) => a && a.title && submittedSet.has(titleKey(a.title, caseSensitiveFirst)) && !isDisambigTitle(a.title)
     );
-  }, [fetchedArticles, alreadySubmitted]);
+  }, [fetchedArticles, alreadySubmitted, caseSensitiveFirst]);
+
+  // Manual entry: one title or URL per line, parsed and de-duplicated.
+  const parsedManualTitles = useMemo(() => {
+    const seen = new Set<string>();
+    return manualTitles
+      .split("\n")
+      .map(parseTitleInput)
+      .filter((title) => {
+        const key = titleKey(title, caseSensitiveFirst);
+        if (!title || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [manualTitles, caseSensitiveFirst]);
 
   const filteredAvailable = useMemo(() => {
     const q = articleSearch.toLowerCase().trim();
@@ -452,10 +517,7 @@ export default function SubmitArticlesClient({
     if (activeTab === "auto") {
       titlesToSubmit = selectedArticles.filter((t) => t && !isDisambigTitle(t));
     } else {
-      titlesToSubmit = manualTitles
-        .split("\n")
-        .map((t) => t.trim())
-        .filter((t) => t && !isDisambigTitle(t));
+      titlesToSubmit = parsedManualTitles.filter((t) => !isDisambigTitle(t));
     }
 
     if (titlesToSubmit.length === 0) {
@@ -1059,9 +1121,9 @@ export default function SubmitArticlesClient({
             disabled={
               isSubmitting ||
               isPendingApproval ||
-              isContestClosed ||
-              isContestNotOpen ||
-              (activeTab === "auto" ? selectedArticles.length === 0 : !manualTitles.trim())
+              isDeleted ||
+              isOutsideWindowBlocked ||
+              (activeTab === "auto" ? selectedArticles.length === 0 : parsedManualTitles.length === 0)
             }
             className="w-full sm:max-w-md gap-2 font-bold cursor-pointer text-sm shadow-md"
           >
@@ -1070,7 +1132,7 @@ export default function SubmitArticlesClient({
               "feather-submit-btn-action",
               activeTab === "auto"
                 ? selectedArticles.length
-                : manualTitles.split("\n").filter((t) => t.trim()).length
+                : parsedManualTitles.length
             )}
           </Button>
         </div>

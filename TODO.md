@@ -30,6 +30,8 @@ Round 2 (backend; tests in `handlers/audit_fixes_test.go` and `worker/queue_test
 
 ## Audit 2 (5 Dec 2026, after deploy 9777dae)
 
+Round 3 (6 Dec 2026, not yet deployed): everything below is fixed except the two Low (frontend) refactors left open. New tests: `handlers/audit2_test.go` (stats days in the wiki's time zone, chat ban/timeout state) and `wikitext.TestAudit2WordCounterDetails`. Deploying lowers some word counts again (categories, captions, entities, `__NOTOC__`), and the startup refresh applies that to running contests. Contest stats now bucket days in the contest's `wiki_tz`.
+
 Production since the deploy: every request answered 200, no errors. Items marked ✔ were verified by hand; the rest come from code-reading reviewers.
 
 ### High
@@ -40,58 +42,58 @@ Production since the deploy: every request answered 200, no errors. Items marked
 
 ### Medium (backend)
 - [x] **Regression from round 1:** organizers of the parent campaign don't see Delete (review console) or Redistribute (jury hub) on an edition. The backend allows them; `contest.organizers` lists only the edition's own organizers.
-- [ ] Saving a campaign's settings unlinks its soft-deleted editions (UpdateContest :1324 clears every child, then re-links only the listed codes).
-- [ ] An admin saving a pending or rejected contest's settings approves it: the form sends `pending_approval`, which UpdateContest turns into `active` (:1176). No notification, no cascade.
-- [ ] The "All communities" leaderboard (GetStandings ~:3988) and the campaign article list (`db.go:375`, `:532`) include soft-deleted editions.
-- [ ] Campaign leaderboard links to `/contests/{campaign}/users/X` show nothing: GetContestUserProfile filters on the campaign's id only.
-- [ ] A re-review request rewrites word and byte counts after the contest has ended (`discussions.go:291`).
-- [ ] A MediaWiki failure (maxlag, readonly, 5xx, timeout) is reported as "Page does not exist" (`FetchPageInfo`, `FetchLatestPageMetrics`, `FetchPagesBatch` returns a nil error).
-- [ ] `{{Disambiguation needed}}` inside a normal article is treated as a disambiguation page (substring check on `{{disambig`).
-- [ ] Talk templates are prepended to `Talk:Old` when the article was moved, turning the redirect into a page (no `redirect=1`).
-- [ ] The admin status cache never expires, and caches `false` when the lookups failed.
-- [ ] Word counts: category or interwiki links that are not alone on their line, and file captions that contain a link, leave words behind.
-- [ ] CreateContest accepts an end date before the start date (only Update checks).
+- [x] Saving a campaign's settings unlinks its soft-deleted editions (UpdateContest :1324 clears every child, then re-links only the listed codes).
+- [x] An admin saving a pending or rejected contest's settings approves it: the form sends `pending_approval`, which UpdateContest turns into `active` (:1176). No notification, no cascade.
+- [x] The "All communities" leaderboard (GetStandings ~:3988) and the campaign article list (`db.go:375`, `:532`) include soft-deleted editions.
+- [x] Campaign leaderboard links to `/contests/{campaign}/users/X` show nothing: GetContestUserProfile filters on the campaign's id only.
+- [x] A re-review request rewrites word and byte counts after the contest has ended (`discussions.go:291`).
+- [x] A MediaWiki failure (maxlag, readonly, 5xx, timeout) is reported as "Page does not exist" (`FetchPageInfo`, `FetchLatestPageMetrics`, `FetchPagesBatch` returns a nil error).
+- [x] `{{Disambiguation needed}}` inside a normal article is treated as a disambiguation page (substring check on `{{disambig`).
+- [x] Talk templates are prepended to `Talk:Old` when the article was moved, turning the redirect into a page (no `redirect=1`).
+- [x] The admin status cache never expires, and caches `false` when the lookups failed.
+- [x] Word counts: category or interwiki links that are not alone on their line, and file captions that contain a link, leave words behind.
+- [x] CreateContest accepts an end date before the start date (only Update checks).
 
 ### Medium (frontend)
-- [ ] The home page formats dates without `wiki_tz` (ListContests doesn't select it), so start dates can show a day early.
-- [ ] Submit page: the button uses the campaign's dates, not the edition's, and blocks organizers, who may submit outside the window.
-- [ ] On-behalf fetch: a response for an earlier username (`A`) is applied while the target is now `Abc`.
-- [ ] Dashboard search filters only the loaded rows; it never sends `q`.
-- [ ] Countdown uses `Date.now()` during SSR, which causes a hydration mismatch.
-- [ ] Load-more can append a response from the previous filter.
+- [x] The home page formats dates without `wiki_tz` (ListContests doesn't select it), so start dates can show a day early.
+- [x] Submit page: the button uses the campaign's dates, not the edition's, and blocks organizers, who may submit outside the window.
+- [x] On-behalf fetch: a response for an earlier username (`A`) is applied while the target is now `Abc`.
+- [x] Dashboard search filters only the loaded rows; it never sends `q`.
+- [x] Countdown uses `Date.now()` during SSR, which causes a hydration mismatch.
+- [x] Load-more can append a response from the previous filter.
 
 ### Low
-- [ ] Undo restores by `ORDER BY r.id DESC`, but `upsertReview` keeps a jury's id. Order by `timestamp DESC, id DESC`.
-- [ ] `ReviewArticle` "pending" from a jury with no review reports success. A failed `upsertReview` leaves the lock held. Lock database errors are reported as "being judged by another jury".
-- [ ] `HideDeletedContests` checks admin rights before the contest status: two extra queries per GET. `/api/campaigns/{code}/chat` isn't covered.
-- [ ] Chat: a later warning lifts an active timeout (newest row only), and `lift_timeout` also lifts a ban. Timeouts are written as RFC3339; MariaDB parses `...Z` in a CAST, but no real insert has been seen yet.
-- [ ] Stats: day buckets use UTC dates, busiest-day ties are random (map order), standings have no final tiebreaker, and skipped reviews count as judged.
-- [ ] Comment notification snippets are cut at byte 77, which splits Bengali characters.
-- [ ] SubmitArticles doesn't refuse an umbrella campaign. CreateSubContest makes editions `active` under a pending campaign.
-- [ ] Word counter details: `__NOTOC__`, a heading with a trailing space, an unclosed `<!--`, `&ndash;`, `</gallery >`, and `CountRefs` counting refs inside comments.
-- [ ] livecount: no idle timeout on the stream, `movedTo`/`alias` never pruned, and `refreshAll` ignores shutdown.
-- [ ] Frontend: manual titles aren't parsed (URLs, `#fragment`, duplicates), new chat messages show local server time, the dashboard query breaks the zero-stale rule, `fetchWikiSiteinfo` is unused (no default time zone), and the settings form can lose early edits.
+- [x] Undo restores by `ORDER BY r.id DESC`, but `upsertReview` keeps a jury's id. Order by `timestamp DESC, id DESC`.
+- [x] `ReviewArticle` "pending" from a jury with no review reports success. A failed `upsertReview` leaves the lock held. Lock database errors are reported as "being judged by another jury".
+- [x] `HideDeletedContests` checks admin rights before the contest status: two extra queries per GET. `/api/campaigns/{code}/chat` isn't covered.
+- [x] Chat: a later warning lifts an active timeout (newest row only), and `lift_timeout` also lifts a ban. Timeouts are written as RFC3339; MariaDB parses `...Z` in a CAST, but no real insert has been seen yet.
+- [x] Stats: day buckets use UTC dates, busiest-day ties are random (map order), standings have no final tiebreaker, and skipped reviews count as judged.
+- [x] Comment notification snippets are cut at byte 77, which splits Bengali characters.
+- [x] SubmitArticles doesn't refuse an umbrella campaign. CreateSubContest makes editions `active` under a pending campaign.
+- [x] Word counter details: `__NOTOC__`, a heading with a trailing space, an unclosed `<!--`, `&ndash;`, `</gallery >`, and `CountRefs` counting refs inside comments.
+- [x] livecount: no idle timeout on the stream, `movedTo`/`alias` never pruned, and `refreshAll` ignores shutdown.
+- [x] Frontend: manual titles aren't parsed (URLs, `#fragment`, duplicates), new chat messages show local server time, the dashboard query breaks the zero-stale rule, `fetchWikiSiteinfo` is unused (no default time zone), and the settings form can lose early edits.
 
 ## High
 
-- [ ] **The review console loses the typed comment.** `handleShortcut` in `ReviewQueueClient.tsx` has a stale `handleDecision`/`comment`. With `C`, typing, `Esc`, `R`, the rejection reason is dropped.
+- [x] **The review console loses the typed comment.** `handleShortcut` in `ReviewQueueClient.tsx` has a stale `handleDecision`/`comment`. With `C`, typing, `Esc`, `R`, the rejection reason is dropped.
 
 ## Medium (frontend)
 
-- [ ] **Bulk review hides failures.** Show the `failed` list. `postBulkInChunks` reads `result.detail`, but the backend sends `{"error": ...}`.
-- [ ] **`reviewArticle` / `redistributeContestQueues` throw a fixed English message.** Show the backend's `error` text, including the new 409 "being judged by another jury, or its contest is closed".
-- [ ] **Undo shortcut:** `U` doesn't work after judging the last article, still works after the 2 s window, and the restored article shows its old status.
-- [ ] **The lock heartbeat isn't restarted** when a decision fails.
-- [ ] **`getServerUserProfile` calls `/api/users/{name}` (404).** The route is `/api/users/{name}/profile`.
-- [ ] **The contest wizard links to `/login?return_to=`,** but the login page reads `returnTo`.
-- [ ] **The dashboard server render (`contests/[code]/page.tsx`) requests jury stats for umbrella campaigns.** The backend answers 400, which accounts for all 28 jury-stats 400s in the logs.
+- [x] **Bulk review hides failures.** Show the `failed` list. `postBulkInChunks` reads `result.detail`, but the backend sends `{"error": ...}`.
+- [x] **`reviewArticle` / `redistributeContestQueues` throw a fixed English message.** Show the backend's `error` text, including the new 409 "being judged by another jury, or its contest is closed".
+- [x] **Undo shortcut:** `U` doesn't work after judging the last article, still works after the 2 s window, and the restored article shows its old status.
+- [x] **The lock heartbeat isn't restarted** when a decision fails.
+- [x] **`getServerUserProfile` calls `/api/users/{name}` (404).** The route is `/api/users/{name}/profile`.
+- [x] **The contest wizard links to `/login?return_to=`,** but the login page reads `returnTo`.
+- [x] **The dashboard server render (`contests/[code]/page.tsx`) requests jury stats for umbrella campaigns.** The backend answers 400, which accounts for all 28 jury-stats 400s in the logs.
 
 ## Low (frontend)
 
 - [ ] **About 120 hardcoded English strings remain.** The worst files are `admin/page.tsx`, `ContestDashboardClient.tsx`, `ContestStatsClient.tsx` and `ReviewQueueClient.tsx`.
-- [ ] **i18n:** `feather-jury-export-json` is untranslated in bn, and `feather-license-translators-p1` has an English gloss.
+- [x] **i18n:** `feather-jury-export-json` is untranslated in bn, and `feather-license-translators-p1` has an English gloss.
 - [ ] **`admin/page.tsx` and `contests/new/page.tsx` are whole-page `"use client"`** (AGENTS.md 5.H).
-- [ ] **`ArticleDiscussionModal` invalidates the unused `["contest-articles"]` key.**
+- [x] **`ArticleDiscussionModal` invalidates the unused `["contest-articles"]` key.**
 
 ## Decisions needed / deliberately left
 

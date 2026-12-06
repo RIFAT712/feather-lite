@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -184,9 +184,12 @@ export default function SettingsClient({
     setEditEndDate(calculateEndOfDay(editStartDate, days));
   };
 
-  // Synchronize state when contest data loads
+  // Fill the form once per contest. The query refetches on mount and focus (zero-stale rule), and
+  // re-filling on every refetch overwrote what the organizer had already typed.
+  const filledForContestId = useRef<number | null>(null);
   useEffect(() => {
-    if (contest) {
+    if (contest && filledForContestId.current !== contest.id) {
+      filledForContestId.current = contest.id;
       setEditName(contest.name || "");
       setEditDescription(contest.description || "");
       setEditOnwikiPageUrl(contest.onwiki_page_url || "");

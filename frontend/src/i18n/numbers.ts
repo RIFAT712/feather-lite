@@ -137,7 +137,15 @@ export function formatLocaleDate(
 ): string {
   if (!date) return "";
   try {
-    const d = typeof date === "object" ? date : new Date(date);
+    // The server's zone-less "YYYY-MM-DD HH:MM:SS" strings are UTC; new Date() would read them as local time.
+    const d =
+      typeof date === "object"
+        ? date
+        : new Date(
+            typeof date === "string" && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(date)
+              ? date.replace(" ", "T") + "Z"
+              : date
+          );
     if (isNaN(d.getTime())) return String(date);
     const base = locale.toLowerCase().split("-")[0];
     const tag = LOCALE_DATE_TAGS[base] || locale;

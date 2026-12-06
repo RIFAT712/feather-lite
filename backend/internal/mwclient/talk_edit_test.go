@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"feather-backend/internal/config"
 )
@@ -164,3 +165,127 @@ func TestRefreshAccessTokenRejectedIsDistinguishable(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A moved article's Talk:Old is a redirect: the templates go on the target
+// page, which is also the page MissingTemplates checks.
+func TestPrependTemplatesFollowsTalkRedirect(t *testing.T) {
+	var edit url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost:
+			body, _ := io.ReadAll(r.Body)
+			edit, _ = url.ParseQuery(string(body))
+			_, _ = io.WriteString(w, `{"edit":{"result":"Success","newrevid":2}}`)
+		case r.URL.Query().Get("meta") == "tokens":
+			_, _ = io.WriteString(w, `{"query":{"tokens":{"csrftoken":"tok"}}}`)
+		case r.URL.Query().Get("redirects") == "1":
+			_, _ = io.WriteString(w, `{"query":{"redirects":[{"from":"Talk:Old","to":"Talk:New"}],"pages":[{"pageid":2,"title":"Talk:New","revisions":[{"slots":{"main":{"content":"{{A}}"}}}]}]}}`)
+		default:
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":1,"title":"Talk:Old","revisions":[{"slots":{"main":{"content":"#REDIRECT [[Talk:New]]"}}}]}]}}`)
+		}
+	}))
+	defer srv.Close()
+	allowed := tokenHostAllowed
+	tokenHostAllowed = func(raw string) bool { return raw == srv.URL || allowed(raw) }
+	defer func() { tokenHostAllowed = allowed }()
+
+	if err := PrependTemplatesToTalkPage(srv.URL, "Talk:Old", "{{A}}\n{{B}}", "s", "token"); err != nil {
+		t.Fatal(err)
+	}
+	if edit.Get("title") != "Talk:New" || edit.Get("prependtext") != "{{B}}\n" {
+		t.Errorf("edit title=%q prependtext=%q, want Talk:New and only {{B}}", edit.Get("title"), edit.Get("prependtext"))
+	}
+}
+
+// A wiki that could not answer (maxlag, readonly, 5xx) must not make a title
+// look nonexistent: it is left out of the result and an error is returned.
+func TestFetchPagesBatchReportsWikiErrors(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("titles") {
+		case "Lagged":
+			_, _ = io.WriteString(w, `{"error":{"code":"maxlag","info":"Waiting for a database server: 6 seconds lagged."}}`)
+		case "ReadOnly":
+			_, _ = io.WriteString(w, `{"error":{"code":"readonly","info":"The wiki is in read-only mode."}}`)
+		case "Down":
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"missing":true}]}}`)
+		case "Gone":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"Gone","missing":true}]}}`)
+		default:
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":1,"title":"Fine","length":20,"revisions":[{"user":"U","timestamp":"2026-12-01T00:00:00Z","slots":{"main":{"content":"One two three."}}}]}]}}`)
+		}
+	}))
+	defer srv.Close()
+
+	got, err := FetchPagesBatch(srv.URL, []string{"Lagged", "ReadOnly", "Down", "Gone", "Fine"})
+	if err == nil {
+		t.Fatal("expected an error when the wiki could not be asked")
+	}
+	for _, title := range []string{"Lagged", "ReadOnly", "Down"} {
+		if p, ok := got[title]; ok {
+			t.Errorf("%s: failed lookup reported as %+v, want it left out", title, p)
+		}
+	}
+	if p := got["Gone"]; p == nil || p.Exists {
+		t.Errorf("Gone: got %+v, want Exists=false", p)
+	}
+	if p := got["Fine"]; p == nil || !p.Exists || p.WordCount != 3 {
+		t.Errorf("Fine: got %+v, want an existing page with 3 words", p)
+	}
+}
+
+func TestDisambigTemplateWholeNamesOnly(t *testing.T) {
+	for text, want := range map[string]bool{
+		"{{Disambig}}":           true,
+		"{{disambiguation|geo}}": true,
+		"{{ Dab }}":              true,
+		"{{Template:Disambig}}":  true,
+		"{{দ্ব্যর্থতা নিরসন}}":                                     true,
+		"{{দ্ব্যর্থতা}}":                                           true,
+		"He met [[Smith]]{{Disambiguation needed|date=May 2026}}.": false,
+		"{{Disambig-cleanup}}":                                     false,
+		"{{dabble}}":                                               false,
+		"{{দ্ব্যর্থতা নিরসন প্রয়োজন}}": false,
+	} {
+		if got := disambigTemplate.MatchString(text); got != want {
+			t.Errorf("disambigTemplate(%q) = %v, want %v", text, got, want)
+		}
+	}
+}
+
+// A failed lookup must not be cached as "not an admin", and cached answers expire.
+func TestCheckIsAdminCache(t *testing.T) {
+	orig := httpClient
+	defer func() { httpClient = orig }()
+	const name = "Cache Test User"
+	defer adminStatusCache.Delete("cache test user")
+
+	httpClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: io.NopCloser(strings.NewReader("down")), Header: http.Header{}}, nil
+	})}
+	if _, err := CheckIsAdminOnAnyWiki(name); err == nil {
+		t.Error("both lookups failed: want an error")
+	}
+	if _, cached := IsCachedAdmin(name); cached {
+		t.Error("a failed lookup was cached")
+	}
+
+	httpClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body := `{"query":{"globaluserinfo":{"groups":[]},"users":[{"groups":["user"]}]}}`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
+	})}
+	if isAdmin, err := CheckIsAdminOnAnyWiki(name); err != nil || isAdmin {
+		t.Fatalf("plain user: got %v, %v", isAdmin, err)
+	}
+	if isAdmin, cached := IsCachedAdmin(name); !cached || isAdmin {
+		t.Errorf("answer not cached: %v %v", isAdmin, cached)
+	}
+
+	adminStatusCache.Store("cache test user", adminCacheEntry{true, time.Now().Add(-time.Second)})
+	if _, cached := IsCachedAdmin(name); cached {
+		t.Error("an expired entry is still served")
+	}
+	if GetAllCachedAdmins()["cache test user"] {
+		t.Error("an expired entry is listed as admin")
+	}
+}

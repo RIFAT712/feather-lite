@@ -106,7 +106,7 @@ export default function ArticleDiscussionModal({
     onSuccess: () => {
       setMessageText("");
       queryClient.invalidateQueries({ queryKey: ["article-messages", articleId] });
-      queryClient.invalidateQueries({ queryKey: ["contest-articles", contestCode] });
+      queryClient.invalidateQueries({ queryKey: ["articles", contestCode] });
     },
   });
 
@@ -118,7 +118,7 @@ export default function ArticleDiscussionModal({
       setReReviewNote("");
       setReReviewError(null);
       queryClient.invalidateQueries({ queryKey: ["article-messages", articleId] });
-      queryClient.invalidateQueries({ queryKey: ["contest-articles", contestCode] });
+      queryClient.invalidateQueries({ queryKey: ["articles", contestCode] });
       queryClient.invalidateQueries({ queryKey: ["unread-notifications-count"] });
       if (onReReviewRequested) onReReviewRequested();
     },

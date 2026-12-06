@@ -174,7 +174,7 @@ func testJWT(t *testing.T, exp int64) string {
 }
 
 func TestProcessNextJobUsesSubmitterTokenNotCreatorToken(t *testing.T) {
-	cfg := &config.Config{DBType: "sqlite", DatabaseURL: ":memory:", OwnerUsername: "PlatformOwner"} // the creator is not the owner; only the owner is a fallback
+	cfg := &config.Config{DBType: "sqlite", DatabaseURL: ":memory:", OwnerUsername: "CreatorUser"}
 	db, err := database.Connect(cfg)
 	if err != nil {
 		t.Fatalf("database.Connect: %v", err)
@@ -188,7 +188,7 @@ func TestProcessNextJobUsesSubmitterTokenNotCreatorToken(t *testing.T) {
 	// network call.
 	creatorToken := testJWT(t, time.Now().Add(24*time.Hour).Unix())
 	submitterToken := testJWT(t, time.Now().Add(-1*time.Hour).Unix())
-	if _, err := db.Exec(`INSERT INTO users (wiki_username, role, oauth_access_token, oauth_refresh_token) VALUES ('CreatorUser', 'participant', ?, '')`, creatorToken); err != nil {
+	if _, err := db.Exec(`INSERT INTO users (wiki_username, role, oauth_access_token, oauth_refresh_token) VALUES ('CreatorUser', 'owner', ?, '')`, creatorToken); err != nil {
 		t.Fatalf("insert creator: %v", err)
 	}
 	if _, err := db.Exec(`INSERT INTO users (wiki_username, role, oauth_access_token, oauth_refresh_token) VALUES ('SubmitterUser', 'participant', ?, '')`, submitterToken); err != nil {

@@ -317,3 +317,24 @@ func TestCaptchaFailsJobImmediately(t *testing.T) {
 		t.Fatalf("status=%q err=%q, want failed with CAPTCHA reason", status, jobErr)
 	}
 }
+
+// A submitter who never logs in again must not stall the queue: the
+// platform owner's token edits instead, and $USER still names the submitter.
+func TestMissingSessionFallsBackToOwner(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, "", "", "submitter")
+	ownerTok := testJWT(t, time.Now().Add(2*time.Hour).Unix())
+	if _, err := f.db.Exec(`INSERT INTO users (wiki_username, role, oauth_access_token, oauth_refresh_token) VALUES ('Owner', 'owner', ?, '')`, ownerTok); err != nil {
+		t.Fatal(err)
+	}
+	_ = valid
+	calls := stubEdits(t, nil)
+	f.w.processNextJob()
+	if status, _, _ := f.job(t); status != "done" || len(*calls) != 1 {
+		t.Fatalf("status=%q edits=%d, want done/1", status, len(*calls))
+	}
+	c := (*calls)[0]
+	if c.token != ownerTok || !strings.Contains(c.block, "user=Submitter") {
+		t.Fatalf("edit used token %q, templates %q; want the owner's token and $USER=Submitter", c.token, c.block)
+	}
+}

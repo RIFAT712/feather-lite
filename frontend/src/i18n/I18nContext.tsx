@@ -262,6 +262,24 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       try {
         // Pass raw numbers (converting bigint to number) into banana.i18n() so CLDR plural evaluation works accurately
         const normalizedParams = params.map((param) => (typeof param === "bigint" ? Number(param) : param));
+        // Numbers passed as parameters must show in the locale's own digits
+        // ("17%" read "১৭%" in Bengali). PLURAL needs the raw number, so only
+        // the plain $N placeholders outside "PLURAL:$N" are rewritten, and the
+        // raw numbers are still passed for the plural rules.
+        if (
+          normalizedParams.some((p) => typeof p === "number") &&
+          convertDigitsRaw("0123456789", locale) !== "0123456789"
+        ) {
+          const message = banana.getMessage(key);
+          if (message && message !== key) {
+            const localized = message.replace(/(PLURAL:\s*)?\$(\d+)(?!\d)/g, (all, plural, index) => {
+              if (plural) return all;
+              const value = normalizedParams[Number(index) - 1];
+              return typeof value === "number" ? convertDigitsRaw(value, locale) : all;
+            });
+            return banana.i18n(localized, ...normalizedParams);
+          }
+        }
         return banana.i18n(key, ...normalizedParams);
       } catch (err) {
         console.warn(`[i18n] Failed to format message for key "${key}":`, err);

@@ -666,7 +666,7 @@
     "feather-review-preview-bytes": "$1 bytes",
     "feather-review-preview-fetching": "Fetching rendered article from MediaWiki action API...",
     "feather-review-preview-error": "Could not load live preview. Use 'Open on Wiki' to view directly on the wiki.",
-    "feather-review-raw-wikitext": "Raw Wikitext",
+    "feather-review-raw-wikitext": "Raw wikitext",
     "feather-review-wikitext-copy": "Copy",
     "feather-review-wikitext-copied": "Copied",
     "feather-review-wikitext-copied-toast": "Wikitext copied to clipboard",
@@ -1014,7 +1014,6 @@
     "feather-review-discussion": "Discussion",
     "feather-review-visual": "Visual",
     "feather-review-wikitext": "Wikitext",
-    "feather-review-raw-wikitext": "Raw wikitext",
     "feather-review-copy": "Copy",
     "feather-review-copied": "Copied",
     "feather-review-wikitext-empty": "Wikitext not available.",
@@ -1117,5 +1116,10 @@
     "feather-profile-filter-reviews": "Filter evaluations...",
     "feather-profile-no-reviews-match": "No evaluations matching your filter.",
     "feather-profile-count-submissions": "$1 {{PLURAL:$1|submission|submissions}}",
-    "feather-profile-no-submissions-match": "No submissions matching your filter."
+    "feather-profile-no-submissions-match": "No submissions matching your filter.",
+    "feather-appearance": "Appearance",
+    "feather-palette-label": "Colour palette",
+    "feather-palette-wikimedia": "Wikimedia",
+    "feather-palette-paper": "Paper and ink",
+    "feather-palette-field": "Field notes"
 }

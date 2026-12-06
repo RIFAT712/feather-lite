@@ -666,7 +666,7 @@
     "feather-review-preview-bytes": "$1 বাইট",
     "feather-review-preview-fetching": "মিডিয়াউইকি অ্যাকশন এপিআই থেকে নিবন্ধ আনা হচ্ছে...",
     "feather-review-preview-error": "সরাসরি প্রাকদর্শন লোড করা যায়নি। উইকিতে দেখতে 'উইকি' বোতাম ব্যবহার করুন।",
-    "feather-review-raw-wikitext": "উইকিটেক্সট কোড",
+    "feather-review-raw-wikitext": "মূল উইকিটেক্সট",
     "feather-review-wikitext-copy": "কপি করুন",
     "feather-review-wikitext-copied": "কপি হয়েছে",
     "feather-review-wikitext-copied-toast": "উইকিটেক্সট ক্লিপবোর্ডে কপি করা হয়েছে",
@@ -1014,7 +1014,6 @@
     "feather-review-discussion": "আলোচনা",
     "feather-review-visual": "দৃশ্যমান রূপ",
     "feather-review-wikitext": "উইকিটেক্সট",
-    "feather-review-raw-wikitext": "মূল উইকিটেক্সট",
     "feather-review-copy": "অনুলিপি করুন",
     "feather-review-copied": "অনুলিপি করা হয়েছে",
     "feather-review-wikitext-empty": "উইকিটেক্সট উপলব্ধ নেই।",
@@ -1117,5 +1116,10 @@
     "feather-profile-filter-reviews": "মূল্যায়ন খুঁজুন...",
     "feather-profile-no-reviews-match": "এই খোঁজের সঙ্গে মেলে এমন কোনো মূল্যায়ন নেই।",
     "feather-profile-count-submissions": "$1টি জমা",
-    "feather-profile-no-submissions-match": "এই খোঁজের সঙ্গে মেলে এমন কোনো জমা নেই।"
+    "feather-profile-no-submissions-match": "এই খোঁজের সঙ্গে মেলে এমন কোনো জমা নেই।",
+    "feather-appearance": "চেহারা",
+    "feather-palette-label": "রঙের প্যালেট",
+    "feather-palette-wikimedia": "উইকিমিডিয়া",
+    "feather-palette-paper": "কাগজ ও কালি",
+    "feather-palette-field": "মাঠের খাতা"
 }

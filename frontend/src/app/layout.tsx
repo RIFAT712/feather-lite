@@ -3,6 +3,18 @@ import "./globals.css";
 import Providers from "./providers";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+// PALETTE SPIKE (throwaway): candidate fonts for the three directions.
+import {
+  Literata, Noto_Sans, Noto_Sans_Bengali, Noto_Serif_Bengali, Source_Sans_3, Hind_Siliguri,
+} from "next/font/google";
+const fLiterata = Literata({ subsets: ["latin"], variable: "--f-literata", display: "swap" });
+const fNotoSans = Noto_Sans({ subsets: ["latin"], variable: "--f-noto-sans", display: "swap" });
+const fNotoSansBn = Noto_Sans_Bengali({ subsets: ["bengali"], variable: "--f-noto-sans-bn", display: "swap" });
+const fNotoSerifBn = Noto_Serif_Bengali({ subsets: ["bengali"], variable: "--f-noto-serif-bn", display: "swap" });
+// Palette B fonts: downloaded only when that palette is chosen.
+const fSourceSans = Source_Sans_3({ subsets: ["latin"], variable: "--f-source-sans", display: "swap", preload: false });
+const fHind = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "500", "600", "700"], variable: "--f-hind", display: "swap", preload: false });
+const fontVars = [fLiterata, fNotoSans, fNotoSansBn, fNotoSerifBn, fSourceSans, fHind].map((f) => f.variable).join(" ");
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://feather.toolforge.org";
 
@@ -162,11 +174,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="en" className={`h-full antialiased ${fontVars}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              try {
+                var p = localStorage.getItem("feather-palette");
+                if (p === "a" || p === "b") document.documentElement.setAttribute("data-palette", p);
+              } catch (e) {}
               try {
                 var q = new URLSearchParams(location.search);
                 var saved = q.get("userlang") || q.get("uselang") || localStorage.getItem("feather_lang");

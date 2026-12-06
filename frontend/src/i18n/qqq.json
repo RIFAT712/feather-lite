@@ -666,7 +666,7 @@
     "feather-review-preview-bytes": "Byte count display for article preview.\n* $1 - Byte count.",
     "feather-review-preview-fetching": "Loading indicator message while querying MediaWiki Action API for rendered content.",
     "feather-review-preview-error": "Error notice displayed when live preview cannot be fetched from wiki.",
-    "feather-review-raw-wikitext": "Header title for the raw wikitext code pane.",
+    "feather-review-raw-wikitext": "Header title of the raw wikitext pane.",
     "feather-review-wikitext-copy": "Button text to copy raw wikitext to clipboard.",
     "feather-review-wikitext-copied": "Button text state indicating wikitext has been copied.",
     "feather-review-wikitext-copied-toast": "Toast notification when raw wikitext is copied to clipboard.",
@@ -1014,7 +1014,6 @@
     "feather-review-discussion": "Label for the article discussion button.",
     "feather-review-visual": "Tab label for the visual rendered article view on mobile.",
     "feather-review-wikitext": "Label for the raw wikitext toggle switch.",
-    "feather-review-raw-wikitext": "Header title of the raw wikitext pane.",
     "feather-review-copy": "Button text to copy raw wikitext to clipboard.",
     "feather-review-copied": "Button text after raw wikitext is copied to clipboard.",
     "feather-review-wikitext-empty": "Message shown when raw wikitext is unavailable.",
@@ -1117,5 +1116,10 @@
     "feather-profile-filter-reviews": "Placeholder of the evaluation filter box.",
     "feather-profile-no-reviews-match": "Shown when the evaluation filter matches nothing.",
     "feather-profile-count-submissions": "Count of submissions shown. $1 is the number.",
-    "feather-profile-no-submissions-match": "Shown when the submission filter matches nothing."
+    "feather-profile-no-submissions-match": "Shown when the submission filter matches nothing.",
+    "feather-appearance": "Tooltip and accessible name of the navbar button that opens the appearance menu (colour palette and light/dark mode).",
+    "feather-palette-label": "Heading above the list of colour palettes in the appearance menu.",
+    "feather-palette-wikimedia": "Name of the default colour palette, based on the colours of the Wikimedia logo.",
+    "feather-palette-paper": "Name of a colour palette with a warm paper background, dark ink text and blue accents.",
+    "feather-palette-field": "Name of a colour palette with sand backgrounds, forest green and terracotta, like a field notebook."
 }

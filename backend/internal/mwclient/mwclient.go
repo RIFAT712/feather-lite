@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1439,6 +1440,41 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	}
 
 	return nil
+}
+
+// tokenIdentity says who the wiki whose api.php is apiURL takes the token
+// for, and whether that account has skipcaptcha there.
+func tokenIdentity(apiURL, oauthToken string) string {
+	req, err := http.NewRequest("GET", apiURL+"?action=query&meta=userinfo&uiprop=rights&format=json&formatversion=2", nil)
+	if err != nil {
+		return "unknown"
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	if setBearer(req, oauthToken) != nil {
+		return "unknown"
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "unknown"
+	}
+	defer resp.Body.Close()
+	var res struct {
+		Query struct {
+			UserInfo struct {
+				Name   string   `json:"name"`
+				Anon   bool     `json:"anon"`
+				Rights []string `json:"rights"`
+			} `json:"userinfo"`
+		} `json:"query"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&res) != nil {
+		return "unknown"
+	}
+	u := res.Query.UserInfo
+	if u.Anon {
+		return "logged out (" + u.Name + ")"
+	}
+	return fmt.Sprintf("%s, skipcaptcha=%v", u.Name, slices.Contains(u.Rights, "skipcaptcha"))
 }
 
 // MissingTemplates returns the template lines of templatesBlock (one

@@ -172,7 +172,11 @@ export function formatLocaleDateRange(
   try {
     const a = toDate(start), b = toDate(end);
     if (isNaN(a.getTime()) || isNaN(b.getTime())) return "";
-    return new Intl.DateTimeFormat(dateTag(locale), { timeZone, day: "numeric", month: "short", year: "numeric" }).formatRange(a, b);
+    // Node's ICU (server) and the browser's differ in the spaces around "–" (thin vs normal);
+    // normalize them so server and client render the same text.
+    return new Intl.DateTimeFormat(dateTag(locale), { timeZone, day: "numeric", month: "short", year: "numeric" })
+      .formatRange(a, b)
+      .replace(/[\u2009\u202f\u00a0]/g, " ");
   } catch {
     return "";
   }

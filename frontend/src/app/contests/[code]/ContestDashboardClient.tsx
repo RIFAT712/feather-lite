@@ -22,7 +22,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ProgressBar } from "@/components/feather/ui";
+import { cn } from "cn";
+import ContestShell, { contestRoles as getContestRoles, type ContestTab } from "@/components/contests/ContestShell";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -736,25 +739,7 @@ export default function ContestDashboardClient({
     return out;
   }, [contest?.organizers]);
 
-  const isOrganizer = useMemo(() => {
-    if (!me?.is_authenticated) return false;
-    if (me.role === "owner" || me.role === "admin" || (me as any)?.is_owner || (me as any)?.is_admin) return true;
-    if (contest?.created_by_id && me.user_id && contest.created_by_id === me.user_id) return true;
-    const meLower = me.wiki_username?.trim().toLowerCase();
-    if (!meLower) return false;
-    if (contest?.created_by_username && contest.created_by_username.trim().toLowerCase() === meLower) return true;
-    if (contest?.organizers?.some((o) => o.trim().toLowerCase() === meLower)) return true;
-    return false;
-  }, [me, contest]);
-
-  const isJuryOrOrganizer = useMemo(() => {
-    if (isOrganizer) return true;
-    if (!me?.is_authenticated) return false;
-    const meLower = me.wiki_username?.trim().toLowerCase();
-    if (!meLower) return false;
-    if (contest?.juries?.some((j) => j.trim().toLowerCase() === meLower)) return true;
-    return false;
-  }, [isOrganizer, me, contest]);
+  const { isOrganizer, isJuryOrOrganizer } = getContestRoles(contest, me);
 
   const isCreator = Boolean(contest?.created_by_id && me?.user_id && contest.created_by_id === me.user_id);
   const [isApproving, setIsApproving] = useState(false);
@@ -774,12 +759,29 @@ export default function ContestDashboardClient({
     }
   };
 
-  // Default active tab initialization
+  // Tabs live in ?tab= so they can be shared; switching uses replaceState (no server round trip).
+  const tabParam = searchParams.get("tab") as ContestTab | null;
   useEffect(() => {
-    if (contest && !activeTab) {
-      setActiveTab(contest.is_umbrella ? "communities" : "standings");
-    }
-  }, [contest, activeTab]);
+    if (!contest || activeTab) return;
+    const allowed: ContestTab[] = contest.is_umbrella
+      ? ["communities", "about", "submissions", "standings", "people"]
+      : ["about", "submissions", "standings", "people"];
+    setActiveTab(
+      tabParam && allowed.includes(tabParam)
+        ? tabParam
+        : contest.is_umbrella
+        ? "communities"
+        : new Date(contest.start_date).getTime() > nowMs
+        ? "about"
+        : "standings"
+    );
+  }, [contest, activeTab, tabParam, nowMs]);
+  const changeTab = useCallback((tab: ContestTab) => {
+    setActiveTab(tab);
+    const q = new URLSearchParams(window.location.search);
+    q.set("tab", tab);
+    window.history.replaceState(null, "", `?${q.toString()}`);
+  }, []);
 
   // Contest metric mode (word vs byte evaluation)
   const isWordBased = Boolean(
@@ -1129,74 +1131,6 @@ export default function ContestDashboardClient({
   };
 
   // Share Dialog & Link Preview states
-  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
-  const [copiedShareLink, setCopiedShareLink] = useState(false);
-  const [copiedWikitextAnnouncement, setCopiedWikitextAnnouncement] = useState(false);
-
-  // Computed share URL
-  const shareUrl = useMemo(() => {
-    if (typeof window !== "undefined" && window.location.origin) {
-      return `${window.location.origin}/contests/${code}`;
-    }
-    return `https://feather.toolforge.org/contests/${code}`;
-  }, [code]);
-
-  // Social share URLs
-  const whatsappShareUrl = useMemo(() => {
-    const text = `${contest?.name || "Feather Contest"}\n${shareUrl}`;
-    return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-  }, [contest?.name, shareUrl]);
-
-  const telegramShareUrl = useMemo(() => {
-    return `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(contest?.name || "Feather Contest")}`;
-  }, [contest?.name, shareUrl]);
-
-  const twitterShareUrl = useMemo(() => {
-    const text = `${contest?.name || "Feather Contest"} on Feather (@Wikimedia)`;
-    return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
-  }, [contest?.name, shareUrl]);
-
-  const facebookShareUrl = useMemo(() => {
-    return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
-  }, [shareUrl]);
-
-  // Wikitext announcement snippet for Wikipedia community pages
-  const wikitextAnnouncement = useMemo(() => {
-    const contestName = contest?.name || "Contest";
-    const startDate = formatDateDDMMYYYY(contest?.start_date || "");
-    const endDate = formatDateDDMMYYYY(contest?.end_date || "");
-    if (locale === "bn") {
-      return `== ${contestName} শুরু হয়েছে! ==\nসুপ্রিয় উইকিপিডিয়ান,\n\n[${shareUrl} ${contestName}]${startDate && endDate ? ` (${startDate} — ${endDate})` : ""} শুরু হয়েছে। প্রতিযোগিতায় অংশগ্রহণ করতে, বিস্তারিত নিয়মাবলী জানতে এবং আপনার নিবন্ধ জমা দিতে দয়া করে [${shareUrl} ফেদার প্রতিযোগিতা ড্যাশবোর্ডে] যান।\n\nসকলের সক্রিয় অংশগ্রহণ ও সাফল্য কামনা করছি। ~~~~`;
-    }
-    return `== ${contestName} has started! ==\nDear Wikipedians,\n\n[${shareUrl} ${contestName}]${startDate && endDate ? ` (${startDate} — ${endDate})` : ""} is now underway. To participate, review contest guidelines, and submit your eligible articles, please visit the [${shareUrl} Feather contest dashboard].\n\nHappy editing! ~~~~`;
-  }, [contest?.name, contest?.start_date, contest?.end_date, formatDateDDMMYYYY, shareUrl, locale]);
-
-  const handleCopyShareLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedShareLink(true);
-      toast.success(t("feather-contest-share-copied"));
-      setTimeout(() => setCopiedShareLink(false), 2000);
-    } catch {
-      toast.error("Failed to copy link");
-    }
-  };
-
-  const handleCopyWikitextAnnouncement = async () => {
-    try {
-      await navigator.clipboard.writeText(wikitextAnnouncement);
-      setCopiedWikitextAnnouncement(true);
-      toast.success(t("feather-contest-share-wikitext-copied"));
-      setTimeout(() => setCopiedWikitextAnnouncement(false), 2000);
-    } catch {
-      toast.error("Failed to copy wikitext");
-    }
-  };
-
-  const copyContestLink = () => {
-    setIsShareDialogOpen(true);
-  };
-
   if (contestLoading) {
     return (
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -1375,1096 +1309,17 @@ export default function ContestDashboardClient({
     : 0;
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      {/* Back Link */}
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-4 transition-colors cursor-pointer"
-      >
-        <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-        {t("feather-nav-back-contests")}
-      </Link>
-
-      {/* Parent Campaign Banner (for Local Sub-Contests) */}
-      {contest.parent_contest_id && (
-        <div className="mb-5 p-3 sm:px-4 rounded-xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <span className="flex items-center justify-center h-7 w-7 rounded-lg bg-primary/10 text-primary shrink-0">
-              <Layers className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-muted-foreground text-[11px]">
-                {t("feather-campaign-part-of", contest.parent_contest_name || "Campaign")}
-              </div>
-              <Link
-                href={`/contests/${contest.parent_contest_code}`}
-                className="font-semibold text-primary hover:underline inline-flex items-center gap-1 mt-0.5"
-              >
-                <span>{t("feather-campaign-view-central")}</span>
-                <ArrowRight className="h-3 w-3 rtl:rotate-180" />
-              </Link>
-            </div>
-          </div>
-
-          {contest.sub_contests && contest.sub_contests.length > 0 && (
-            <div className="flex items-center gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-border/50">
-              <span className="text-[11px] text-muted-foreground font-medium">{t("feather-campaign-switch-community")}:</span>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {contest.sub_contests.map((sister) => {
-                  const sInfo = getWikiInfo(sister.wiki_dbname);
-                  const sisterDisplayName = sister.name.includes("???")
-                    ? `${contest.name} (${sInfo?.nativeName || sInfo?.englishName || sister.wiki_dbname})`
-                    : sister.name;
-                  return (
-                    <Link
-                      key={sister.code}
-                      href={`/contests/${sister.code}`}
-                      className="px-2 py-0.5 rounded-md border border-border bg-card hover:bg-muted/80 text-[11px] font-medium font-mono text-foreground transition-colors cursor-pointer"
-                      title={sisterDisplayName}
-                    >
-                      {sister.wiki_lang || sister.wiki_dbname}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Pending Approval Banner */}
-      {contest.status === "pending_approval" && (
-        <div className="mb-6 p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong className="font-semibold block mb-0.5">Pending Administrator Review</strong>
-              {t("feather-contest-pending-approval-banner")}
-            </div>
-          </div>
-          {isOwner && (
-            <Button
-              size="sm"
-              disabled={isApproving}
-              onClick={handleQuickApprove}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-xs"
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span>{t("feather-contest-pending-approval-action")}</span>
-            </Button>
-          )}
-        </div>
-      )}
-
-      {/* 1. Header Overview Card */}
-      <Card className="mb-6 shadow-sm border-border/80 bg-gradient-to-b from-card via-card to-card/60 backdrop-blur-xs overflow-hidden relative">
-        <CardHeader className="p-4 sm:p-6 pb-4">
-          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
-            <div className="space-y-3 flex-1 min-w-0">
-              {/* Status Indicator Badge & Wiki Pill Row */}
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* Status Indicator Badge */}
-                {(() => {
-                  const isPending = contest.status === "pending_approval";
-                  const isDraft = contest.status === "draft";
-                  const isEnded = contest.status === "ended" || countdownInfo.isEnded;
-                  const isUpcoming = isActive && countdownInfo.isUpcoming;
-
-                  let label = contest.status;
-                  if (isUpcoming) label = t("feather-contest-status-upcoming");
-                  else if (isActive) label = t("feather-contest-status-active");
-                  else if (isPending) label = t("feather-contest-status-pending-approval");
-                  else if (isDraft) label = t("feather-contest-status-draft");
-                  else if (isEnded) label = t("feather-contest-status-ended");
-
-                  let badgeClass = "bg-muted/40 text-muted-foreground border-border/60";
-                  let dotEl = <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60 shrink-0" />;
-
-                  if (isUpcoming) {
-                    badgeClass = "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/25";
-                    dotEl = (
-                      <span className="relative flex h-2 w-2 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
-                      </span>
-                    );
-                  } else if (isActive) {
-                    badgeClass = "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25";
-                    dotEl = (
-                      <span className="relative flex h-2 w-2 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                      </span>
-                    );
-                  } else if (isPending) {
-                    badgeClass = "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25";
-                    dotEl = (
-                      <span className="relative flex h-2 w-2 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
-                      </span>
-                    );
-                  } else if (isDraft) {
-                    badgeClass = "bg-muted/60 text-muted-foreground border-border/70";
-                    dotEl = <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />;
-                  }
-
-                  return (
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium border shrink-0 whitespace-nowrap ${badgeClass}`}
-                    >
-                      {dotEl}
-                      <span>{label}</span>
-                    </div>
-                  );
-                })()}
-
-                {contest.is_umbrella ? (
-                  <>
-                    <a
-                      href={contest.onwiki_page_url ? getOnwikiPageLink(contest.onwiki_page_url, "https://meta.wikimedia.org") : "#communities"}
-                      {...(contest.onwiki_page_url ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      className="text-xs text-foreground/90 flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-border/70 bg-muted/30 hover:bg-muted/60 transition-colors shrink-0 whitespace-nowrap font-medium cursor-pointer"
-                      title={contest.onwiki_page_url ? `Meta-Wiki — ${contest.onwiki_page_url}` : t("feather-campaign-badge")}
-                    >
-                      <MetaWikiLogoIcon className="h-3.5 w-3.5 shrink-0" />
-                      <span>{t("feather-campaign-badge")}</span>
-                      {contest.onwiki_page_url && <ExternalLink className="h-2.5 w-2.5 opacity-60 ml-0.5" />}
-                    </a>
-
-                    {(contest.sub_contest_count || contest.sub_contests?.length) ? (
-                      <a
-                        href="#communities"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setActiveTab("communities");
-                          const el = document.getElementById("campaign-tabs");
-                          el?.scrollIntoView({ behavior: "smooth" });
-                        }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium border shrink-0 whitespace-nowrap bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/25 hover:bg-blue-500/20 transition-colors cursor-pointer"
-                        title={t("feather-campaign-tab-communities")}
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
-                        <span>{t("feather-campaign-communities-count", contest.sub_contest_count || contest.sub_contests?.length || 0)}</span>
-                      </a>
-                    ) : null}
-                  </>
-                ) : (
-                  (() => {
-                    const pMeta = getProjectMeta(contest.wiki_dbname);
-                    const pName = t(`feather-project-${pMeta.id}`) || (locale === "bn" ? pMeta.nativeName : pMeta.name);
-                    const wikiInfo = getWikiInfo(contest.wiki_dbname);
-                    const targetHref = getOnwikiPageLink(contest.onwiki_page_url, contest.wiki_url || `https://${contest.wiki_dbname}.org`);
-                    return (
-                      <a
-                        href={targetHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 cursor-pointer transition-colors px-2.5 py-0.5 rounded-md border border-border/70 bg-muted/30 hover:bg-muted/60"
-                        title={contest.onwiki_page_url ? `${wikiInfo?.englishName || pMeta.name} — ${contest.onwiki_page_url}` : `${wikiInfo?.englishName || pMeta.name} (${contest.wiki_dbname})`}
-                      >
-                        <img
-                          src={pMeta.icon}
-                          alt=""
-                          className="h-3.5 w-3.5 object-contain shrink-0"
-                          onError={(e) => {
-                            e.currentTarget.src = "/icons/projects/wikipedia.svg";
-                          }}
-                        />
-                        <span className="font-medium text-foreground">{pName}</span>
-                        {contest.wiki_lang && (
-                          <span className="text-[10px] font-mono text-muted-foreground uppercase">
-                            ({contest.wiki_lang})
-                          </span>
-                        )}
-                        <ExternalLink className="h-2.5 w-2.5 opacity-60" />
-                      </a>
-                    );
-                  })()
-                )}
-              </div>
-
-              {/* Contest Title */}
-              <CardTitle className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-foreground leading-tight break-words">
-                {contest.name}
-              </CardTitle>
-
-              {/* Description */}
-              <CardDescription className="text-xs sm:text-sm text-muted-foreground max-w-3xl leading-relaxed break-words whitespace-pre-line">
-                {contest.description || t("feather-contest-no-desc")}
-              </CardDescription>
-
-              {/* Contest Organizers Roster */}
-              {contestOrganizersList.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-1.5 text-xs">
-                  <span className="font-semibold text-muted-foreground flex items-center gap-1.5 shrink-0">
-                    <Shield className="h-3.5 w-3.5 text-indigo-500" />
-                    <span>{t("feather-contest-organizers-label")}:</span>
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {contestOrganizersList.map((orgName) => (
-                      <Link
-                        key={orgName}
-                        href={`/contests/${code}/users/${encodeURIComponent(orgName)}`}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/10 hover:bg-indigo-500/15 text-foreground border border-indigo-500/30 hover:border-indigo-500/50 transition-colors font-medium text-xs group"
-                        title={orgName}
-                      >
-                        <span className="font-mono text-xs">{orgName}</span>
-                        <UserBadge username={orgName} contestRoles={contestRoles} />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Jury Members Roster */}
-              {contest.juries && contest.juries.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-1.5 text-xs">
-                  <span className="font-semibold text-muted-foreground flex items-center gap-1.5 shrink-0">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>{contest.is_umbrella ? t("feather-campaign-tab-organizers") : t("feather-contest-tab-juries")}:</span>
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {contest.juries.map((juryName) => (
-                      <Link
-                        key={juryName}
-                        href={`/contests/${code}/users/${encodeURIComponent(juryName)}`}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted/60 hover:bg-muted text-foreground border border-border/70 hover:border-border transition-colors font-medium text-xs group"
-                        title={juryName}
-                      >
-                        <span className="font-mono text-xs">{juryName}</span>
-                        <UserBadge username={juryName} contestRoles={contestRoles} />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Action Toolbar */}
-            <div className="flex flex-col sm:flex-row lg:flex-col items-stretch lg:items-end gap-2.5 shrink-0 w-full sm:w-auto">
-              {/* Primary User Actions */}
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                {contest.is_umbrella ? (
-                  <Button
-                    onClick={() => setIsSubmitPickerOpen(true)}
-                    variant="default"
-                    size="default"
-                    className="flex-1 sm:flex-none gap-2 cursor-pointer font-semibold shadow-xs text-xs sm:text-sm px-4 py-2"
-                  >
-                    <Upload className="h-4 w-4" />
-                    <span>{t("feather-campaign-submit-cta")}</span>
-                  </Button>
-                ) : contest.status !== "pending_approval" ? (
-                  <Link
-                    href={`/contests/${code}/submit`}
-                    className={buttonVariants({
-                      variant: "default",
-                      size: "default",
-                      className:
-                        "flex-1 sm:flex-none gap-2 cursor-pointer font-semibold shadow-xs text-xs sm:text-sm px-4 py-2",
-                    })}
-                  >
-                    <Upload className="h-4 w-4" />
-                    <span>{t("feather-contest-action-submit")}</span>
-                  </Link>
-                ) : (
-                  <Button
-                    disabled
-                    variant="outline"
-                    className="flex-1 sm:flex-none gap-1.5 text-xs text-muted-foreground opacity-60 cursor-not-allowed"
-                    title={t("feather-contest-pending-approval-banner")}
-                  >
-                    <Upload className="h-4 w-4" />
-                    <span>{t("feather-contest-action-submit")}</span>
-                  </Button>
-                )}
-
-                {/* Share Button (Opens dedicated Share & Link Preview Dialog) */}
-                <Button
-                  variant="outline"
-                  size="default"
-                  onClick={() => setIsShareDialogOpen(true)}
-                  className="gap-2 cursor-pointer font-medium text-xs sm:text-sm px-3.5 shadow-2xs hover:bg-muted/80"
-                  title={t("feather-contest-share-btn")}
-                >
-                  <Share2 className="h-4 w-4 text-primary" />
-                  <span>{t("feather-contest-share-btn")}</span>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="default"
-                  onClick={() => setActiveTab("chat")}
-                  className="gap-2 cursor-pointer font-medium text-xs sm:text-sm px-3.5 shadow-2xs hover:bg-muted/80"
-                  title={t("feather-chat-title")}
-                >
-                  <MessageSquare className="h-4 w-4 text-primary" />
-                  <span>{t("feather-chat-title")}</span>
-                </Button>
-              </div>
-
-              {/* Organizer & Jury Quick Tools */}
-              {(isJuryOrOrganizer || isOrganizer) && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 lg:pt-0 w-full sm:w-auto justify-start lg:justify-end border-t lg:border-t-0 border-border/50">
-                  {contest.is_umbrella && canManageCampaign && (
-                    <Button
-                      onClick={() => setIsAddCommunityOpen(true)}
-                      size="sm"
-                      variant="ghost"
-                      className="gap-1.5 cursor-pointer font-medium text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground border border-border/50 hover:bg-muted/60"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>{t("feather-campaign-add-community")}</span>
-                    </Button>
-                  )}
-
-                  {!contest.is_umbrella && isJuryOrOrganizer && (
-                    <Link
-                      href={`/contests/${code}/review`}
-                      className={buttonVariants({
-                        variant: "ghost",
-                        size: "sm",
-                        className:
-                          "gap-1.5 cursor-pointer font-medium text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground border border-border/50 hover:bg-muted/60",
-                      })}
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                      <span>{t("feather-contest-action-review")}</span>
-                    </Link>
-                  )}
-
-                  {!contest.is_umbrella && isJuryOrOrganizer && (
-                    <Link
-                      href={`/contests/${code}/jury`}
-                      className={buttonVariants({
-                        variant: "ghost",
-                        size: "sm",
-                        className:
-                          "gap-1.5 cursor-pointer font-medium text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground border border-border/50 hover:bg-muted/60",
-                      })}
-                      title={t("feather-contest-action-jury-stats")}
-                    >
-                      <BarChart3 className="h-3.5 w-3.5 text-blue-500" />
-                      <span>{t("feather-contest-action-jury-stats")}</span>
-                    </Link>
-                  )}
-
-                  <Link
-                    href={`/contests/${code}/chat`}
-                    className={buttonVariants({
-                      variant: "ghost",
-                      size: "sm",
-                      className:
-                        "gap-1.5 cursor-pointer font-medium text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground border border-border/50 hover:bg-muted/60",
-                    })}
-                    title={t("feather-chat-title")}
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                    <span>{t("feather-chat-direct-link")}</span>
-                  </Link>
-
-                  <Link
-                    href={`/contests/${code}/stats`}
-                    className={buttonVariants({
-                      variant: "ghost",
-                      size: "sm",
-                      className:
-                        "gap-1.5 cursor-pointer font-medium text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground border border-border/50 hover:bg-muted/60",
-                    })}
-                    title={t("feather-contest-tab-stats")}
-                  >
-                    <TrendingUp className="h-3.5 w-3.5 text-primary" />
-                    <span>{t("feather-contest-tab-stats")}</span>
-                  </Link>
-
-                  {isOrganizer && (
-                    <Link
-                      href={`/contests/${code}/settings`}
-                      className={buttonVariants({
-                        variant: "ghost",
-                        size: "sm",
-                        className: "gap-1.5 cursor-pointer font-medium text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground border border-border/50 hover:bg-muted/60",
-                      })}
-                      title={t("feather-contest-tab-settings")}
-                    >
-                      <Settings className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{t("feather-contest-tab-settings")}</span>
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
-        {/* Integrated Metric Stats Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-border/60 divide-y sm:divide-y-0 sm:divide-x divide-border/60 bg-muted/15">
-          {/* 1. Submitted / Communities */}
-          <div className="p-3.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors">
-            <div>
-              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-                {contest.is_umbrella ? t("feather-campaign-stat-communities") : t("feather-contest-submitted")}
-              </div>
-              <div className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-mono mt-0.5">
-                {n(
-                  contest.is_umbrella
-                    ? contest.sub_contest_count || contest.sub_contests?.length || 0
-                    : contest.total_articles || 0
-                )}
-              </div>
-            </div>
-            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20 shrink-0">
-              {contest.is_umbrella ? <Layers className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
-            </div>
-          </div>
-
-          {/* 2. Accepted / Submissions */}
-          <div className="p-3.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors">
-            <div>
-              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-                {contest.is_umbrella ? t("feather-campaign-stat-submissions") : t("feather-contest-accepted")}
-              </div>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span
-                  className={`text-xl sm:text-2xl font-bold tracking-tight font-mono ${
-                    contest.is_umbrella ? "text-foreground" : "text-emerald-500 dark:text-emerald-400"
-                  }`}
-                >
-                  {n(contest.is_umbrella ? contest.total_articles || 0 : contest.accepted_articles || 0)}
-                </span>
-                {!contest.is_umbrella && contest.total_articles ? (
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {n(acceptanceRate)}%
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </div>
-
-          {/* 3. Pending / Accepted */}
-          <div className="p-3.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors">
-            <div>
-              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-                {contest.is_umbrella ? t("feather-campaign-stat-accepted") : t("feather-contest-pending")}
-              </div>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span
-                  className={`text-xl sm:text-2xl font-bold tracking-tight font-mono ${
-                    contest.is_umbrella
-                      ? "text-emerald-500 dark:text-emerald-400"
-                      : "text-amber-500 dark:text-amber-400"
-                  }`}
-                >
-                  {n(
-                    contest.is_umbrella
-                      ? contest.accepted_articles || 0
-                      : contest.pending_articles || 0
-                  )}
-                </span>
-                {contest.is_umbrella && contest.total_articles ? (
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {n(acceptanceRate)}%
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
-              <Clock className="h-4 w-4" />
-            </div>
-          </div>
-
-          {/* 4. Participants */}
-          <div className="p-3.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-muted/25 transition-colors">
-            <div>
-              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-                {contest.is_umbrella ? t("feather-campaign-stat-participants") : t("feather-contest-participants")}
-              </div>
-              <div className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-mono mt-0.5">
-                {n(standings?.length || 0)}
-              </div>
-            </div>
-            <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500 border border-purple-500/20 shrink-0">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-        </div>
-
-        {/* Timeline & Metadata Footer */}
-        <CardContent className="pt-3 pb-4 sm:pb-5 px-4 sm:px-6 border-t border-border/60 bg-muted/15">
-          <div className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-muted-foreground gap-2">
-              <div className="flex flex-wrap items-center gap-2 font-medium">
-                <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="font-semibold text-foreground/90 font-mono">
-                  {formatDateDDMMYYYY(contest.start_date)} — {formatDateDDMMYYYY(contest.end_date)}
-                </span>
-                {contest.wiki_tz && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
-                    {contest.wiki_tz}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  {!countdownInfo.isEnded && (
-                    <span
-                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                        countdownInfo.isUpcoming ? "bg-blue-400" : "bg-emerald-400"
-                      }`}
-                    />
-                  )}
-                  <span
-                    className={`relative inline-flex rounded-full h-2 w-2 ${
-                      countdownInfo.isEnded
-                        ? "bg-muted-foreground"
-                        : countdownInfo.isUpcoming
-                        ? "bg-blue-500"
-                        : "bg-emerald-500"
-                    }`}
-                  />
-                </span>
-                <span className="font-semibold text-foreground font-mono text-xs">{countdownInfo.text}</span>
-                <span className="text-muted-foreground/60">·</span>
-                <span>{t("feather-contest-timeline-progress", countdownInfo.percent)}</span>
-              </div>
-            </div>
-
-            {/* Visual Timeline Progress Bar */}
-            <div className="w-full bg-muted/60 rounded-full h-2 overflow-hidden shadow-inner">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  countdownInfo.isEnded
-                    ? "bg-muted-foreground"
-                    : "bg-gradient-to-r from-blue-500 via-primary to-emerald-500"
-                }`}
-                style={{ width: `${countdownInfo.percent}%` }}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Share Contest & Link Preview Dialog */}
-      <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-        <DialogContent className="max-w-xl sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader className="pb-2">
-            <DialogTitle className="text-lg sm:text-xl font-bold flex items-center gap-2">
-              <Share2 className="h-5 w-5 text-primary shrink-0" />
-              <span>{t("feather-contest-share-modal-title")}</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              {t("feather-contest-share-modal-desc")}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-5 py-2">
-            {/* 1. Realistic Social Link Preview Card Mockup */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                <span>{t("feather-contest-share-preview-card-title")}</span>
-                <span className="text-[10px] font-mono lowercase opacity-70">1200 × 630</span>
-              </div>
-
-              <div className="rounded-xl border border-border/80 bg-zinc-950 overflow-hidden shadow-md">
-                {/* Visual OG Banner Canvas */}
-                <div className="relative p-5 sm:p-6 bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 border-b border-border/60 overflow-hidden min-h-[170px] flex flex-col justify-between">
-                  {/* Subtle decorative glow circles */}
-                  <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-blue-500/15 blur-2xl pointer-events-none" />
-                  <div className="absolute -bottom-12 -left-8 w-44 h-44 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none" />
-
-                  {/* Brand & Pills Header */}
-                  <div className="relative z-10 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center font-bold text-white text-xs">
-                        F
-                      </div>
-                      <span className="font-extrabold text-white text-sm tracking-tight">Feather</span>
-                      <span className="text-[11px] text-zinc-400 hidden sm:inline">• Wikimedia Contest</span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold">
-                        {contest.wiki_dbname || "WIKIPEDIA"}
-                      </span>
-                      <span
-                        className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full border ${
-                          contest.status === "active"
-                            ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                            : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                        }`}
-                      >
-                        {contest.status === "active" ? "ACTIVE" : contest.status.toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Title & Description in Canvas */}
-                  <div className="relative z-10 my-3 space-y-1">
-                    <h3 className="text-base sm:text-xl font-extrabold text-white tracking-tight line-clamp-2 leading-snug">
-                      {contest.name}
-                    </h3>
-                    {contest.description && (
-                      <p className="text-xs text-zinc-400 line-clamp-1 leading-normal">
-                        {contest.description}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Bottom Strip */}
-                  <div className="relative z-10 flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-zinc-800/80 font-mono">
-                    <span className="text-[11px] inline-flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3 text-zinc-400" />
-                      <span>{formatDateDDMMYYYY(contest.start_date)} — {formatDateDDMMYYYY(contest.end_date)}</span>
-                    </span>
-                    <span className="text-[11px] text-zinc-300 bg-zinc-800/80 px-2 py-0.5 rounded border border-zinc-700">
-                      {n(contest.total_articles || 0)} {locale === "bn" ? "নিবন্ধ" : "articles"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Social Card Info Strip (URL + Meta snippet) */}
-                <div className="p-3 bg-zinc-900/90 text-xs space-y-0.5">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/80">
-                    feather.toolforge.org
-                  </div>
-                  <div className="font-bold text-foreground text-xs sm:text-sm line-clamp-1">
-                    {contest.name} — Feather
-                  </div>
-                  <div className="text-[11px] text-muted-foreground line-clamp-1">
-                    {contest.description || "Wikimedia Article Contest Dashboard"}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Quick Copy URL Box */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
-                {t("feather-contest-share-url-label")}
-              </label>
-              <div className="flex items-center gap-2">
-                <Input
-                  value={shareUrl}
-                  readOnly
-                  className="font-mono text-xs bg-muted/40 selection:bg-primary/20"
-                />
-                <Button
-                  onClick={handleCopyShareLink}
-                  size="sm"
-                  className="gap-1.5 shrink-0 cursor-pointer font-medium"
-                >
-                  {copiedShareLink ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-                  <span>{copiedShareLink ? t("feather-contest-share-copied") : t("feather-contest-share-copy-btn")}</span>
-                </Button>
-              </div>
-            </div>
-
-            {/* 3. Direct 1-Click Social Sharing */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
-                {t("feather-contest-share-socials-label")}
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {/* WhatsApp */}
-                <a
-                  href={whatsappShareUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-border/80 bg-card hover:bg-emerald-500/10 hover:border-emerald-500/40 text-xs font-medium text-foreground hover:text-emerald-500 transition-all cursor-pointer shadow-2xs"
-                >
-                  <svg className="h-4 w-4 fill-current text-emerald-500" viewBox="0 0 24 24">
-                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.669-.699c.969.54 1.777.72 2.791.72 3.181 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.768-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86.173.086.275.072.376-.044.101-.116.433-.506.549-.68.116-.173.231-.145.39-.086s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.099.824zm-3.392-10.416c-4.281 0-7.763 3.482-7.763 7.763 0 1.488.423 2.88 1.157 4.067l-1.225 4.475 4.59-1.204c1.139.689 2.476 1.085 3.901 1.085 4.281 0 7.763-3.482 7.763-7.763 0-4.281-3.482-7.763-7.763-7.763z" />
-                  </svg>
-                  <span>{t("feather-contest-share-whatsapp")}</span>
-                </a>
-
-                {/* Telegram */}
-                <a
-                  href={telegramShareUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-border/80 bg-card hover:bg-sky-500/10 hover:border-sky-500/40 text-xs font-medium text-foreground hover:text-sky-500 transition-all cursor-pointer shadow-2xs"
-                >
-                  <svg className="h-4 w-4 fill-current text-sky-500" viewBox="0 0 24 24">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
-                  </svg>
-                  <span>{t("feather-contest-share-telegram")}</span>
-                </a>
-
-                {/* X / Twitter */}
-                <a
-                  href={twitterShareUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-border/80 bg-card hover:bg-foreground/5 hover:border-foreground/30 text-xs font-medium text-foreground transition-all cursor-pointer shadow-2xs"
-                >
-                  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                  </svg>
-                  <span>{t("feather-contest-share-twitter")}</span>
-                </a>
-
-                {/* Facebook */}
-                <a
-                  href={facebookShareUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-border/80 bg-card hover:bg-blue-600/10 hover:border-blue-600/40 text-xs font-medium text-foreground hover:text-blue-600 transition-all cursor-pointer shadow-2xs"
-                >
-                  <svg className="h-4 w-4 fill-current text-blue-600" viewBox="0 0 24 24">
-                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                  </svg>
-                  <span>{t("feather-contest-share-facebook")}</span>
-                </a>
-              </div>
-            </div>
-
-            {/* 4. Wikipedia Wikitext Announcement Snippet */}
-            <div className="space-y-1.5 pt-2 border-t border-border/60">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <FileCode className="h-3.5 w-3.5 text-primary" />
-                  <span>{t("feather-contest-share-wikitext-tab")}</span>
-                </label>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCopyWikitextAnnouncement}
-                  className="h-7 text-xs gap-1.5 cursor-pointer font-medium"
-                >
-                  {copiedWikitextAnnouncement ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                  <span>{copiedWikitextAnnouncement ? t("feather-contest-share-wikitext-copied") : t("feather-contest-share-wikitext-copy")}</span>
-                </Button>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {t("feather-contest-share-wikitext-desc")}
-              </p>
-              <pre className="p-3 rounded-lg bg-muted/50 border border-border/80 text-[11px] font-mono leading-relaxed whitespace-pre-wrap max-h-32 overflow-y-auto select-all text-foreground/90">
-                {wikitextAnnouncement}
-              </pre>
-            </div>
-          </div>
-
-          <DialogFooter className="pt-2 border-t border-border/60">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsShareDialogOpen(false)}
-              className="cursor-pointer"
-            >
-              {t("feather-modal-close")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Judging Progress & Throughput Breakdown Card */}
-      {!contest.is_umbrella && judgingProgress.totalJudgeable > 0 && (
-        <Card className="border-border shadow-2xs mb-6 sm:mb-8 overflow-hidden bg-card/60">
-          <CardContent className="p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                  <CheckCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-foreground">
-                    {t("feather-contest-progress-title")}
-                  </h4>
-                  <p className="text-[11px] sm:text-xs text-muted-foreground">
-                    {t(
-                      "feather-contest-progress-desc",
-                      n(judgingProgress.reviewed),
-                      n(judgingProgress.totalJudgeable),
-                      n(judgingProgress.percent)
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {/* Progress Percentage Badge */}
-              <div className="flex items-center gap-2 shrink-0">
-                <Badge
-                  variant="outline"
-                  className="font-mono text-xs font-semibold px-2.5 py-0.5 border-primary/30 text-primary bg-primary/5"
-                >
-                  {n(judgingProgress.percent)}% {t("feather-contest-progress-reviewed")}
-                </Badge>
-              </div>
-            </div>
-
-            {/* Segmented Multi-Color Progress Bar */}
-            <div className="w-full bg-muted/60 rounded-full h-2.5 overflow-hidden flex shadow-inner">
-              <div
-                className="bg-emerald-500 h-full transition-all duration-500"
-                style={{ width: `${judgingProgress.acceptedPct}%` }}
-                title={`Accepted: ${judgingProgress.accepted} (${Math.round(judgingProgress.acceptedPct)}%)`}
-              />
-              <div
-                className="bg-rose-500 h-full transition-all duration-500"
-                style={{ width: `${judgingProgress.rejectedPct}%` }}
-                title={`Rejected: ${judgingProgress.rejected} (${Math.round(judgingProgress.rejectedPct)}%)`}
-              />
-              <div
-                className="bg-amber-400/40 dark:bg-amber-500/30 h-full transition-all duration-500"
-                style={{ width: `${judgingProgress.pendingPct}%` }}
-                title={`Pending: ${judgingProgress.pending} (${Math.round(judgingProgress.pendingPct)}%)`}
-              />
-            </div>
-
-            {/* Micro Breakdown Legend Pills */}
-            <div className="flex items-center gap-3 sm:gap-4 mt-3 text-xs flex-wrap">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-muted-foreground">{t("feather-contest-filter-accepted")}:</span>
-                <span className="font-semibold text-foreground font-mono">{n(judgingProgress.accepted)}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">({n(Math.round(judgingProgress.acceptedPct))}%)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
-                <span className="text-muted-foreground">{t("feather-contest-filter-rejected")}:</span>
-                <span className="font-semibold text-foreground font-mono">{n(judgingProgress.rejected)}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">({n(Math.round(judgingProgress.rejectedPct))}%)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-amber-400 dark:bg-amber-500 shrink-0" />
-                <span className="text-muted-foreground">{t("feather-contest-filter-pending")}:</span>
-                <span className="font-semibold text-foreground font-mono">{n(judgingProgress.pending)}</span>
-                <span className="text-[10px] text-muted-foreground font-mono">({n(Math.round(judgingProgress.pendingPct))}%)</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Multi-Community Campaign Guidance Callout */}
-      {contest.is_umbrella && (
-        <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-2xs">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
-              <Layers className="h-5 w-5" />
-            </div>
-            <div className="space-y-0.5 min-w-0">
-              <h3 className="text-xs sm:text-sm font-semibold text-foreground">
-                {t("feather-campaign-how-it-works-title")}
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t("feather-campaign-how-it-works-desc")}
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            onClick={() => {
-              setActiveTab("communities");
-              document.getElementById("campaign-tabs")?.scrollIntoView({ behavior: "smooth" });
-            }}
-            size="sm"
-            className="shrink-0 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer self-stretch sm:self-auto"
-          >
-            <span>{t("feather-campaign-choose-community")}</span>
-            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-          </Button>
-        </div>
-      )}
-
+    <ContestShell
+      contest={contest}
+      me={me}
+      active={activeTab as ContestTab}
+      onTabChange={changeTab}
+      now={nowMs}
+      progress={!contest.is_umbrella ? { reviewed: judgingProgress.reviewed, total: judgingProgress.totalJudgeable } : null}
+      onSubmitPicker={contest.is_umbrella ? () => setIsSubmitPickerOpen(true) : undefined}
+    >
       {/* 3. Multi-Tab Workspace */}
-      <Tabs id="campaign-tabs" value={activeTab || (contest.is_umbrella ? "communities" : "standings")} onValueChange={setActiveTab} className="w-full space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 pb-2">
-          {/* Horizontally scrollable tabs on mobile without scrollbar */}
-          <div className="w-full sm:w-auto overflow-x-auto no-scrollbar py-0.5">
-            <TabsList className="bg-muted/60 p-1 h-auto min-h-9 flex-nowrap inline-flex w-max shrink-0 gap-1">
-              {contest.is_umbrella && (
-                <TabsTrigger value="communities" className="gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5">
-                  <Layers className="h-3.5 w-3.5" />
-                  <span>{t("feather-campaign-tab-communities")}</span>
-                  <span className="ml-1 px-1.5 py-0.2 rounded-xs bg-muted text-[10px] font-mono">
-                    {n(contest.sub_contest_count || contest.sub_contests?.length || 0)}
-                  </span>
-                </TabsTrigger>
-              )}
-              <TabsTrigger value="standings" className="gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5">
-                <Trophy className="h-3.5 w-3.5" />
-                <span>{contest.is_umbrella ? t("feather-campaign-tab-leaderboard") : t("feather-contest-tab-standings")}</span>
-              </TabsTrigger>
-              <TabsTrigger value="submissions" className="gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5">
-                <FileText className="h-3.5 w-3.5" />
-                <span>{contest.is_umbrella ? t("feather-campaign-tab-submissions") : t("feather-contest-tab-submissions")}</span>
-                {contest.total_articles ? (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-xs bg-muted text-[10px] font-mono">
-                    {n(contest.total_articles ?? 0)}
-                  </span>
-                ) : null}
-              </TabsTrigger>
-              {!contest.is_umbrella && (
-                <TabsTrigger value="rules" className="gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5">
-                  <CheckCheck className="h-3.5 w-3.5" />
-                  {t("feather-contest-tab-rules")}
-                </TabsTrigger>
-              )}
-              <TabsTrigger value="juries" className="gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>{contest.is_umbrella ? t("feather-campaign-tab-organizers") : t("feather-contest-tab-juries")}</span>
-                {contest.juries && contest.juries.length > 0 ? (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-xs bg-muted text-[10px] font-mono">
-                    {n(contest.juries.length)}
-                  </span>
-                ) : null}
-              </TabsTrigger>
-              <TabsTrigger value="chat" className="gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5">
-                <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                <span>{t("feather-chat-title")}</span>
-              </TabsTrigger>
-              <Link
-                href={`/contests/${code}/stats`}
-                className="inline-flex items-center gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
-                title={t("feather-contest-tab-stats")}
-              >
-                <TrendingUp className="h-3.5 w-3.5 text-primary" />
-                <span>{t("feather-contest-tab-stats")}</span>
-              </Link>
-              {isOrganizer && (
-                <Link
-                  href={`/contests/${code}/settings`}
-                  className="inline-flex items-center gap-1.5 text-xs cursor-pointer font-medium shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
-                  title={t("feather-contest-tab-settings")}
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                  <span>{t("feather-contest-tab-settings")}</span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                </Link>
-              )}
-            </TabsList>
-          </div>
-
-          {/* Standings Export Modal Suite (Wikitext, CSV, JSON, Summary/Detailed) */}
-          <div className="flex items-center justify-end sm:justify-start shrink-0">
-            <Dialog open={isExportDialogOpen} onOpenChange={setIsExportDialogOpen}>
-              <DialogTrigger
-                className={buttonVariants({
-                  variant: "outline",
-                  size: "sm",
-                  className: "gap-1.5 text-xs font-medium cursor-pointer h-8 shadow-2xs",
-                })}
-              >
-                <Download className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span>{t("feather-contest-export-results")}</span>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-xl">
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2">
-                    <Download className="h-4 w-4 text-primary" />
-                    <span>{t("feather-contest-export-results")}</span>
-                  </DialogTitle>
-                  <DialogDescription className="text-xs">
-                    {t("feather-contest-export-wikitext-desc")}
-                  </DialogDescription>
-                </DialogHeader>
-
-                {/* Mode Selector (Summary vs Detailed) */}
-                <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2.5 pt-1">
-                  <span className="text-xs font-medium text-foreground">
-                    {t("feather-contest-export-mode")}:
-                  </span>
-                  <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setExportMode("summary")}
-                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors cursor-pointer ${
-                        exportMode === "summary"
-                          ? "bg-background text-foreground shadow-2xs font-semibold"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {t("feather-contest-export-summary")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setExportMode("detailed")}
-                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors cursor-pointer ${
-                        exportMode === "detailed"
-                          ? "bg-background text-foreground shadow-2xs font-semibold"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {t("feather-contest-export-detailed")}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Live Wikitext Preview */}
-                <div className="mt-2 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>MediaWiki Wikitable Preview:</span>
-                    <span className="font-mono text-[10px] uppercase">
-                      {exportMode === "detailed" ? "Detailed Mode" : "Summary Mode"}
-                    </span>
-                  </div>
-                  <textarea
-                    readOnly
-                    value={wikitextTable}
-                    rows={8}
-                    className="w-full rounded-md border border-border bg-muted/40 p-3 font-mono text-xs text-foreground focus-visible:outline-hidden"
-                  />
-                </div>
-
-                {/* Direct File Download Buttons */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t border-border/60">
-                  <Button
-                    onClick={handleDownloadWikitext}
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 text-xs font-medium cursor-pointer"
-                  >
-                    <FileCode className="h-3.5 w-3.5 text-primary" />
-                    <span>{t("feather-contest-export-download-txt")}</span>
-                  </Button>
-                  <Button
-                    onClick={handleDownloadCSV}
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 text-xs font-medium cursor-pointer"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{t("feather-contest-export-download-csv")}</span>
-                  </Button>
-                  <Button
-                    onClick={handleDownloadJSON}
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 text-xs font-medium cursor-pointer col-span-2 sm:col-span-1"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-amber-500" />
-                    <span>{t("feather-contest-export-download-json")}</span>
-                  </Button>
-                </div>
-
-                <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border/60">
-                  <Button
-                    onClick={handleCopyWikitext}
-                    size="sm"
-                    className="gap-1.5 text-xs font-medium cursor-pointer"
-                  >
-                    {copiedExport ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{t("feather-contest-copy-wikitext")}</span>
-                  </Button>
-                  <DialogClose
-                    render={
-                      <Button variant="outline" size="sm" className="text-xs cursor-pointer">
-                        {t("feather-action-close")}
-                      </Button>
-                    }
-                  />
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
-
+      <Tabs value={activeTab} onValueChange={(v) => changeTab(v as ContestTab)} className="w-full">
         {/* Quick Community Submit Picker Dialog for Umbrella Campaigns */}
         {contest.is_umbrella && (
           <Dialog open={isSubmitPickerOpen} onOpenChange={setIsSubmitPickerOpen}>
@@ -3145,6 +2000,129 @@ export default function ContestDashboardClient({
 
         {/* TAB 1: STANDINGS LEADERBOARD */}
         <TabsContent value="standings" className="space-y-4 outline-hidden">
+          {/* Standings Export Modal Suite (Wikitext, CSV, JSON, Summary/Detailed) */}
+          <div className="flex justify-end">
+            <Dialog open={isExportDialogOpen} onOpenChange={setIsExportDialogOpen}>
+              <DialogTrigger
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "sm",
+                  className: "gap-1.5 text-xs font-medium cursor-pointer h-8 shadow-2xs",
+                })}
+              >
+                <Download className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>{t("feather-contest-export-results")}</span>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-xl">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <Download className="h-4 w-4 text-primary" />
+                    <span>{t("feather-contest-export-results")}</span>
+                  </DialogTitle>
+                  <DialogDescription className="text-xs">
+                    {t("feather-contest-export-wikitext-desc")}
+                  </DialogDescription>
+                </DialogHeader>
+
+                {/* Mode Selector (Summary vs Detailed) */}
+                <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2.5 pt-1">
+                  <span className="text-xs font-medium text-foreground">
+                    {t("feather-contest-export-mode")}:
+                  </span>
+                  <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setExportMode("summary")}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors cursor-pointer ${
+                        exportMode === "summary"
+                          ? "bg-background text-foreground shadow-2xs font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {t("feather-contest-export-summary")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExportMode("detailed")}
+                      className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors cursor-pointer ${
+                        exportMode === "detailed"
+                          ? "bg-background text-foreground shadow-2xs font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {t("feather-contest-export-detailed")}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Wikitext Preview */}
+                <div className="mt-2 space-y-2">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>MediaWiki Wikitable Preview:</span>
+                    <span className="font-mono text-[10px] uppercase">
+                      {exportMode === "detailed" ? "Detailed Mode" : "Summary Mode"}
+                    </span>
+                  </div>
+                  <textarea
+                    readOnly
+                    value={wikitextTable}
+                    rows={8}
+                    className="w-full rounded-md border border-border bg-muted/40 p-3 font-mono text-xs text-foreground focus-visible:outline-hidden"
+                  />
+                </div>
+
+                {/* Direct File Download Buttons */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t border-border/60">
+                  <Button
+                    onClick={handleDownloadWikitext}
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    <FileCode className="h-3.5 w-3.5 text-primary" />
+                    <span>{t("feather-contest-export-download-txt")}</span>
+                  </Button>
+                  <Button
+                    onClick={handleDownloadCSV}
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{t("feather-contest-export-download-csv")}</span>
+                  </Button>
+                  <Button
+                    onClick={handleDownloadJSON}
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs font-medium cursor-pointer col-span-2 sm:col-span-1"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-amber-500" />
+                    <span>{t("feather-contest-export-download-json")}</span>
+                  </Button>
+                </div>
+
+                <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border/60">
+                  <Button
+                    onClick={handleCopyWikitext}
+                    size="sm"
+                    className="gap-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    {copiedExport ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{t("feather-contest-copy-wikitext")}</span>
+                  </Button>
+                  <DialogClose
+                    render={
+                      <Button variant="outline" size="sm" className="text-xs cursor-pointer">
+                        {t("feather-action-close")}
+                      </Button>
+                    }
+                  />
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+
           <Card className="border-border shadow-2xs overflow-hidden">
             <CardHeader className="border-b border-border bg-muted/20 py-3 px-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3460,6 +2438,37 @@ export default function ContestDashboardClient({
 
         {/* TAB 2: ALL SUBMISSIONS */}
         <TabsContent value="submissions" className="space-y-4 outline-hidden">
+          {!contest.is_umbrella && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label={t("feather-contest-filter-status")}>
+              {([
+                ["all", t("feather-contest-filter-all"), contest.total_articles || 0, ""],
+                ["accepted", t("feather-contest-filter-accepted"), judgingProgress.accepted, "text-success"],
+                ["rejected", t("feather-contest-filter-rejected"), judgingProgress.rejected, "text-destructive"],
+                ["pending", t("feather-contest-filter-pending"), judgingProgress.pending, "text-warning"],
+              ] as const).map(([st, label, count, tone]) => (
+                <button
+                  key={st}
+                  type="button"
+                  aria-pressed={statusFilter === st}
+                  onClick={() => setStatusFilter(st)}
+                  className={cn(
+                    "rounded-lg border bg-card p-3 text-start transition-colors hover:border-foreground/30 cursor-pointer",
+                    statusFilter === st ? "border-primary ring-1 ring-primary" : "border-border"
+                  )}
+                >
+                  <div className="text-sm text-muted-foreground">{label}</div>
+                  <div className={cn("text-xl font-semibold tabular-nums", tone)}>{n(count)}</div>
+                </button>
+              ))}
+              <div className="col-span-2 flex items-center gap-3 rounded-lg border border-border bg-card p-3 sm:col-span-1">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xl font-semibold tabular-nums">{n(judgingProgress.percent)}%</div>
+                  <div className="text-sm text-muted-foreground">{t("feather-contest-progress-reviewed")}</div>
+                  <ProgressBar value={judgingProgress.percent} className="mt-1.5" />
+                </div>
+              </div>
+            </div>
+          )}
           <Card className="border-border shadow-2xs overflow-hidden">
             <CardHeader className="border-b border-border bg-muted/20 py-3 px-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3475,27 +2484,6 @@ export default function ContestDashboardClient({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  {/* Status Filter Buttons */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(["all", "accepted", "pending", "rejected"] as const).map((st) => (
-                      <Button
-                        key={st}
-                        variant={statusFilter === st ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setStatusFilter(st)}
-                        className="text-[11px] h-7 px-2.5 capitalize cursor-pointer font-medium"
-                      >
-                        {st === "all"
-                          ? t("feather-contest-filter-all")
-                          : st === "accepted"
-                          ? t("feather-contest-filter-accepted")
-                          : st === "pending"
-                          ? t("feather-contest-filter-pending")
-                          : t("feather-contest-filter-rejected")}
-                      </Button>
-                    ))}
-                  </div>
-
                   {/* Dual View Mode Toggle (List vs Grouped by Submitter) */}
                   <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 shrink-0">
                     <button
@@ -4077,132 +3065,96 @@ export default function ContestDashboardClient({
           </Card>
         </TabsContent>
 
-        {/* TAB 3: RULES & ELIGIBILITY */}
-        <TabsContent value="rules" className="space-y-4 outline-hidden">
-          <Card className="border-border shadow-2xs">
-            <CardHeader className="border-b border-border bg-muted/20 py-3 px-4">
-              <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2">
-                <CheckCheck className="h-4 w-4 text-primary" />
-                {t("feather-contest-tab-rules")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Rule: Minimum Words */}
-                {showWords && (
-                  <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60">
-                    <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 mt-0.5">
-                      <Check className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-semibold text-foreground">
-                        {t("feather-contest-min-words", contest.min_words ?? 0)}
-                      </h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {t("feather-contest-rule-min-words-desc", contest.min_words ?? 0)}
-                      </p>
-                    </div>
-                  </div>
+        {/* ABOUT: description, timeline, how to take part; rules in a sidebar */}
+        <TabsContent value="about" className="outline-hidden">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <p className="max-w-prose whitespace-pre-line break-words leading-relaxed">
+                  {contest.description || t("feather-contest-no-desc")}
+                </p>
+                {contest.onwiki_page_url && (
+                  <a
+                    href={getOnwikiPageLink(contest.onwiki_page_url, contest.is_umbrella ? "https://meta.wikimedia.org" : contest.wiki_url || `https://${contest.wiki_dbname}.org`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                  >
+                    {t("feather-contest-onwiki-link")}
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
                 )}
+              </section>
 
-                {/* Rule: Minimum Bytes */}
-                {showBytes && (
-                  <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60">
-                    <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 mt-0.5">
-                      <Check className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-semibold text-foreground">
-                        {t("feather-contest-min-bytes", contest.min_bytes ?? 0)}
-                      </h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {t("feather-contest-rule-min-bytes-desc", contest.min_bytes ?? 0)}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Rule: Page Creator Requirement */}
-                <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60">
-                  <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 mt-0.5">
-                    <Check className="h-4 w-4" />
-                  </div>
+              <section className="space-y-3">
+                <h2 className="text-lg font-semibold">{t("feather-contest-timeline-title")}</h2>
+                <ProgressBar value={countdownInfo.percent} label={t("feather-contest-timeline-progress", n(countdownInfo.percent))} />
+                <div className="flex justify-between gap-4 text-sm">
                   <div>
-                    <h4 className="text-xs font-semibold text-foreground">
-                      {t("feather-contest-must-creator")}
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {contest.rule_must_be_creator
-                        ? t("feather-contest-rule-creator-desc")
-                        : "Articles may be submitted by any editor (expansion/editing contest)."}
-                    </p>
+                    <div className="font-medium">{formatDate(contest.start_date, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" })}</div>
+                    <div className="text-muted-foreground">{t("feather-contest-timeline-start")}</div>
+                  </div>
+                  <div className="text-end">
+                    <div className="font-medium">{formatDate(contest.end_date, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" })}</div>
+                    <div className="text-muted-foreground">{t("feather-contest-timeline-end")}</div>
                   </div>
                 </div>
+              </section>
 
-                {/* Rule: Creation Window */}
-                <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60">
-                  <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 mt-0.5">
-                    <Check className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-semibold text-foreground">Creation Window</h4>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {t(
-                        "feather-contest-rule-window-desc",
-                        formatDateDDMMYYYY(contest.start_date),
-                        formatDateDDMMYYYY(contest.end_date)
-                      )}
-                    </p>
-                  </div>
-                </div>
+              <section className="space-y-3">
+                <h2 className="text-lg font-semibold">{t("feather-contest-howto-title")}</h2>
+                <ol className="space-y-3">
+                  {[
+                    contest.rule_must_be_creator
+                      ? t("feather-contest-howto-create", contest.wiki_url?.replace(/^https?:\/\//, "") || contest.wiki_dbname)
+                      : t("feather-contest-howto-edit", contest.wiki_url?.replace(/^https?:\/\//, "") || contest.wiki_dbname),
+                    t("feather-contest-howto-submit", formatDate(contest.end_date, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" })),
+                    t("feather-contest-howto-review"),
+                  ].map((step, idx) => (
+                    <li key={idx} className="flex gap-3">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+                        {n(idx + 1)}
+                      </span>
+                      <span className="pt-0.5">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </div>
 
-                {/* Rule: Mainspace Only */}
-                <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60">
-                  <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 mt-0.5">
-                    <Check className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-semibold text-foreground">Mainspace Only</h4>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {t("feather-contest-rule-namespace-desc")}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Rule: No Redirects or Disambiguations */}
-                <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60">
-                  <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 mt-0.5">
-                    <Check className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-semibold text-foreground">No Redirects</h4>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {t("feather-contest-rule-redirect-desc")}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Talk Template Automation Notice (if enabled) */}
-                {contest.add_talk_template && contest.talk_template_name && (
-                  <div className="flex items-start gap-3 p-3.5 rounded-lg border border-border/70 bg-card/60 md:col-span-2">
-                    <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
-                      <FileText className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-semibold text-foreground">Talk Page Automation</h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {t("feather-contest-rule-talk-template-desc", `{{${contest.talk_template_name}}}`)}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+            <aside className="h-fit rounded-lg border border-border bg-card p-4">
+              <h2 className="mb-3 text-lg font-semibold">{t("feather-contest-rules-title")}</h2>
+              <ul className="space-y-2.5 text-sm">
+                {[
+                  showWords && (contest.min_words ?? 0) > 0 && t("feather-contest-rule-min-words-desc", n(contest.min_words ?? 0)),
+                  showBytes && (contest.min_bytes ?? 0) > 0 && t("feather-contest-rule-min-bytes-desc", n(contest.min_bytes ?? 0)),
+                  (contest.min_refs ?? 0) > 0 && t("feather-contest-rule-min-refs-desc", n(contest.min_refs ?? 0)),
+                  contest.rule_must_be_creator ? t("feather-contest-rule-creator-desc") : t("feather-contest-rule-any-editor-desc"),
+                  contest.rule_created_in_window !== false &&
+                    t(
+                      "feather-contest-rule-window-desc",
+                      formatDateDDMMYYYY(contest.custom_creation_start_date || contest.start_date),
+                      formatDateDDMMYYYY(contest.custom_creation_end_date || contest.end_date)
+                    ),
+                  contest.rule_mainspace_only !== false && t("feather-contest-rule-namespace-desc"),
+                  (contest.rule_no_redirect !== false || contest.rule_no_disambig !== false) && t("feather-contest-rule-redirect-desc"),
+                  (contest.max_submissions_per_user ?? 0) > 0 && t("feather-contest-rule-max-per-user-desc", n(contest.max_submissions_per_user ?? 0)),
+                  contest.add_talk_template && contest.talk_template_name && t("feather-contest-rule-talk-template-desc", `{{${contest.talk_template_name}}}`),
+                ]
+                  .filter(Boolean)
+                  .map((rule, idx) => (
+                    <li key={idx} className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+                      <span>{rule}</span>
+                    </li>
+                  ))}
+              </ul>
+            </aside>
+          </div>
         </TabsContent>
 
         {/* TAB 4: JURY PANEL */}
-        <TabsContent value="juries" className="space-y-4 outline-hidden">
+        <TabsContent value="people" className="space-y-4 outline-hidden">
           <Card className="border-border shadow-2xs">
             <CardHeader className="border-b border-border bg-muted/20 py-3 px-4">
               <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2">
@@ -4491,18 +3443,6 @@ export default function ContestDashboardClient({
           </Card>
         </TabsContent>
 
-        <TabsContent value="chat" className="space-y-4 outline-hidden">
-          <CommunityChatPanel
-            contestCode={code}
-            contestName={contest.name}
-            isUmbrella={Boolean(contest.is_umbrella)}
-            parentContestId={contest.parent_contest_id}
-            isJuryOrAdmin={isJuryOrOrganizer}
-            currentUsername={me?.wiki_username}
-            contestRoles={contestRoles}
-          />
-        </TabsContent>
-
       </Tabs>
 
       {/* Article Discussion & Re-Review Modal */}
@@ -4519,6 +3459,6 @@ export default function ContestDashboardClient({
           queryClient.invalidateQueries({ queryKey: ["articles", code] });
         }}
       />
-    </div>
+    </ContestShell>
   );
 }

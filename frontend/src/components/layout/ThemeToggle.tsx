@@ -52,7 +52,7 @@ export default function ThemeToggle() {
   };
 
   const triggerClass =
-    "inline-flex items-center justify-center h-8 w-8 rounded-md border border-border hover:bg-muted transition-colors select-none outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer bg-background text-foreground";
+    "inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-muted transition-colors select-none outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer text-foreground";
 
   if (!mounted) {
     return (

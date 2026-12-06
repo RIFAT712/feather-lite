@@ -1124,5 +1124,7 @@
     "feather-palette-field": "Name of a colour palette with sand backgrounds, forest green and terracotta, like a field notebook.",
     "feather-nav-logout-failed": "Error toast shown when logging out fails.",
     "feather-nav-profile": "Tooltip on the signed-in user's name in the top bar; the link opens their profile.",
-    "feather-nav-menu": "Accessible name of the button that opens the navigation menu on small screens."
+    "feather-nav-menu": "Accessible name of the button that opens the navigation menu on small screens.",
+    "feather-nav-search": "Placeholder and accessible name of the contest search box in the top bar. Results open on the home page.",
+    "feather-nav-account": "Accessible name of the button with the signed-in user's name that opens the menu with profile and log out."
 }

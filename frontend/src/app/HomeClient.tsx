@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchContests, Contest, PlatformOverview } from "@/lib/api";
@@ -49,6 +50,13 @@ export default function HomeClient({ initialContests, initialOverview }: HomeCli
   const { t, n, locale, isRtl, formatDate } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "all" | "ended">("active");
+  // The navbar search sends visitors here as /?q=…; search every status so ended contests are found too.
+  const urlQuery = useSearchParams().get("q") || "";
+  useEffect(() => {
+    if (!urlQuery) return;
+    setSearchQuery(urlQuery);
+    setStatusFilter("all");
+  }, [urlQuery]);
   const [typeFilter, setTypeFilter] = useState<"all" | "campaigns" | "single">("all");
   const [selectedProject, setSelectedProject] = useState<string>("all");
   const [selectedLanguage, setSelectedLanguage] = useState<string>("all");

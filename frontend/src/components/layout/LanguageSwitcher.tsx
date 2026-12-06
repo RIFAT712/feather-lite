@@ -29,12 +29,13 @@ export default function LanguageSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium rounded-md border border-border/70 hover:bg-muted/80 transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer bg-background"
+        className="inline-flex items-center gap-1.5 h-8 px-2 text-sm font-medium rounded-md hover:bg-muted transition-colors select-none outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         title={t("feather-nav-language-select")}
         aria-label={t("feather-nav-language-select")}
       >
         <CodexLanguageIcon className="h-4 w-4 text-foreground/80 shrink-0" />
-        <span className="font-medium">{currentLang.name}</span>
+        <span className="hidden xl:inline">{currentLang.name}</span>
+        <span className="xl:hidden uppercase">{currentLang.code}</span>
         <ChevronDown className="h-3 w-3 opacity-60 shrink-0 ms-0.5" />
       </DropdownMenuTrigger>
 

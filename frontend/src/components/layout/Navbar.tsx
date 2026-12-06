@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Feather, LogOut, Loader2, Plus, Menu, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Feather, LogOut, Loader2, Plus, Menu, X, Search, ChevronDown, User } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,6 +17,58 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import { toast } from "sonner";
 import { loginHref, requestedLang } from "@/lib/langParam";
 import { cn } from "cn";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+
+// Contest search in the top bar; results open on Home (/?q=…). "/" focuses it, as on Zury and GitHub.
+function NavSearch({ className, autoFocusKey = false }: { className?: string; autoFocusKey?: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!autoFocusKey) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      e.preventDefault();
+      ref.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [autoFocusKey]);
+  return (
+    <form
+      role="search"
+      className={cn("relative", className)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const q = ref.current?.value.trim();
+        router.push(q ? `/?q=${encodeURIComponent(q)}` : "/");
+        ref.current?.blur();
+      }}
+    >
+      <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <input
+        ref={ref}
+        type="search"
+        name="q"
+        placeholder={t("feather-nav-search")}
+        aria-label={t("feather-nav-search")}
+        className="h-8 w-full rounded-md border border-border bg-muted/50 ps-8 pe-8 text-sm outline-none placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring/40 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {autoFocusKey && (
+        <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground" aria-hidden="true">
+          /
+        </kbd>
+      )}
+    </form>
+  );
+}
 
 export default function Navbar() {
   const pathname = usePathname() || "/";
@@ -94,6 +146,8 @@ export default function Navbar() {
           ))}
         </nav>
 
+        {pathname !== "/" && <NavSearch autoFocusKey className="hidden lg:block w-64 xl:w-80" />}
+
         <div className="ms-auto hidden md:flex items-center gap-2">
           <Link href="/contests/new" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-primary hover:text-primary" })}>
             <Plus aria-hidden="true" />
@@ -107,17 +161,27 @@ export default function Navbar() {
           ) : me?.is_authenticated ? (
             <>
               <NotificationBell />
-              <Link
-                href={profileHref}
-                title={t("feather-nav-profile")}
-                className="flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted transition-colors"
-              >
-                <span className="max-w-40 truncate">{me.wiki_username}</span>
-                <UserBadge username={me.wiki_username} role={me.role} />
-              </Link>
-              <Button variant="ghost" size="icon-sm" onClick={handleLogout} title={t("feather-nav-logout")} aria-label={t("feather-nav-logout")} className="text-muted-foreground hover:text-destructive">
-                <LogOut />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={t("feather-nav-account")}
+                  className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                >
+                  <span className="max-w-40 truncate">{me.wiki_username}</span>
+                  <UserBadge username={me.wiki_username} role={me.role} />
+                  <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem render={<Link href={profileHref} />} className="gap-2 cursor-pointer">
+                    <User className="size-4" />
+                    {t("feather-nav-profile")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout} className="gap-2 cursor-pointer text-destructive focus:text-destructive">
+                    <LogOut className="size-4" />
+                    {t("feather-nav-logout")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           ) : (
             <Link href={login} className={buttonVariants({ size: "sm" })}>
@@ -143,7 +207,8 @@ export default function Navbar() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-background px-4 pb-4 pt-2 animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="md:hidden border-t border-border bg-background px-4 pb-4 pt-3 animate-in fade-in slide-in-from-top-1 duration-150">
+          {pathname !== "/" && <NavSearch className="mb-2" />}
           <nav className="flex flex-col">
             {links.map((l) => (
               <Link

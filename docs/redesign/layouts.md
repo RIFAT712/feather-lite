@@ -90,6 +90,16 @@ About  Submissions  Standings  People  Statistics  Chat  Jury hub*  Settings*   
 
 ## 3. Pages
 
+### Navbar (all pages except review and login) — done
+```
+🪶 Feather   Contests  Admin(2)   [🔍 Search contests   /]      + Create contest  EN▾  ☀  🔔  R1F4T [Owner] ▾
+```
+- Contest search (from lg up; inside the mobile menu below md) opens Home with `?q=`, which
+  searches all statuses. `/` focuses it. Hidden on Home, which has its own search.
+- Account menu holds Your profile and Log out. Language shows the code below xl.
+- Mobile: bell + menu button; the menu holds search, links, Create contest, language,
+  appearance and the account.
+
 ### `/` Home
 ```
 Contests  (6)                                                       ← no button: navbar has Create

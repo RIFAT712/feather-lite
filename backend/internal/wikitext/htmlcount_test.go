@@ -21,6 +21,7 @@ func TestCountRenderedWords(t *testing.T) {
 		{"English page", `<p>Dhaka is the capital, founded in 1608.</p>`, 6},
 		{"figure caption counted", `<figure><img src="x.jpg"><figcaption>নদীর দৃশ্য</figcaption></figure>`, 2},
 		{"Japanese counts letters", `<p>東京は日本の首都</p>`, 8},
+		{"Thai tone mark is not a word", "<p>ก่อน</p>", 3},
 		{"empty", ``, 0},
 		{"abbreviation is one word", `<p>এ.সি.পি.এস. সংস্থা</p>`, 2},
 		{"English contraction is one word", `<p>It doesn’t rain, it isn't cold.</p>`, 6},

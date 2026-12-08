@@ -32,10 +32,11 @@ func CountRenderedWords(page string) int {
 			}
 		}
 	}
-	main, best := (*unicode.RangeTable)(nil), 0
-	for s, n := range letters {
-		if n > best {
-			main, best = s, n
+	// Fixed order, so a tie always picks the same script.
+	main, best := unicode.Common, letters[unicode.Common]
+	for _, s := range scripts {
+		if letters[s] > best {
+			main, best = s, letters[s]
 		}
 	}
 
@@ -141,11 +142,13 @@ var scripts = []*unicode.RangeTable{
 	unicode.Han, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar, unicode.Tibetan,
 }
 
-// scriptOf returns the script of a letter, or nil for anything that is not
-// a letter. Hiragana and Katakana are grouped with Han, so a Japanese page
-// has one main script.
+// scriptOf returns the script of a letter or of a vowel sign (Bengali,
+// Devanagari and Thai write vowels as combining marks), or nil for anything
+// else. Hiragana and Katakana are grouped with Han, so a Japanese page has
+// one main script.
 func scriptOf(r rune) *unicode.RangeTable {
-	if !unicode.IsLetter(r) {
+	mark := unicode.IsMark(r)
+	if !unicode.IsLetter(r) && !mark {
 		return nil
 	}
 	if unicode.In(r, unicode.Hiragana, unicode.Katakana) {
@@ -156,7 +159,10 @@ func scriptOf(r rune) *unicode.RangeTable {
 			return s
 		}
 	}
-	return unicode.Common // another script: still a letter
+	if mark {
+		return nil // a combining mark shared by many scripts (accents)
+	}
+	return unicode.Common // a letter of another script
 }
 
 // noSpaceScripts write words without spaces between them.
@@ -182,7 +188,9 @@ func tokenWords(token string, main *unicode.RangeTable) int {
 			latinOnly = false
 		}
 		if noSpaceScripts[s] {
-			noSpace++
+			if unicode.IsLetter(r) { // a Thai tone mark is not a word
+				noSpace++
+			}
 		} else {
 			spaced = 1
 		}

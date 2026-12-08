@@ -60,6 +60,19 @@ func TestCountRenderedWordsSkipsGeneratedParts(t *testing.T) {
 	}
 }
 
+// The worked example in README.md, "How words are counted".
+func TestCountRenderedWordsReadmeExample(t *testing.T) {
+	const page = `<p><b>অ্যাম্বার ব্রাউন</b> একটি টিভি সিরিজ।<sup class="reference">[১]</sup></p>
+<table class="infobox">
+  <tr><th class="infobox-label">পরিচালক</th><td>বনি হান্ট</td></tr>
+</table>
+<ul><li>কারসিন রোজ - অ্যাম্বার ব্রাউন</li></ul>
+<p>২০২২ সালে Amber Brown মুক্তি পায়।</p>`
+	if got := CountRenderedWords(page); got != 14 {
+		t.Errorf("README example: CountRenderedWords = %d, want 14", got)
+	}
+}
+
 // Real bnwiki pages (testdata, action=parse of a fixed revision). The
 // expected numbers come from the approved prototype run on the same HTML,
 // except where the prototype split a word wrongly (noted per file).

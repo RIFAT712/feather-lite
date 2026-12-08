@@ -190,10 +190,11 @@ All agents modifying code in this repository must uphold the following rules:
 * **Real MediaWiki API Integration:**
   * Use real MediaWiki Action API endpoints (`action=query&prop=info|revisions`, `action=parse`, `action=compare`).
   * Never introduce fake mocked responses into production paths.
-* **Accurate Unicode Bengali Counting:**
-  * Wikitext must be stripped of templates, refs, comments, and opaque blocks before counting words (`internal/wikitext/wikitext.go`).
-  * Unicode Bengali punctuation (`।`, `॥`, etc.) and multi-script boundaries must be preserved.
-  * Refs: remove self-closing `<ref ... />` first, and only then paired `<ref ...>...</ref>` (`\b` after `ref`; `<references>` blocks handled separately). A paired pattern like `<ref.*?>.*?</ref>` starts at a self-closing ref and deletes all prose up to the next `</ref>` (fixed 2 Dec 2026: 377 instead of 955 words on bnwiki "যুবসমাজ ও প্রতিবন্ধিতা").
+* **Word counting is a 1:1 port of ztools** (since 8 Dec 2026): `wikitext.CountWords` reproduces `count_bn_words` in `core/processor.py` of `https://github.com/RIFAT712/ztools-2.0` step for step, so Feather and ztools give the same count for the same revision (verified on 20 bnwiki articles). Do not change a step on one side only.
+  * That means: template names are removed but parameter values are counted, `[[A|B]]` counts A and B, and on Bengali text only tokens with a Bengali character and no Latin letter count.
+  * Known ztools quirk, kept for parity: `<ref.*?>.*?</ref>` runs from a self-closing `<ref name=x/>` to the next `</ref>` and drops the prose between (bnwiki "যুবসমাজ ও প্রতিবন্ধিতা" counts 377).
+  * Text that is not mostly Bengali (other wikis) counts any token with a letter or digit, because the ztools rule would count 0 there.
+  * Python's `\d`/`\s` are Unicode, Go's are ASCII: the port uses `\p{Nd}` and a Unicode space class.
 
 ### D. Jury Load Balancing & Review Workflow
 * **1:1 Feather Review Console (`/contests/[code]/review`):**

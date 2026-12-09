@@ -228,6 +228,18 @@ export interface ContestStatsResponse {
   largest_articles: ContestLargestArticle[];
   jury_performance: ContestJuryPerformance[];
   signature?: string;
+  word_histogram?: ContestWordBucket[];
+  /** Submissions per weekday (0 = Sunday) x hour, in time_zone. */
+  submission_heatmap?: number[][];
+  time_zone?: string;
+  min_words?: number;
+}
+
+/** Articles with from <= words < to; to = 0 means "from and above". */
+export interface ContestWordBucket {
+  from: number;
+  to: number;
+  count: number;
 }
 
 export interface KeysetResponse {

@@ -1144,5 +1144,22 @@
     "feather-contest-rules-title": "নিয়ম",
     "feather-contest-rule-min-refs-desc": "নিবন্ধে অন্তত $1টি তথ্যসূত্র থাকতে হবে।",
     "feather-contest-rule-any-editor-desc": "যেকোনো সম্পাদকের নিবন্ধ গ্রহণযোগ্য; নিবন্ধটি আপনাকে তৈরি করতে হবে না।",
-    "feather-contest-rule-max-per-user-desc": "প্রত্যেক অংশগ্রহণকারী সর্বোচ্চ $1টি নিবন্ধ জমা দিতে পারবেন।"
+    "feather-contest-rule-max-per-user-desc": "প্রত্যেক অংশগ্রহণকারী সর্বোচ্চ $1টি নিবন্ধ জমা দিতে পারবেন।",
+    "feather-stats-chart-status-title": "পর্যালোচনার অবস্থা",
+    "feather-stats-chart-articles": "নিবন্ধ",
+    "feather-stats-chart-jury-title": "বিচারকদের সিদ্ধান্ত",
+    "feather-stats-chart-jury-empty": "এখনো কোনো সিদ্ধান্ত নেই।",
+    "feather-stats-chart-jury": "বিচারক",
+    "feather-stats-chart-words-title": "নিবন্ধের দৈর্ঘ্য",
+    "feather-stats-chart-words-col": "শব্দ",
+    "feather-stats-chart-words-band": "$1–$2 শব্দ",
+    "feather-stats-chart-words-band-open": "$1+ শব্দ",
+    "feather-stats-chart-words-min": "সর্বনিম্ন: $1 শব্দ",
+    "feather-stats-chart-heatmap-title": "কখন নিবন্ধ জমা পড়ে",
+    "feather-stats-chart-heatmap-tz": "সময় $1 অনুযায়ী",
+    "feather-stats-chart-heatmap-cell": "$1, $2:00 — $3টি জমা",
+    "feather-stats-chart-heatmap-less": "কম",
+    "feather-stats-chart-heatmap-more": "বেশি",
+    "feather-stats-chart-day": "দিন",
+    "feather-stats-chart-table": "সারণি হিসেবে দেখুন"
 }

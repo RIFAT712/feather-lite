@@ -1144,5 +1144,22 @@
     "feather-contest-rules-title": "Rules",
     "feather-contest-rule-min-refs-desc": "Article must cite at least $1 references.",
     "feather-contest-rule-any-editor-desc": "Articles by any editor are accepted; you do not need to have created them.",
-    "feather-contest-rule-max-per-user-desc": "Up to $1 articles per participant."
+    "feather-contest-rule-max-per-user-desc": "Up to $1 articles per participant.",
+    "feather-stats-chart-status-title": "Review status",
+    "feather-stats-chart-articles": "Articles",
+    "feather-stats-chart-jury-title": "Jury decisions",
+    "feather-stats-chart-jury-empty": "No decisions yet.",
+    "feather-stats-chart-jury": "Jury",
+    "feather-stats-chart-words-title": "Article length",
+    "feather-stats-chart-words-col": "Words",
+    "feather-stats-chart-words-band": "$1–$2 words",
+    "feather-stats-chart-words-band-open": "$1+ words",
+    "feather-stats-chart-words-min": "Minimum: $1 words",
+    "feather-stats-chart-heatmap-title": "When articles are submitted",
+    "feather-stats-chart-heatmap-tz": "Times in $1",
+    "feather-stats-chart-heatmap-cell": "$1, $2:00 — $3 submissions",
+    "feather-stats-chart-heatmap-less": "Fewer",
+    "feather-stats-chart-heatmap-more": "More",
+    "feather-stats-chart-day": "Day",
+    "feather-stats-chart-table": "Show as table"
 }

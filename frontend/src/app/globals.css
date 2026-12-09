@@ -86,6 +86,13 @@
   --info: oklch(0.205 0 0); --info-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0); --input: oklch(0.87 0 0); --ring: oklch(0.45 0 0);
   --chart-1: oklch(0.205 0 0); --chart-2: oklch(0.47 0.12 150); --chart-3: oklch(0.52 0.12 70); --chart-4: oklch(0.5 0.19 27); --chart-5: oklch(0.6 0 0);
+  /* Chart marks only (never text). Status trio validated with the dataviz
+     validator against the card: CVD and normal-vision separation pass; pending
+     is under 3:1 on white, so charts always carry labels and a table view. */
+  --chart-accepted: oklch(0.52 0.115 172); --chart-pending: oklch(0.76 0.15 72); --chart-rejected: oklch(0.55 0.2 27);
+  --chart-neutral: oklch(0.55 0 0);
+  /* Heatmap ramp (one hue): step 1 is >= 3:1 on the card; zero is an outlined empty cell. */
+  --heat-1: oklch(0.62 0 0); --heat-2: oklch(0.5 0 0); --heat-3: oklch(0.37 0 0); --heat-4: oklch(0.22 0 0);
   --sidebar: oklch(0.985 0 0); --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0); --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0); --sidebar-accent-foreground: oklch(0.205 0 0);
@@ -108,6 +115,9 @@
   --info: oklch(0.922 0 0); --info-foreground: oklch(0.205 0 0);
   --border: oklch(1 0 0 / 10%); --input: oklch(1 0 0 / 15%); --ring: oklch(0.75 0 0);
   --chart-1: oklch(0.922 0 0); --chart-2: oklch(0.75 0.14 150); --chart-3: oklch(0.8 0.13 80); --chart-4: oklch(0.7 0.17 22); --chart-5: oklch(0.6 0 0);
+  --chart-accepted: oklch(0.66 0.115 182); --chart-pending: oklch(0.7 0.15 75); --chart-rejected: oklch(0.56 0.2 25);
+  --chart-neutral: oklch(0.65 0 0);
+  --heat-1: oklch(0.5 0 0); --heat-2: oklch(0.64 0 0); --heat-3: oklch(0.79 0 0); --heat-4: oklch(0.94 0 0);
   --sidebar: oklch(0.18 0 0); --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.922 0 0); --sidebar-primary-foreground: oklch(0.205 0 0);
   --sidebar-accent: oklch(0.269 0 0); --sidebar-accent-foreground: oklch(0.985 0 0);

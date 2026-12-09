@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import {
+  AdminOverview,
   UserSession,
   Contest,
   JuryStatsResponse,
@@ -244,6 +245,29 @@ export async function getServerAllContestArticles(
       next_cursor: beforeId,
       total: allItems.length,
     };
+  } catch {
+    return null;
+  }
+}
+
+/** Admin dashboard data; null when the viewer is not an admin or the call fails. */
+export async function getServerAdminOverview(): Promise<AdminOverview | null> {
+  try {
+    const headers = await getAuthHeader();
+    const res = await fetch(`${INTERNAL_API_URL}/api/admin/overview`, { headers, cache: "no-store" });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function getServerAdminContests(): Promise<Contest[] | null> {
+  try {
+    const headers = await getAuthHeader();
+    const res = await fetch(`${INTERNAL_API_URL}/api/admin/contests`, { headers, cache: "no-store" });
+    if (!res.ok) return null;
+    return await res.json();
   } catch {
     return null;
   }

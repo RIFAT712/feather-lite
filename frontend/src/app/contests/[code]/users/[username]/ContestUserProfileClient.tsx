@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { fetchContestUserProfile, fetchArticles, fetchMe, ContestUserProfile } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
+import ArticleReviewNote from "@/components/contests/ArticleReviewNote";
 import {
   ArrowLeft, ExternalLink, Trophy, CheckCircle, XCircle,
   Clock, Shield, AlertTriangle, ChevronDown, ChevronRight,
@@ -232,7 +233,7 @@ export default function ContestUserProfileClient({
   const totalVirtualSize = rowVirtualizer.getTotalSize();
   const paddingTop = virtualRows.length > 0 ? virtualRows[0]?.start || 0 : 0;
   const paddingBottom = virtualRows.length > 0 ? totalVirtualSize - (virtualRows[virtualRows.length - 1]?.end || 0) : 0;
-  const colSpan = 6 + (showWords ? 1 : 0) + (showBytes ? 1 : 0);
+  const colSpan = 4 + (showWords ? 1 : 0) + (showBytes ? 1 : 0);
 
   // Trigger infinite scroll when approaching the bottom of loaded submissions
   useEffect(() => {
@@ -288,7 +289,7 @@ export default function ContestUserProfileClient({
       </div>
 
       {/* Profile Header Card */}
-      <div className="rounded-2xl border border-border bg-gradient-to-br from-card via-card/90 to-primary/5 p-6 sm:p-8 shadow-xs">
+      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* User Identity */}
           <div className="flex items-center gap-4">
@@ -437,10 +438,8 @@ export default function ContestUserProfileClient({
                 >
                   <table className="table-fixed w-full text-left text-xs border-collapse">
                     <colgroup>
-                      <col className="w-[28%] min-w-[140px]" />
+                      <col className="w-[50%] min-w-[16rem]" />
                       <col className="w-[100px]" />
-                      <col className="w-[110px]" />
-                      <col className="w-[22%]" />
                       {showWords && <col className="w-[75px]" />}
                       {showBytes && <col className="w-[75px]" />}
                       <col className="w-[100px]" />
@@ -448,10 +447,8 @@ export default function ContestUserProfileClient({
                     </colgroup>
                     <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs text-muted-foreground uppercase text-[10px] tracking-wider border-b border-border">
                       <tr>
-                        <th className="py-2.5 px-3 truncate">{t("feather-profile-th-article")}</th>
+                        <th className="py-2.5 px-3">{t("feather-profile-th-article")}</th>
                         <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-status")}</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-jury")}</th>
-                        <th className="py-2.5 px-3 truncate">{t("feather-profile-th-comment")}</th>
                         {showWords && <th className="py-2.5 px-3 text-right whitespace-nowrap">{t("feather-profile-th-words")}</th>}
                         {showBytes && <th className="py-2.5 px-3 text-right whitespace-nowrap">{t("feather-profile-th-bytes")}</th>}
                         <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-submitted")}</th>
@@ -467,29 +464,29 @@ export default function ContestUserProfileClient({
                       {virtualRows.map((virtualRow) => {
                         const sub = filteredSubmissions[virtualRow.index];
                         if (!sub) return null;
-                        const latestReview = sub.reviews && sub.reviews.length > 0 ? sub.reviews[0] : null;
-
                         return (
                           <tr
                             key={sub.id}
-                            className="hover:bg-muted/30 transition-colors h-[44px]"
+                            data-index={virtualRow.index}
+                            ref={rowVirtualizer.measureElement}
+                            className="hover:bg-muted/30 transition-colors"
                           >
-                            <td className="py-2.5 px-3 font-medium truncate">
+                            <td className="py-2.5 px-3 font-medium align-top">
                               <a
                                 href={`${baseWikiUrl}/wiki/${encodeURIComponent(sub.title)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 max-w-full truncate"
-                                title={sub.title}
+                                className="text-foreground hover:text-primary hover:underline break-words"
                               >
-                                <span className="truncate">{sub.title}</span>
-                                <ExternalLink className="h-2.5 w-2.5 opacity-40 shrink-0" />
+                                {sub.title}
+                                <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                               </a>
                               {sub.validation_error && (
-                                <div className="text-[10px] text-destructive truncate mt-0.5" title={sub.validation_error}>
+                                <div className="text-[10px] text-destructive break-words mt-0.5">
                                   {sub.validation_error}
                                 </div>
                               )}
+                              <ArticleReviewNote reviews={sub.reviews} />
                             </td>
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <Badge
@@ -516,27 +513,6 @@ export default function ContestUserProfileClient({
                                   ? t("feather-contest-filter-rejected")
                                   : t("feather-contest-filter-failed")}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap truncate">
-                              {latestReview ? (
-                                <Link
-                                  href={`/contests/${code}/users/${encodeURIComponent(latestReview.jury)}`}
-                                  className="text-primary hover:underline font-medium"
-                                >
-                                  {latestReview.jury}
-                                </Link>
-                              ) : (
-                                <span className="text-muted-foreground/60 italic">
-                                  {t("feather-profile-awaiting-review")}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-muted-foreground truncate" title={latestReview?.comment || ""}>
-                              {latestReview?.comment ? (
-                                latestReview.comment
-                              ) : (
-                                <span className="text-muted-foreground/40">&mdash;</span>
-                              )}
                             </td>
                             {showWords && (
                               <td className="py-2.5 px-3 text-right font-mono text-muted-foreground whitespace-nowrap">
@@ -730,18 +706,18 @@ export default function ContestUserProfileClient({
                   <div ref={reviewScrollContainerRef} className="overflow-x-auto max-h-[440px] overflow-y-auto">
                     <table className="table-fixed w-full text-left text-xs border-collapse">
                       <colgroup>
-                        <col className="w-[34%] min-w-[140px]" />
+                        <col className="w-[30%] min-w-[12rem]" />
                         <col className="w-[140px]" />
                         <col className="w-[105px]" />
-                        <col className="w-[32%]" />
+                        <col className="w-[34%] min-w-[14rem]" />
                         <col className="w-[115px]" />
                       </colgroup>
                       <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs text-muted-foreground uppercase text-[10px] tracking-wider border-b border-border">
                         <tr>
-                          <th className="py-2.5 px-3 truncate">{t("feather-profile-th-article")}</th>
+                          <th className="py-2.5 px-3">{t("feather-profile-th-article")}</th>
                           <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-submitter")}</th>
                           <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-decision")}</th>
-                          <th className="py-2.5 px-3 truncate">{t("feather-profile-th-comment")}</th>
+                          <th className="py-2.5 px-3">{t("feather-profile-th-comment")}</th>
                           <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-reviewed")}</th>
                         </tr>
                       </thead>
@@ -755,20 +731,24 @@ export default function ContestUserProfileClient({
                           const rev = filteredReviews[virtualRow.index];
                           if (!rev) return null;
                           return (
-                            <tr key={virtualRow.index} className="hover:bg-muted/30 transition-colors h-[40px]">
-                              <td className="py-2.5 px-3 font-medium truncate">
+                            <tr
+                              key={virtualRow.index}
+                              data-index={virtualRow.index}
+                              ref={reviewVirtualizer.measureElement}
+                              className="hover:bg-muted/30 transition-colors"
+                            >
+                              <td className="py-2.5 px-3 font-medium align-top">
                                 <a
                                   href={`${baseWikiUrl}/wiki/${encodeURIComponent(rev.article_title)}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 max-w-full truncate"
-                                  title={rev.article_title}
+                                  className="text-foreground hover:text-primary hover:underline break-words"
                                 >
-                                  <span className="truncate">{rev.article_title}</span>
-                                  <ExternalLink className="h-2.5 w-2.5 opacity-40 shrink-0" />
+                                  {rev.article_title}
+                                  <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                                 </a>
                               </td>
-                              <td className="py-2.5 px-3 whitespace-nowrap truncate">
+                              <td className="py-2.5 px-3 align-top break-words">
                                 <Link
                                   href={`/contests/${code}/users/${encodeURIComponent(rev.submitter)}`}
                                   className="text-primary hover:underline font-medium"
@@ -794,7 +774,7 @@ export default function ContestUserProfileClient({
                                   {rev.decision}
                                 </Badge>
                               </td>
-                              <td className="py-2.5 px-3 text-muted-foreground truncate" title={rev.comment}>
+                              <td className="py-2.5 px-3 text-muted-foreground align-top break-words whitespace-pre-line">
                                 {rev.comment || <span className="text-muted-foreground/40">&mdash;</span>}
                               </td>
                               <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">

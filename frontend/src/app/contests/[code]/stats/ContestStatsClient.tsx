@@ -49,8 +49,8 @@ interface ContestStatsClientProps {
   initialStats?: ContestStatsResponse | null;
 }
 
-const ACCENT_COLOR = "#355b80";
-const TEAL_COLOR = "#17a2a8";
+const ACCENT_COLOR = "var(--chart-accepted)";
+const TEAL_COLOR = "var(--chart-pending)";
 const LOG_FLOOR = 0.9;
 const DECADES = [1, 10, 100, 1000, 10000, 100000];
 
@@ -1544,8 +1544,8 @@ export default function ContestStatsClient({
                     const area = `${line} L ${pts[pts.length - 1].x} 130 L ${pts[0].x} 130 Z`;
                     return (
                       <>
-                        <path d={area} fill="rgba(16, 185, 129, 0.12)" />
-                        <path d={line} fill="none" stroke="#10b981" strokeWidth="2.2" strokeLinecap="round" />
+                        <path d={area} fill="var(--chart-accepted)" fillOpacity={0.12} />
+                        <path d={line} fill="none" stroke="var(--chart-accepted)" strokeWidth="2.2" strokeLinecap="round" />
                       </>
                     );
                   })()}

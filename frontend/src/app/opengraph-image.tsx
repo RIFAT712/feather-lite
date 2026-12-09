@@ -33,7 +33,7 @@ export default function Image() {
             width: "500px",
             height: "500px",
             borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(59, 130, 246, 0.22) 0%, rgba(9, 13, 22, 0) 70%)",
+            background: "radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(9, 13, 22, 0) 70%)",
           }}
         />
 

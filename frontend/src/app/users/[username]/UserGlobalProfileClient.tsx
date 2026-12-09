@@ -122,7 +122,7 @@ export default function UserGlobalProfileClient({
       </div>
 
       {/* Profile Header Card */}
-      <div className="rounded-2xl border border-border bg-gradient-to-br from-card via-card/90 to-primary/5 p-6 sm:p-8 shadow-xs">
+      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* User Identity */}
           <div className="flex items-center gap-4">

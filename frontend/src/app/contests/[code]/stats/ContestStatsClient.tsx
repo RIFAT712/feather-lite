@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Contest,
   ContestStatsResponse,
+  fetchContest,
   fetchContestStats,
   fetchStandings,
   StandingEntry,
@@ -17,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
 import MultiCommunityStatsPanel from "@/components/stats/MultiCommunityStatsPanel";
+import { StatusDonut, JuryActivityBars, WordHistogram, SubmissionHeatmap } from "@/components/charts/ContestStatsCharts";
 import { getProjectMeta, getOnwikiPageLink } from "@/lib/wikis";
 import {
   ArrowLeft,
@@ -62,6 +64,7 @@ export default function ContestStatsClient({
   // Queries
   const { data: contest } = useQuery<Contest>({
     queryKey: ["contest", code],
+    queryFn: () => fetchContest(code),
     initialData: initialContest,
     staleTime: 60 * 1000,
   });
@@ -389,7 +392,7 @@ export default function ContestStatsClient({
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground break-words min-w-0">
                   {contest?.name || code}
                 </h1>
                 <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
@@ -612,7 +615,7 @@ export default function ContestStatsClient({
                     <span>{t("feather-stats-contest-creator")}:</span>
                   </span>
                   <span className="font-semibold text-foreground inline-flex items-center gap-1.5 min-w-0">
-                    <span className="truncate max-w-[120px]">
+                    <span className="break-words min-w-0">
                       {contest?.created_by_username || "—"}
                     </span>
                     {contest?.created_by_username && (
@@ -648,7 +651,7 @@ export default function ContestStatsClient({
 
               {/* Segmented Progress Bar */}
               <div className="space-y-2">
-                <div className="h-2.5 w-full bg-muted/60 rounded-full overflow-hidden flex">
+                <div className="h-2.5 w-full bg-muted/60 rounded-full overflow-hidden flex gap-[2px]">
                   {acceptedPct > 0 && (
                     <div
                       style={{ width: `${acceptedPct}%` }}
@@ -672,15 +675,15 @@ export default function ContestStatsClient({
 
                 {/* 3-Column Lucide Icon Badges (NO plain text glyphs or emojis) */}
                 <div className="grid grid-cols-3 gap-1.5 pt-1 text-xs">
-                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] truncate">
+                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] whitespace-nowrap">
                     <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
                     <span>{n(counts.accepted)} ({n(acceptedPct)}%)</span>
                   </div>
-                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-[11px] truncate">
+                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-[11px] whitespace-nowrap">
                     <XCircle className="h-3 w-3 shrink-0 text-rose-500" />
                     <span>{n(counts.rejected)} ({n(rejectedPct)}%)</span>
                   </div>
-                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-semibold text-[11px] truncate">
+                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-semibold text-[11px] whitespace-nowrap">
                     <Clock className="h-3 w-3 shrink-0 text-amber-500" />
                     <span>{n(counts.pending)} ({n(pendingPct)}%)</span>
                   </div>
@@ -1104,7 +1107,7 @@ export default function ContestStatsClient({
                     <div className="text-lg font-black text-foreground tabular-nums">
                       {summary.busiest_day_count > 0 ? n(summary.busiest_day_count) : "—"}
                     </div>
-                    <div className="text-[11px] text-muted-foreground truncate">
+                    <div className="text-[11px] text-muted-foreground break-words min-w-0">
                       {summary.busiest_day ? convertDigits(summary.busiest_day) : t("feather-stats-no-submissions-short")}
                     </div>
                   </div>
@@ -1152,6 +1155,32 @@ export default function ContestStatsClient({
           </CardContent>
         </Card>
 
+        {/* Article length & submission times */}
+        {((stats?.word_histogram?.length ?? 0) > 0 || (stats?.submission_heatmap?.flat().some((v) => v > 0) ?? false)) && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {(stats?.word_histogram?.length ?? 0) > 0 && (
+              <Card className="shadow-2xs border-border/80">
+                <CardHeader className="py-4 px-5 border-b border-border/60">
+                  <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-words-title")}</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  <WordHistogram buckets={stats!.word_histogram!} minWords={stats?.min_words ?? 0} />
+                </CardContent>
+              </Card>
+            )}
+            {stats?.submission_heatmap?.flat().some((v) => v > 0) && (
+              <Card className="shadow-2xs border-border/80">
+                <CardHeader className="py-4 px-5 border-b border-border/60">
+                  <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-heatmap-title")}</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  <SubmissionHeatmap grid={stats.submission_heatmap} timeZone={stats.time_zone || "UTC"} />
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* 4. Section 2: Two Columns Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* COLUMN 1: Top 10 Participants OR Jury Panel Preview */}
@@ -1180,7 +1209,7 @@ export default function ContestStatsClient({
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <UserBadge username={jury} contestRoles={contestRoles} />
-                          <span className="font-semibold text-foreground truncate">
+                          <span className="font-semibold text-foreground break-words min-w-0">
                             {jury}
                           </span>
                         </div>
@@ -1258,7 +1287,7 @@ export default function ContestStatsClient({
                             </span>
                             <Link
                               href={`/contests/${code}/users/${encodeURIComponent(p.username)}`}
-                              className="font-semibold text-foreground hover:text-primary hover:underline truncate"
+                              className="font-semibold text-foreground hover:text-primary hover:underline break-words min-w-0"
                             >
                               {p.username}
                             </Link>
@@ -1273,25 +1302,25 @@ export default function ContestStatsClient({
                         </div>
 
                         {/* Stacked Horizontal Bar */}
-                        <div className="h-2.5 w-full bg-muted/60 rounded-full overflow-hidden flex">
+                        <div className="h-2.5 w-full bg-muted/60 rounded-full overflow-hidden flex gap-[2px]">
                           {accPct > 0 && (
                             <div
                               style={{ width: `${accPct}%` }}
-                              className="bg-emerald-500 transition-all duration-300"
+                              className="bg-[var(--chart-accepted)] transition-all duration-300"
                               title={`${t("feather-stats-col-accepted")}: ${n(p.accepted)}`}
                             />
                           )}
                           {penPct > 0 && (
                             <div
                               style={{ width: `${penPct}%` }}
-                              className="bg-amber-400 transition-all duration-300"
+                              className="bg-[var(--chart-pending)] transition-all duration-300"
                               title={`${t("feather-stats-col-pending")}: ${n(p.pending)}`}
                             />
                           )}
                           {rejPct > 0 && (
                             <div
                               style={{ width: `${rejPct}%` }}
-                              className="bg-rose-500 transition-all duration-300"
+                              className="bg-[var(--chart-rejected)] transition-all duration-300"
                               title={`${t("feather-stats-col-rejected")}: ${n(p.rejected)}`}
                             />
                           )}
@@ -1357,7 +1386,7 @@ export default function ContestStatsClient({
                       <ShieldCheck className="h-3.5 w-3.5 text-teal-500" />
                       <span>{t("feather-stats-talk-template")}</span>
                     </div>
-                    <div className="text-xs font-semibold text-foreground font-mono truncate">
+                    <div className="text-xs font-semibold text-foreground font-mono break-words min-w-0">
                       {contest?.add_talk_template ? (contest.talk_template_name || t("feather-stats-enabled")) : t("feather-stats-disabled")}
                     </div>
                   </div>
@@ -1407,43 +1436,7 @@ export default function ContestStatsClient({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-4 space-y-4">
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="p-3 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04]">
-                      <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase">
-                        {t("feather-stats-col-accepted")}
-                      </div>
-                      <div className="text-xl font-black text-foreground font-mono mt-0.5">
-                        {n(counts.accepted)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {t("feather-stats-percent-of-total", acceptedPct)}
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.04]">
-                      <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold uppercase">
-                        {t("feather-stats-col-pending")}
-                      </div>
-                      <div className="text-xl font-black text-foreground font-mono mt-0.5">
-                        {n(counts.pending)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {t("feather-stats-percent-of-total", pendingPct)}
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.04]">
-                      <div className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold uppercase">
-                        {t("feather-stats-col-rejected")}
-                      </div>
-                      <div className="text-xl font-black text-foreground font-mono mt-0.5">
-                        {n(counts.rejected)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {t("feather-stats-percent-of-total", rejectedPct)}
-                      </div>
-                    </div>
-                  </div>
+                  <StatusDonut counts={counts} />
 
                   {/* Largest Articles Top List */}
                   <div className="space-y-2 pt-2 border-t border-border/60">
@@ -1463,7 +1456,7 @@ export default function ContestStatsClient({
                               <span className="font-mono text-[11px] text-muted-foreground w-4 text-right">
                                 #{n(idx + 1)}
                               </span>
-                              <span className="font-semibold text-foreground truncate">
+                              <span className="font-semibold text-foreground break-words min-w-0">
                                 {art.title}
                               </span>
                               <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1 shrink-0">
@@ -1595,6 +1588,17 @@ export default function ContestStatsClient({
           </Card>
         )}
 
+        {(stats?.jury_performance?.length ?? 0) > 0 && (
+          <Card className="shadow-2xs border-border/80">
+            <CardHeader className="py-4 px-5 border-b border-border/60">
+              <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-jury-title")}</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4">
+              <JuryActivityBars jury={stats!.jury_performance} />
+            </CardContent>
+          </Card>
+        )}
+
         {/* 6. Section 4: Reviewer / Jury Performance Table */}
         <Card className="shadow-2xs border-border/80 overflow-hidden">
           <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
@@ -1624,7 +1628,7 @@ export default function ContestStatsClient({
                 </colgroup>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent bg-muted/40">
-                    <TableHead className="text-xs truncate">{t("feather-stats-col-user")}</TableHead>
+                    <TableHead className="text-xs whitespace-nowrap">{t("feather-stats-col-user")}</TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
                     <TableHead className="text-right text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {t("feather-stats-col-accepted")}
@@ -1694,7 +1698,7 @@ export default function ContestStatsClient({
                 </colgroup>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent bg-muted/40">
-                    <TableHead className="text-xs truncate">{t("feather-stats-col-user")}</TableHead>
+                    <TableHead className="text-xs whitespace-nowrap">{t("feather-stats-col-user")}</TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
                     <TableHead className="text-right text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {t("feather-stats-col-accepted")}
@@ -1805,7 +1809,7 @@ export default function ContestStatsClient({
                     <TableHead className="w-16 text-center text-xs whitespace-nowrap">
                       {t("feather-stats-col-rank")}
                     </TableHead>
-                    <TableHead className="text-xs truncate">
+                    <TableHead className="text-xs whitespace-nowrap">
                       {t("feather-stats-col-user")}
                     </TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">

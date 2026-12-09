@@ -33,3 +33,6 @@ Thumbs.db
 graphify-out/cache/
 
 
+
+# pywikibot config and login cookies of scripts/add_talk_templates.py
+scripts/pwb-config/

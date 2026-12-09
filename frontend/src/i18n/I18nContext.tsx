@@ -11,7 +11,7 @@ import React, {
 } from "react";
 import Banana from "banana-i18n";
 import enMessages from "./en.json";
-import rawManifest from "./manifest.generated.json";
+import { supportedLanguages, resolveLocale, type SupportedLanguage } from "./locales";
 import {
   formatLocaleNumber,
   formatLocaleDate,
@@ -22,12 +22,8 @@ import { isRtlLocale, getLocaleDirection } from "./rtl";
 
 export type Locale = string;
 
-export interface SupportedLanguage {
-  code: string;
-  name: string;
-}
-
-export const supportedLanguages: SupportedLanguage[] = rawManifest as SupportedLanguage[];
+export { supportedLanguages, resolveLocale };
+export type { SupportedLanguage };
 
 export interface I18nContextType {
   locale: string;
@@ -43,28 +39,36 @@ export interface I18nContextType {
   dir: "ltr" | "rtl";
 }
 
-/**
- * Resolves a given locale string against the generated manifest.
- * Checks exact match first, then base language code (e.g. "bn-BD" -> "bn").
- */
-export function resolveLocale(desired: string | null | undefined): string | null {
-  if (!desired) return null;
-  const clean = desired.trim().toLowerCase();
-  if (!clean) return null;
-
-  const exact = supportedLanguages.find((l) => l.code.toLowerCase() === clean);
-  if (exact) return exact.code;
-
-  const base = clean.split("-")[0];
-  const baseMatch = supportedLanguages.find((l) => l.code.toLowerCase() === base);
-  if (baseMatch) return baseMatch.code;
-
-  return null;
-}
-
 // Module-level in-memory cache for loaded message files
 const messageCache = new Map<string, Record<string, string>>();
 messageCache.set("en", enMessages as unknown as Record<string, string>);
+
+/** A Banana instance for a locale whose messages are already in messageCache. */
+function makeBanana(locale: string): Banana {
+  const b = new Banana("en", {
+    finalFallback: "en",
+    messages: { en: messageCache.get("en")! },
+  });
+  const msgs = messageCache.get(locale);
+  if (locale !== "en" && msgs) {
+    b.load(msgs, locale);
+    b.setLocale(locale);
+  }
+  return b;
+}
+
+/** Puts a locale's messages into messageCache; false if they cannot be loaded. */
+async function loadLocaleMessages(targetLocale: string): Promise<boolean> {
+  if (messageCache.has(targetLocale)) return true;
+  try {
+    const mod = await import(`./${targetLocale}.json`);
+    messageCache.set(targetLocale, (mod.default || mod) as Record<string, string>);
+    return true;
+  } catch (err) {
+    console.warn(`[i18n] Failed to dynamically load messages for locale "${targetLocale}":`, err);
+    return false;
+  }
+}
 
 const defaultContextValue: I18nContextType = {
   locale: "en",
@@ -82,40 +86,34 @@ const defaultContextValue: I18nContextType = {
 
 const I18nContext = createContext<I18nContextType>(defaultContextValue);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<string>("en");
+export function I18nProvider({
+  children,
+  initialLocale = "en",
+  initialMessages = null,
+}: {
+  children: ReactNode;
+  /** Locale the server rendered with (i18n/server.ts), so hydration matches. */
+  initialLocale?: string;
+  initialMessages?: Record<string, string> | null;
+}) {
+  const [locale, setLocaleState] = useState<string>(initialMessages ? initialLocale : "en");
   const [loadedVersion, setLoadedVersion] = useState<number>(0);
 
-  // Initialize Banana-i18n instance lazily once with "en" as the fallback locale
-  const [banana] = useState<Banana>(() => {
-    return new Banana("en", {
-      finalFallback: "en",
-      messages: {
-        en: enMessages as unknown as Record<string, string>,
-      },
-    });
+  // One Banana instance per locale, never mutated after creation: page
+  // sections that hydrate later keep translating with the instance of their
+  // render, so they match the server HTML until React re-renders them.
+  const [banana, setBanana] = useState<Banana>(() => {
+    if (initialMessages && initialLocale !== "en") messageCache.set(initialLocale, initialMessages);
+    return makeBanana(initialMessages ? initialLocale : "en");
   });
 
-  const loadLocaleMessages = useCallback(
-    async (targetLocale: string) => {
-      if (targetLocale === "en") return true;
-      if (messageCache.has(targetLocale)) {
-        banana.load(messageCache.get(targetLocale)!, targetLocale);
-        return true;
-      }
-      try {
-        const mod = await import(`./${targetLocale}.json`);
-        const msgs = (mod.default || mod) as Record<string, string>;
-        messageCache.set(targetLocale, msgs);
-        banana.load(msgs, targetLocale);
-        return true;
-      } catch (err) {
-        console.warn(`[i18n] Failed to dynamically load messages for locale "${targetLocale}":`, err);
-        return false;
-      }
-    },
-    [banana]
-  );
+  const switchTo = useCallback((target: string) => {
+    setBanana(makeBanana(target));
+    setLocaleState(target);
+    setLoadedVersion((v) => v + 1);
+    document.documentElement.lang = target;
+    document.documentElement.dir = getLocaleDirection(target);
+  }, []);
 
   useEffect(() => {
     try {
@@ -146,6 +144,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         // 2. Fall back to saved localStorage preference
         const saved = localStorage.getItem("feather_lang");
         resolved = resolveLocale(saved);
+        // Choices saved before the cookie existed: copy it to the cookie, so
+        // the server renders this language from the next page load on.
+        if (resolved && !document.cookie.split("; ").some((c) => c === `feather_lang=${resolved}`)) {
+          document.cookie = `feather_lang=${resolved};path=/;max-age=31536000;SameSite=Lax`;
+        }
 
         // 3. Fall back to browser language
         if (!resolved && typeof navigator !== "undefined") {
@@ -157,47 +160,32 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const initialLocale = resolved || "en";
-      if (initialLocale !== "en") {
-        loadLocaleMessages(initialLocale).then(() => {
-          banana.setLocale(initialLocale);
-          setLocaleState(initialLocale);
-          setLoadedVersion((v) => v + 1);
-          document.documentElement.lang = initialLocale;
-          document.documentElement.dir = getLocaleDirection(initialLocale);
-        });
-      } else {
-        banana.setLocale("en");
-        setLocaleState("en");
-        setLoadedVersion((v) => v + 1);
-        document.documentElement.lang = "en";
-        document.documentElement.dir = getLocaleDirection("en");
+      const clientLocale = resolved || "en";
+      if (clientLocale !== banana.locale) {
+        // The server rendered another language (e.g. no cookie yet).
+        loadLocaleMessages(clientLocale).then((ok) => switchTo(ok ? clientLocale : "en"));
       }
     } catch {
       // In SSR or restricted storage environments
     }
-  }, [banana, loadLocaleMessages]);
+    // Once, after hydration: later changes go through setLocale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setLocale = useCallback(
     async (newLocale: string) => {
-      const resolved = resolveLocale(newLocale) || "en";
-      if (resolved !== "en") {
-        await loadLocaleMessages(resolved);
-      }
-      banana.setLocale(resolved);
-      setLocaleState(resolved);
-      setLoadedVersion((v) => v + 1);
+      let resolved = resolveLocale(newLocale) || "en";
+      if (!(await loadLocaleMessages(resolved))) resolved = "en";
+      switchTo(resolved);
 
       try {
         localStorage.setItem("feather_lang", resolved);
         document.cookie = `feather_lang=${resolved};path=/;max-age=31536000;SameSite=Lax`;
-        document.documentElement.lang = resolved;
-        document.documentElement.dir = getLocaleDirection(resolved);
       } catch {
         // ignore
       }
     },
-    [banana, loadLocaleMessages]
+    [switchTo]
   );
 
   // Listen for dynamic popstate / URL query changes with ?userlang=... or ?uselang=...
@@ -213,11 +201,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
             setLocale(resolved);
           } else if (!resolved && locale !== "en") {
             // Unsupported language asked for: English for this page, not saved.
-            banana.setLocale("en");
-            setLocaleState("en");
-            setLoadedVersion((v) => v + 1);
-            document.documentElement.lang = "en";
-            document.documentElement.dir = "ltr";
+            switchTo("en");
           }
         }
       } catch {
@@ -227,7 +211,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener("popstate", handleUrlQueryChange);
     return () => window.removeEventListener("popstate", handleUrlQueryChange);
-  }, [banana, locale, setLocale]);
+  }, [locale, setLocale, switchTo]);
 
   const formatNumber = useCallback(
     (value: number | bigint | string, options?: Intl.NumberFormatOptions): string => {

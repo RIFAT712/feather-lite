@@ -15,14 +15,12 @@ export type ReviewLike = {
 };
 
 /**
- * The latest jury decision on an article (accepted or rejected; skips are
- * not decisions), with the jury member, the date and the full comment.
- * Picks the latest by time, because the article list sends reviews oldest
- * first and the contest user profile newest first.
+ * The latest jury decision on an article (accepted or rejected; skips are not
+ * decisions). Picks the latest by time, because the article list sends
+ * reviews oldest first and the contest user profile newest first.
  */
-export default function ArticleReviewNote({ reviews }: { reviews?: ReviewLike[] | null }) {
-  const { t, formatDate } = useI18n();
-  const latest = (reviews || [])
+export function latestDecision(reviews?: ReviewLike[] | null) {
+  return (reviews || [])
     .map((r) => ({
       jury: r.reviewer_username || r.jury || "",
       decision: r.status || r.decision || "",
@@ -31,6 +29,37 @@ export default function ArticleReviewNote({ reviews }: { reviews?: ReviewLike[] 
     }))
     .filter((r) => r.decision === "accepted" || r.decision === "rejected")
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))[0];
+}
+
+/** Table cell content: who decided, and when. */
+export function ReviewJury({ reviews }: { reviews?: ReviewLike[] | null }) {
+  const { formatDate } = useI18n();
+  const d = latestDecision(reviews);
+  if (!d) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className="whitespace-nowrap">
+      <div>{d.jury || "—"}</div>
+      {d.at && (
+        <div className="text-xs text-muted-foreground">{formatDate(d.at, { day: "numeric", month: "short", year: "numeric" })}</div>
+      )}
+    </div>
+  );
+}
+
+/** Table cell content: the jury's full comment. */
+export function ReviewComment({ reviews }: { reviews?: ReviewLike[] | null }) {
+  const d = latestDecision(reviews);
+  if (!d?.comment) return <span className="text-muted-foreground">—</span>;
+  return <p className="min-w-[14rem] max-w-md break-words whitespace-pre-line text-muted-foreground">{d.comment}</p>;
+}
+
+/**
+ * The latest decision as a short note under a title (phone cards, where
+ * there is no room for separate columns): decision, jury, date and comment.
+ */
+export default function ArticleReviewNote({ reviews }: { reviews?: ReviewLike[] | null }) {
+  const { t, formatDate } = useI18n();
+  const latest = latestDecision(reviews);
   if (!latest) return null;
 
   const accepted = latest.decision === "accepted";

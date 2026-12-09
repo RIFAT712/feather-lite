@@ -1163,5 +1163,18 @@
     "feather-stats-chart-day": "Day",
     "feather-stats-chart-table": "Show as table",
     "feather-review-note-accepted": "Accepted by $1",
-    "feather-review-note-rejected": "Rejected by $1"
+    "feather-review-note-rejected": "Rejected by $1",
+    "feather-profile-tab-all": "All",
+    "feather-profile-stat-rate": "Acceptance rate",
+    "feather-profile-stat-words": "Words",
+    "feather-profile-sec-contests": "Contests",
+    "feather-profile-sec-jury": "Jury work",
+    "feather-profile-sec-activity": "Monthly submissions",
+    "feather-profile-activity-bar": "$1: $2 {{PLURAL:$2|submission|submissions}}",
+    "feather-profile-th-contest": "Contest",
+    "feather-profile-th-role": "Role",
+    "feather-profile-th-reviews": "Reviews",
+    "feather-profile-th-breakdown": "Results",
+    "feather-profile-contributions": "Contributions",
+    "feather-profile-all-contests": "All contests"
 }

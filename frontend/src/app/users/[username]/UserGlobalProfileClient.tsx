@@ -1,37 +1,35 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchUserProfile, GlobalUserProfile } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
-import { 
-  ArrowLeft, ExternalLink, Trophy, CheckCircle, XCircle, 
-  Clock, Shield, AlertTriangle, ChevronDown, ChevronRight, 
-  BookOpen, Award, FileText, User, Layers, Calendar
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatUtcToTz } from "@/lib/time";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import UserBadge from "@/components/users/UserBadge";
-import UserProfileCharts from "@/components/charts/UserProfileCharts";
 
 interface UserGlobalProfileClientProps {
   username: string;
   initialProfile?: GlobalUserProfile | null;
 }
 
-export default function UserGlobalProfileClient({
-  username,
-  initialProfile,
-}: UserGlobalProfileClientProps) {
-  const { t, n } = useI18n();
+const th = "py-2 pe-4 text-xs font-medium text-muted-foreground whitespace-nowrap";
+const td = "py-3 pe-4";
 
-  const [expandedContest, setExpandedContest] = useState<string | null>(null);
-  const [expandedJudgedContest, setExpandedJudgedContest] = useState<string | null>(null);
-  const [participatedOpen, setParticipatedOpen] = useState(true);
-  const [judgedOpen, setJudgedOpen] = useState(true);
+/** Accepted / pending / rejected as one thin bar with 2px gaps. */
+function ResultBar({ a, p, r }: { a: number; p: number; r: number }) {
+  const total = a + p + r;
+  if (!total) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className="flex h-1.5 w-28 gap-[2px] overflow-hidden rounded-full bg-muted" aria-hidden="true">
+      {a > 0 && <div className="bg-[var(--chart-accepted)]" style={{ width: `${(a / total) * 100}%` }} />}
+      {p > 0 && <div className="bg-[var(--chart-pending)]" style={{ width: `${(p / total) * 100}%` }} />}
+      {r > 0 && <div className="bg-[var(--chart-rejected)]" style={{ width: `${(r / total) * 100}%` }} />}
+    </div>
+  );
+}
+
+export default function UserGlobalProfileClient({ username, initialProfile }: UserGlobalProfileClientProps) {
+  const { t, n, formatDate } = useI18n();
 
   const { data: profile, isLoading, error } = useQuery<GlobalUserProfile>({
     queryKey: ["userProfile", username],
@@ -42,523 +40,216 @@ export default function UserGlobalProfileClient({
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 sm:px-8 py-8 max-w-5xl space-y-6">
-        <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-          <div className="h-3.5 w-24 bg-muted rounded animate-pulse" />
-        </div>
-
-        {/* Profile Header Card Skeleton */}
-        <Card className="border-border shadow-xs">
-          <CardHeader className="p-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="h-16 w-16 rounded-full bg-muted animate-pulse" />
-                <div className="space-y-2">
-                  <div className="h-6 w-44 bg-muted rounded animate-pulse" />
-                  <div className="h-4 w-28 bg-muted/70 rounded animate-pulse" />
-                </div>
-              </div>
-              <div className="h-9 w-28 bg-muted rounded-md animate-pulse" />
-            </div>
-          </CardHeader>
-        </Card>
-
-        {/* 4 Stat Cards Skeleton */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="border-border p-4 space-y-2">
-              <div className="h-3.5 w-20 bg-muted/60 rounded animate-pulse" />
-              <div className="h-7 w-14 bg-muted rounded animate-pulse" />
-            </Card>
-          ))}
-        </div>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-8" aria-busy="true">
+        <div className="h-8 w-56 animate-pulse rounded bg-muted" />
+        <div className="h-14 w-full max-w-lg animate-pulse rounded bg-muted" />
       </div>
     );
   }
 
   if (error || !profile) {
     return (
-      <div className="container mx-auto px-4 sm:px-8 py-16 max-w-5xl text-center">
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
-          <AlertTriangle className="h-6 w-6" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground">{t("feather-profile-not-found")}</h2>
-        <p className="text-sm text-muted-foreground mt-1 mb-6">
-          {t("feather-profile-not-found-desc", username)}
-        </p>
-        <Link href="/">
-          <Button variant="outline" size="sm">
-            <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-            {t("feather-profile-back-contests")}
-          </Button>
+      <div className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-8">
+        <h1 className="text-xl font-semibold">{t("feather-profile-not-found")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("feather-profile-not-found-desc", username)}</p>
+        <Link href="/" className="mt-6 inline-block text-sm hover:underline">
+          {t("feather-profile-back-contests")}
         </Link>
       </div>
     );
   }
 
-  // Calculate aggregates
-  const totalSubmissions = profile.participated_contests.reduce(
-    (sum, c) => sum + (c.articles?.length || 0), 0
-  );
-  const totalAccepted = profile.participated_contests.reduce(
-    (sum, c) => sum + (c.articles?.filter((a) => a.status === "accepted").length || 0), 0
-  );
-  const totalReviews = profile.judged_contests.reduce(
-    (sum, c) => sum + (c.reviews?.length || 0), 0
-  );
+  const contests = profile.participated_contests.map((c) => {
+    const valid = c.articles.filter((a) => a.status !== "validation_failed");
+    const k = (s: string) => valid.filter((a) => a.status === s).length;
+    return { ...c, valid, accepted: k("accepted"), pending: k("pending"), rejected: k("rejected") };
+  });
+  const submitted = contests.reduce((s, c) => s + c.valid.length, 0);
+  const accepted = contests.reduce((s, c) => s + c.accepted, 0);
+  const decided = accepted + contests.reduce((s, c) => s + c.rejected, 0);
+  const reviewsGiven = profile.judged_contests.reduce((s, c) => s + (c.reviews?.length || 0), 0);
+
+  const judges = profile.judged_contests.length > 0;
+  const juryOnly = judges && contests.length === 0;
+  const stats: [string, string][] = juryOnly
+    ? []
+    : [
+        [t("feather-profile-stat-entered"), n(contests.length)],
+        [t("feather-profile-stat-submitted"), n(submitted)],
+        [t("feather-profile-stat-accepted"), n(accepted)],
+        [t("feather-profile-stat-rate"), decided ? `${n(Math.round((accepted / decided) * 100))}%` : "—"],
+      ];
+  if (juryOnly) stats.push([t("feather-profile-stat-judged"), n(profile.judged_contests.length)]);
+  if (judges) stats.push([t("feather-profile-stat-reviews"), n(reviewsGiven)]);
+
+  // Submissions per month over the last 12 months.
+  const byMonth = new Map<string, number>();
+  for (const c of contests) for (const a of c.valid) if (a.submitted_at) {
+    const m = a.submitted_at.slice(0, 7);
+    byMonth.set(m, (byMonth.get(m) || 0) + 1);
+  }
+  const months: string[] = [];
+  if (byMonth.size) {
+    const d = new Date();
+    d.setUTCDate(1);
+    for (let i = 0; i < 12; i++) {
+      months.unshift(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+      d.setUTCMonth(d.getUTCMonth() - 1);
+    }
+  }
+  const peak = Math.max(1, ...months.map((m) => byMonth.get(m) || 0));
+  const monthName = (m: string) => formatDate(`${m}-01T00:00:00Z`, { timeZone: "UTC", month: "short", year: "numeric" });
+
+  const roleName = (r: string) =>
+    r === "owner" ? t("feather-profile-role-creator") : r === "organizer" ? t("feather-role-organizer") : r === "jury" ? t("feather-role-jury") : r;
 
   return (
-    <div className="container mx-auto px-4 sm:px-8 py-8 max-w-5xl space-y-6">
-      {/* Back to Contests Link */}
-      <div>
-        <Link
-          href="/"
-          className="inline-flex items-center text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-          {t("feather-profile-back-contests")}
-        </Link>
-      </div>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+      <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+        {t("feather-profile-back-contests")}
+      </Link>
 
-      {/* Profile Header Card */}
-      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* User Identity */}
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-2xl sm:text-3xl font-bold shadow-2xs shrink-0">
-              {profile.username.charAt(0).toUpperCase()}
-            </div>
-            <div className="space-y-1">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                {t("feather-profile-kicker")}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2 flex-wrap">
-                <span>{profile.username}</span>
-                <UserBadge username={profile.username} role={profile.role} />
-              </h1>
-              <div className="flex items-center gap-2.5 pt-1">
-                <a
-                  href={`https://bn.wikipedia.org/wiki/User:${encodeURIComponent(profile.username)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
-                >
-                  <span>{t("feather-profile-view-wiki")}</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats Counters Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center gap-3 lg:gap-6 border-t lg:border-t-0 lg:border-l border-border/80 pt-4 lg:pt-0 lg:pl-6">
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                {n(profile.participated_contests.length)}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {t("feather-profile-stat-entered")}
-              </div>
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                {n(totalSubmissions)}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {t("feather-profile-stat-submitted")}
-              </div>
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-                {n(totalAccepted)}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {t("feather-profile-stat-accepted")}
-              </div>
-            </div>
-
-            {profile.judged_contests.length > 0 && (
-              <>
-                <div className="space-y-0.5">
-                  <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                    {n(profile.judged_contests.length)}
-                  </div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                    {t("feather-profile-stat-judged")}
-                  </div>
-                </div>
-
-                <div className="space-y-0.5">
-                  <div className="text-2xl sm:text-3xl font-bold text-primary">
-                    {n(totalReviews)}
-                  </div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                    {t("feather-profile-stat-reviews")}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+      <header className="mt-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight break-words sm:text-3xl">{profile.username}</h1>
+          <UserBadge username={profile.username} role={profile.role} />
         </div>
-      </div>
-
-      {/* User Activity & Contribution Graphs */}
-      <UserProfileCharts profile={profile} />
-
-      {/* Section 1: Participated Contests (Article History) */}
-      <Card className="border-border shadow-xs overflow-hidden">
-        <CardHeader 
-          className="py-3.5 px-4 sm:px-6 cursor-pointer hover:bg-muted/30 transition-colors border-b border-border select-none"
-          onClick={() => setParticipatedOpen(!participatedOpen)}
+        <a
+          href={`https://meta.wikimedia.org/wiki/Special:CentralAuth/${encodeURIComponent(profile.username)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary" />
-              <div>
-                <CardTitle className="text-sm sm:text-base font-semibold">
-                  {t("feather-profile-sec-participated")}
-                </CardTitle>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("feather-profile-sec-participated-kicker")}
-                </p>
-              </div>
+          {t("feather-profile-view-wiki")}
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+
+        <dl
+          className={`mt-6 grid grid-cols-2 gap-y-4 border-y border-border py-4 sm:divide-x sm:divide-border ${
+            stats.length === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4"
+          }`}
+        >
+          {stats.map(([label, value]) => (
+            <div key={label} className="sm:px-5 sm:first:ps-0">
+              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+              <dt className="text-sm text-muted-foreground">{label}</dt>
             </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary" className="font-mono text-xs">
-                {n(profile.participated_contests.length)}
-              </Badge>
-              {participatedOpen ? (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              )}
-            </div>
+          ))}
+        </dl>
+      </header>
+
+      {months.length > 0 && (
+        <section className="mt-10" aria-labelledby="act-h">
+          <h2 id="act-h" className="text-lg font-semibold">
+            {t("feather-profile-sec-activity")}
+          </h2>
+          <ol className="mt-4 flex h-16 items-end gap-[3px]" role="list">
+            {months.map((m) => {
+              const c = byMonth.get(m) || 0;
+              const label = t("feather-profile-activity-bar", monthName(m), n(c));
+              return (
+                <li key={m} className="flex h-full flex-1 items-end" title={label}>
+                  <span className="sr-only">{label}</span>
+                  <div
+                    className={`w-full rounded-t-[4px] ${c ? "bg-[var(--chart-accepted)]" : "bg-muted"}`}
+                    style={{ height: c ? `${Math.max(6, (c / peak) * 100)}%` : 2 }}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-1.5 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
+            <span>{monthName(months[0])}</span>
+            <span>{monthName(months[months.length - 1])}</span>
           </div>
-        </CardHeader>
+        </section>
+      )}
 
-        {participatedOpen && (
-          <CardContent className="p-4 sm:p-6 space-y-4">
-            {profile.participated_contests.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-8">
-                {t("feather-profile-no-participated")}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {profile.participated_contests.map((contest) => {
-                  const isExpanded = expandedContest === contest.code;
-                  const validArticles = contest.articles.filter((a) => a.status !== "validation_failed");
-                  const acceptedCount = validArticles.filter((a) => a.status === "accepted").length;
-                  const rejectedCount = validArticles.filter((a) => a.status === "rejected").length;
-                  const pendingCount = validArticles.filter((a) => a.status === "pending").length;
-
-                  return (
-                    <div
-                      key={contest.code}
-                      className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs transition-all"
-                    >
-                      {/* Contest Item Header */}
-                      <button
-                        type="button"
-                        onClick={() => setExpandedContest(isExpanded ? null : contest.code)}
-                        className="w-full text-left p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors cursor-pointer select-none"
+      {!juryOnly && (
+      <section className="mt-10" aria-labelledby="contests-h">
+        <h2 id="contests-h" className="border-b border-border pb-3 text-lg font-semibold">
+          {t("feather-profile-sec-contests")}
+        </h2>
+        {contests.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">{t("feather-profile-no-participated")}</p>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className={`${th} text-start`}>{t("feather-profile-th-contest")}</th>
+                  <th className={`${th} text-start`}>{t("feather-profile-th-breakdown")}</th>
+                  <th className={`${th} text-end`}>{t("feather-profile-stat-submitted")}</th>
+                  <th className={`${th} text-end`}>{t("feather-profile-stat-accepted")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {contests.map((c) => (
+                  <tr key={c.code}>
+                    <td className={`${td} min-w-[14rem]`}>
+                      <Link
+                        href={`/contests/${c.code}/users/${encodeURIComponent(profile.username)}`}
+                        className="font-medium break-words hover:underline"
                       >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-foreground">
-                            {contest.name}
-                          </span>
-                          <span className="font-mono text-[10px] bg-muted/60 text-muted-foreground px-1.5 py-0.5 rounded border border-border">
-                            {contest.code}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap shrink-0">
-                          {acceptedCount > 0 && (
-                            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                              {t("feather-profile-count-accepted", acceptedCount)}
-                            </Badge>
-                          )}
-                          {pendingCount > 0 && (
-                            <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20">
-                              {t("feather-profile-count-pending", pendingCount)}
-                            </Badge>
-                          )}
-                          {rejectedCount > 0 && (
-                            <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/20">
-                              {t("feather-profile-count-rejected", rejectedCount)}
-                            </Badge>
-                          )}
-
-                          <Badge variant="secondary" className="font-mono text-[11px]">
-                            {t("feather-profile-count-total", contest.articles.length)}
-                          </Badge>
-
-                          {isExpanded ? (
-                            <ChevronDown className="h-4 w-4 text-muted-foreground ml-1" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4 text-muted-foreground ml-1" />
-                          )}
-                        </div>
-                      </button>
-
-                      {/* Expandable Articles Table */}
-                      {isExpanded && (
-                        <div className="border-t border-border bg-muted/10 p-3 sm:p-4 animate-in fade-in-0 duration-150">
-                          <div className="flex items-center justify-between pb-3">
-                            <span className="text-xs text-muted-foreground font-medium">
-                              {contest.articles.length} articles submitted
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <Link
-                                href={`/contests/${contest.code}/users/${encodeURIComponent(profile.username)}`}
-                                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                              >
-                                {t("feather-profile-contest-profile-link")}
-                                <ChevronRight className="h-3 w-3" />
-                              </Link>
-                            </div>
-                          </div>
-
-                          <div className="overflow-x-auto rounded-lg border border-border bg-card">
-                            <table className="table-fixed w-full text-left text-xs">
-                              <colgroup>
-                                <col className="w-[38%] min-w-[140px]" />
-                                <col className="w-[110px]" />
-                                <col className="w-[120px]" />
-                                <col className="w-[95px]" />
-                                <col className="w-[115px]" />
-                              </colgroup>
-                              <thead>
-                                <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold text-muted-foreground">
-                                  <th className="py-2.5 px-3 truncate">{t("feather-profile-th-article")}</th>
-                                  <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-status")}</th>
-                                  <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-creator")}</th>
-                                  <th className="py-2.5 px-3 text-right whitespace-nowrap">{t("feather-profile-th-words")}</th>
-                                  <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-submitted")}</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border">
-                                {validArticles.map((art) => (
-                                  <tr key={art.id} className="hover:bg-muted/30 transition-colors">
-                                    <td className="py-2.5 px-3 font-medium">
-                                      <a
-                                        href={`${contest.wiki_url}/wiki/${encodeURIComponent(art.title)}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-primary hover:underline inline-flex items-center gap-1"
-                                      >
-                                        <span>{art.title}</span>
-                                        <ExternalLink className="h-3 w-3 opacity-60" />
-                                      </a>
-                                    </td>
-                                    <td className="py-2.5 px-3">
-                                      {art.status === "accepted" && (
-                                        <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
-                                          Accepted
-                                        </Badge>
-                                      )}
-                                      {art.status === "pending" && (
-                                        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
-                                          Pending
-                                        </Badge>
-                                      )}
-                                      {art.status === "rejected" && (
-                                        <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/30">
-                                          Rejected
-                                        </Badge>
-                                      )}
-                                      {art.status === "validation_failed" && (
-                                        <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/30" title={art.validation_error}>
-                                          Failed
-                                        </Badge>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-muted-foreground font-mono text-[11px]">
-                                      {art.wiki_creator || "—"}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-right font-mono text-[11px]">
-                                      {n(art.word_count)}w
-                                    </td>
-                                    <td className="py-2.5 px-3 text-muted-foreground text-[11px]">
-                                      {art.submitted_at ? formatUtcToTz(art.submitted_at, "Asia/Dhaka", "MMM d, yyyy") : "—"}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
+                        {c.name}
+                      </Link>
+                      <div className="mt-0.5 text-xs text-muted-foreground">{c.wiki_dbname || c.code}</div>
+                    </td>
+                    <td className={td}>
+                      <ResultBar a={c.accepted} p={c.pending} r={c.rejected} />
+                      <div className="mt-1 text-xs whitespace-nowrap text-muted-foreground">
+                        {t("feather-profile-count-pending", n(c.pending))} · {t("feather-profile-count-rejected", n(c.rejected))}
+                      </div>
+                    </td>
+                    <td className={`${td} text-end tabular-nums`}>{n(c.valid.length)}</td>
+                    <td className={`${td} text-end font-medium tabular-nums`}>{n(c.accepted)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </Card>
+      </section>
+      )}
 
-      {/* Section 2: Judged Contests (Review History) */}
-      {profile.judged_contests.length > 0 && (
-        <Card className="border-border shadow-xs overflow-hidden">
-          <CardHeader 
-            className="py-3.5 px-4 sm:px-6 cursor-pointer hover:bg-muted/30 transition-colors border-b border-border select-none"
-            onClick={() => setJudgedOpen(!judgedOpen)}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-primary" />
-                <div>
-                  <CardTitle className="text-sm sm:text-base font-semibold">
-                    {t("feather-profile-sec-judged")}
-                  </CardTitle>
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("feather-profile-sec-judged-kicker")}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="font-mono text-xs">
-                  {n(profile.judged_contests.length)}
-                </Badge>
-                {judgedOpen ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                )}
-              </div>
-            </div>
-          </CardHeader>
-
-          {judgedOpen && (
-            <CardContent className="p-4 sm:p-6 space-y-4">
-              <div className="space-y-3">
-                {profile.judged_contests.map((contest) => {
-                  const isExpanded = expandedJudgedContest === contest.code;
-
-                  return (
-                    <div
-                      key={contest.code}
-                      className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs transition-all"
-                    >
-                      {/* Contest Item Header */}
-                      <button
-                        type="button"
-                        onClick={() => setExpandedJudgedContest(isExpanded ? null : contest.code)}
-                        className="w-full text-left p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors cursor-pointer select-none"
+      {judges && (
+        <section className="mt-12" aria-labelledby="jury-h">
+          <h2 id="jury-h" className="border-b border-border pb-3 text-lg font-semibold">
+            {t("feather-profile-sec-jury")}
+          </h2>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className={`${th} text-start`}>{t("feather-profile-th-contest")}</th>
+                  <th className={`${th} text-start`}>{t("feather-profile-th-role")}</th>
+                  <th className={`${th} text-end`}>{t("feather-profile-th-reviews")}</th>
+                  <th className={`${th} text-end`}>{t("feather-contest-filter-accepted")}</th>
+                  <th className={`${th} text-end`}>{t("feather-contest-filter-rejected")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {profile.judged_contests.map((c) => (
+                  <tr key={c.code}>
+                    <td className={`${td} min-w-[14rem]`}>
+                      <Link
+                        href={`/contests/${c.code}/users/${encodeURIComponent(profile.username)}`}
+                        className="font-medium break-words hover:underline"
                       >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-foreground">
-                            {contest.name}
-                          </span>
-                          <span className="font-mono text-[10px] bg-muted/60 text-muted-foreground px-1.5 py-0.5 rounded border border-border">
-                            {contest.code}
-                          </span>
-                          <Badge variant="outline" className="text-[10px] uppercase font-bold py-0 h-4.5 border-primary/30 text-primary">
-                            {contest.role_in_contest === "owner" ? t("feather-profile-role-creator") : contest.role_in_contest === "organizer" ? t("feather-role-organizer") : contest.role_in_contest === "jury" ? t("feather-role-jury") : contest.role_in_contest}
-                          </Badge>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap shrink-0">
-                          {contest.stats?.accepted > 0 && (
-                            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                              {t("feather-profile-count-accepted", contest.stats.accepted)}
-                            </Badge>
-                          )}
-                          {contest.stats?.rejected > 0 && (
-                            <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/20">
-                              {t("feather-profile-count-rejected", contest.stats.rejected)}
-                            </Badge>
-                          )}
-                          <Badge variant="secondary" className="font-mono text-[11px]">
-                            {t("feather-profile-count-reviews", contest.reviews.length)}
-                          </Badge>
-
-                          {isExpanded ? (
-                            <ChevronDown className="h-4 w-4 text-muted-foreground ml-1" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4 text-muted-foreground ml-1" />
-                          )}
-                        </div>
-                      </button>
-
-                      {/* Expandable Reviews Table */}
-                      {isExpanded && (
-                        <div className="border-t border-border bg-muted/10 p-3 sm:p-4 animate-in fade-in-0 duration-150">
-                          <div className="overflow-x-auto rounded-lg border border-border bg-card">
-                            <table className="table-fixed w-full text-left text-xs">
-                              <colgroup>
-                                <col className="w-[35%] min-w-[140px]" />
-                                <col className="w-[130px]" />
-                                <col className="w-[110px]" />
-                                <col className="w-[30%]" />
-                                <col className="w-[120px]" />
-                              </colgroup>
-                              <thead>
-                                <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold text-muted-foreground">
-                                  <th className="py-2.5 px-3 truncate">{t("feather-profile-th-article")}</th>
-                                  <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-submitter")}</th>
-                                  <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-decision")}</th>
-                                  <th className="py-2.5 px-3 truncate">{t("feather-profile-th-comment")}</th>
-                                  <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-reviewed")}</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border">
-                                {contest.reviews.map((rev, idx) => (
-                                  <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                                    <td className="py-2.5 px-3 font-medium">
-                                      <a
-                                        href={`${contest.wiki_url}/wiki/${encodeURIComponent(rev.article_title)}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-primary hover:underline inline-flex items-center gap-1"
-                                      >
-                                        <span>{rev.article_title}</span>
-                                        <ExternalLink className="h-3 w-3 opacity-60" />
-                                      </a>
-                                    </td>
-                                    <td className="py-2.5 px-3 text-muted-foreground font-mono text-[11px]">
-                                      {rev.submitter || "—"}
-                                    </td>
-                                    <td className="py-2.5 px-3">
-                                      {rev.decision === "accepted" && (
-                                        <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
-                                          Accepted
-                                        </Badge>
-                                      )}
-                                      {rev.decision === "rejected" && (
-                                        <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/30">
-                                          Rejected
-                                        </Badge>
-                                      )}
-                                      {rev.decision === "skipped" && (
-                                        <Badge variant="outline" className="text-[10px] bg-muted text-muted-foreground border-border">
-                                          Skipped
-                                        </Badge>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-muted-foreground text-[11px] max-w-xs truncate">
-                                      {rev.comment || "—"}
-                                    </td>
-                                    <td className="py-2.5 px-3 text-muted-foreground text-[11px]">
-                                      {rev.reviewed_at ? formatUtcToTz(rev.reviewed_at, "Asia/Dhaka", "MMM d, yyyy") : "—"}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          )}
-        </Card>
+                        {c.name}
+                      </Link>
+                    </td>
+                    <td className={`${td} whitespace-nowrap text-muted-foreground`}>{roleName(c.role_in_contest)}</td>
+                    <td className={`${td} text-end tabular-nums`}>{n(c.reviews?.length || 0)}</td>
+                    <td className={`${td} text-end tabular-nums`}>{n(c.stats?.accepted || 0)}</td>
+                    <td className={`${td} text-end tabular-nums`}>{n(c.stats?.rejected || 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </div>
   );

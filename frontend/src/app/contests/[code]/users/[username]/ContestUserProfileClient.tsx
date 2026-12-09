@@ -1,21 +1,21 @@
 "use client";
 
-import { useState, useRef, useMemo, useCallback, useEffect } from "react";
+import { useState, useRef, useMemo, useCallback, useEffect, useLayoutEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { fetchContestUserProfile, fetchArticles, fetchMe, ContestUserProfile } from "@/lib/api";
-import { useI18n } from "@/i18n/I18nContext";
-import ArticleReviewNote from "@/components/contests/ArticleReviewNote";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
-  ArrowLeft, ExternalLink, Trophy, CheckCircle, XCircle,
-  Clock, Shield, AlertTriangle, ChevronDown, ChevronRight,
-  BookOpen, Award, FileText, User, Layers, Calendar, ShieldCheck,
-  MessageSquare, RefreshCw
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+  fetchContestUserProfile,
+  fetchArticles,
+  fetchMe,
+  ContestUserProfile,
+  ContestUserSubmission,
+} from "@/lib/api";
+import { useI18n } from "@/i18n/I18nContext";
+import { ReviewJury, ReviewComment } from "@/components/contests/ArticleReviewNote";
+import StatusText from "@/components/contests/StatusText";
+import { ArrowLeft, ExternalLink, MessageSquare, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import UserBadge from "@/components/users/UserBadge";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
@@ -26,24 +26,79 @@ interface ContestUserProfileClientProps {
   initialProfile?: ContestUserProfile | null;
 }
 
-export default function ContestUserProfileClient({
-  code,
-  username,
-  initialProfile,
-}: ContestUserProfileClientProps) {
+type StatusFilter = "all" | "accepted" | "pending" | "rejected";
+
+/**
+ * Table rows virtualized against the page scroll (no inner scroll box). The
+ * rows' offset from the top of the page is measured on every render, so
+ * content above the table may change height.
+ */
+function WindowRows({
+  count,
+  colSpan,
+  estimate,
+  rowKey,
+  onNearEnd,
+  children,
+}: {
+  count: number;
+  colSpan: number;
+  estimate: number;
+  rowKey: (i: number) => string | number;
+  onNearEnd?: () => void;
+  children: (i: number) => ReactNode;
+}) {
+  const ref = useRef<HTMLTableSectionElement>(null);
+  const [margin, setMargin] = useState(0);
+  useLayoutEffect(() => {
+    const top = (ref.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+    if (Math.abs(top - margin) > 1) setMargin(top);
+  });
+  const v = useWindowVirtualizer({ count, estimateSize: () => estimate, overscan: 8, scrollMargin: margin, getItemKey: rowKey });
+  const items = v.getVirtualItems();
+  const last = items[items.length - 1];
+  useEffect(() => {
+    if (last && last.index >= count - 8) onNearEnd?.();
+  }, [last, count, onNearEnd]);
+  const top = items.length ? items[0].start - margin : 0;
+  const bottom = last ? v.getTotalSize() - (last.end - margin) : 0;
+  return (
+    <tbody ref={ref} className="divide-y divide-border">
+      {top > 0 && (
+        <tr aria-hidden="true" style={{ height: top }}>
+          <td colSpan={colSpan} className="p-0" />
+        </tr>
+      )}
+      {items.map((it) => (
+        <tr key={it.key} data-index={it.index} ref={v.measureElement} className="align-top">
+          {children(it.index)}
+        </tr>
+      ))}
+      {bottom > 0 && (
+        <tr aria-hidden="true" style={{ height: bottom }}>
+          <td colSpan={colSpan} className="p-0" />
+        </tr>
+      )}
+    </tbody>
+  );
+}
+
+const th = "py-2 pe-4 text-xs font-medium text-muted-foreground whitespace-nowrap";
+const td = "py-3 pe-4";
+
+export default function ContestUserProfileClient({ code, username, initialProfile }: ContestUserProfileClientProps) {
   const { t, n, formatDate } = useI18n();
 
-  const [submissionsOpen, setSubmissionsOpen] = useState(true);
-  const [reviewsOpen, setReviewsOpen] = useState(true);
+  const [status, setStatus] = useState<StatusFilter>("all");
   const [submissionSearch, setSubmissionSearch] = useState("");
   const [reviewSearch, setReviewSearch] = useState("");
   const [discussionArticle, setDiscussionArticle] = useState<any | null>(null);
+  const [extra, setExtra] = useState<ContestUserSubmission[]>([]);
+  const [cursor, setCursor] = useState<number | undefined>(undefined);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const { data: me } = useQuery({
-    queryKey: ["me"],
-    queryFn: fetchMe,
-  });
-
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
   const { data: profile, isLoading, error, refetch } = useQuery<ContestUserProfile>({
     queryKey: ["contestUserProfile", code, username],
     queryFn: () => fetchContestUserProfile(code, username),
@@ -52,761 +107,378 @@ export default function ContestUserProfileClient({
     enabled: !!code && !!username,
   });
 
-  const isViewingSelf = Boolean(
-    me?.wiki_username &&
-      username &&
-      me.wiki_username.trim().toLowerCase() === username.trim().toLowerCase()
+  const firstBatch = useMemo(
+    () => (profile?.submissions || []).filter((s) => s.status !== "validation_failed"),
+    [profile?.submissions]
   );
-  const isJuryOrOrganizer = Boolean(
-    me?.role === "owner" ||
-      profile?.is_contest_organizer ||
-      profile?.is_contest_jury
-  );
+  const totalSubmissions = profile?.standing?.submitted_count ?? firstBatch.length;
+
+  // The profile brings the newest 100 submissions; older ones load by cursor.
+  useEffect(() => {
+    setExtra([]);
+    const lastSub = profile?.submissions?.[profile.submissions.length - 1];
+    setCursor(lastSub?.id);
+    setHasMore(!!lastSub && totalSubmissions > (profile?.submissions.length ?? 0));
+  }, [profile?.submissions, totalSubmissions]);
+
+  const loadMore = useCallback(async () => {
+    if (!cursor || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetchArticles(code, cursor, undefined, 50, undefined, username);
+      const mapped: ContestUserSubmission[] = res.items
+        .filter((a: any) => a.status !== "validation_failed")
+        .map((a: any) => ({
+          id: a.id,
+          title: a.title,
+          status: a.status,
+          validation_error: a.validation_error || "",
+          word_count: a.word_count || 0,
+          byte_count: a.byte_count || 0,
+          submitted_at: a.submitted_at || "",
+          re_review_requested: a.re_review_requested,
+          re_review_note: a.re_review_note,
+          re_reviewed_at: a.re_reviewed_at,
+          reviews: (a.reviews || []).map((r: any) => ({
+            jury: r.reviewer_username || r.jury || "",
+            decision: r.status || "",
+            comment: r.comment || "",
+            reviewed_at: r.timestamp || r.reviewed_at || "",
+          })),
+        }));
+      setExtra((prev) => [...prev, ...mapped]);
+      setCursor(res.next_cursor);
+      setHasMore(res.has_more);
+    } catch {
+      setHasMore(false);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [code, cursor, loadingMore, hasMore, username]);
+
+  const submissions = useMemo(() => {
+    const q = submissionSearch.toLowerCase().trim();
+    return [...firstBatch, ...extra].filter(
+      (s) => (status === "all" || s.status === status) && (!q || s.title.toLowerCase().includes(q))
+    );
+  }, [firstBatch, extra, status, submissionSearch]);
+
+  const reviews = useMemo(() => {
+    const q = reviewSearch.toLowerCase().trim();
+    return (profile?.reviews || []).filter(
+      (r) => !q || r.article_title.toLowerCase().includes(q) || r.submitter.toLowerCase().includes(q)
+    );
+  }, [profile?.reviews, reviewSearch]);
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 sm:px-8 py-8 max-w-5xl space-y-6">
-        <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-          <div className="h-3.5 w-24 bg-muted rounded animate-pulse" />
-        </div>
-
-        {/* Profile Header Card Skeleton */}
-        <Card className="border-border shadow-xs">
-          <CardHeader className="p-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="h-16 w-16 rounded-full bg-muted animate-pulse" />
-                <div className="space-y-2">
-                  <div className="h-6 w-44 bg-muted rounded animate-pulse" />
-                  <div className="h-4 w-28 bg-muted/70 rounded animate-pulse" />
-                </div>
-              </div>
-              <div className="h-9 w-28 bg-muted rounded-md animate-pulse" />
-            </div>
-          </CardHeader>
-        </Card>
-
-        {/* 4 Stat Cards Skeleton */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="border-border p-4 space-y-2">
-              <div className="h-3.5 w-20 bg-muted/60 rounded animate-pulse" />
-              <div className="h-7 w-14 bg-muted rounded animate-pulse" />
-            </Card>
-          ))}
-        </div>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-8" aria-busy="true">
+        <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+        <div className="h-8 w-56 animate-pulse rounded bg-muted" />
+        <div className="h-14 w-full max-w-lg animate-pulse rounded bg-muted" />
       </div>
     );
   }
 
   if (error || !profile) {
     return (
-      <div className="container mx-auto px-4 sm:px-8 py-16 max-w-5xl text-center">
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
-          <AlertTriangle className="h-6 w-6" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground">{t("feather-profile-not-found")}</h2>
-        <p className="text-sm text-muted-foreground mt-1 mb-6">
-          {t("feather-profile-not-found-contest-desc", username)}
-        </p>
-        <div className="flex items-center justify-center gap-3">
-          <Link href={`/contests/${code}`}>
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-              {t("feather-profile-back-contest")}
-            </Button>
+      <div className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-8">
+        <h1 className="text-xl font-semibold">{t("feather-profile-not-found")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("feather-profile-not-found-contest-desc", username)}</p>
+        <div className="mt-6 flex justify-center gap-4 text-sm">
+          <Link href={`/contests/${code}`} className="hover:underline">
+            {t("feather-profile-back-contest")}
           </Link>
-          <Link href={`/users/${encodeURIComponent(username)}`}>
-            <Button variant="secondary" size="sm">
-              {t("feather-profile-global-profile-link")}
-              <ChevronRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-            </Button>
+          <Link href={`/users/${encodeURIComponent(username)}`} className="hover:underline">
+            {t("feather-profile-all-contests")}
           </Link>
         </div>
       </div>
     );
   }
 
-  // Contest metric mode (word vs byte evaluation)
-  const isWordBased = Boolean(
-    profile.rank_by_words ||
-    ((profile.min_words ?? 0) > 0 && (profile.min_bytes ?? 0) === 0)
-  );
-  const isByteBased = Boolean(
-    !profile.rank_by_words &&
-    (profile.min_bytes ?? 0) > 0 &&
-    (profile.min_words ?? 0) === 0
-  );
-  const showBytes = !isWordBased;
+  const isViewingSelf =
+    !!me?.wiki_username && me.wiki_username.trim().toLowerCase() === username.trim().toLowerCase();
+  const isJuryOrOrganizer = Boolean(me?.role === "owner" || profile.is_contest_organizer || profile.is_contest_jury);
+
+  // Words or bytes, following how the contest is ranked.
+  const isWordBased = Boolean(profile.rank_by_words || ((profile.min_words ?? 0) > 0 && (profile.min_bytes ?? 0) === 0));
+  const isByteBased = Boolean(!profile.rank_by_words && (profile.min_bytes ?? 0) > 0 && (profile.min_words ?? 0) === 0);
   const showWords = !isByteBased;
+  const showBytes = !isWordBased;
 
-  // Filter out any validation failures so they do not appear in the user submissions list
-  const validSubmissions = profile.submissions.filter((s) => s.status !== "validation_failed");
+  const count = (s: string) => firstBatch.filter((x) => x.status === s).length;
+  const accepted = profile.standing?.accepted_count ?? count("accepted");
+  const pending = profile.standing?.pending_count ?? count("pending");
+  const rejected = profile.standing?.rejected_count ?? count("rejected");
+  const words = profile.standing?.total_words ?? firstBatch.filter((s) => s.status === "accepted").reduce((a, s) => a + s.word_count, 0);
+  const bytes = profile.standing?.total_bytes ?? firstBatch.filter((s) => s.status === "accepted").reduce((a, s) => a + s.byte_count, 0);
+  const wiki = profile.wiki_url || "https://bn.wikipedia.org";
+  const date = (iso: string) => (iso ? formatDate(iso, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }) : "—");
 
-  // Calculate aggregates from standing (or fallback to submissions)
-  const totalSubmissions = profile.standing?.submitted_count ?? validSubmissions.length;
-  const totalAccepted = profile.standing?.accepted_count ?? validSubmissions.filter((s) => s.status === "accepted").length;
-  const totalRejected = profile.standing?.rejected_count ?? validSubmissions.filter((s) => s.status === "rejected").length;
-  const totalPending = profile.standing?.pending_count ?? validSubmissions.filter((s) => s.status === "pending").length;
-  const totalWords = profile.standing?.total_words ?? 
-    validSubmissions
-      .filter((s) => s.status === "accepted")
-      .reduce((sum, s) => sum + s.word_count, 0);
-  const totalBytes = profile.standing?.total_bytes ?? 
-    validSubmissions
-      .filter((s) => s.status === "accepted")
-      .reduce((sum, s) => sum + s.byte_count, 0);
+  const stats: [string, string][] = [
+    [t("feather-profile-rank"), profile.standing ? `#${n(profile.standing.rank)}` : "—"],
+    [t("feather-profile-stat-submitted"), n(totalSubmissions)],
+    [t("feather-profile-stat-accepted"), n(accepted)],
+    showWords ? [t("feather-profile-stat-words"), n(words)] : [t("feather-profile-th-bytes"), n(bytes)],
+  ];
+  const tabs: [StatusFilter, string, number][] = [
+    ["all", t("feather-profile-tab-all"), totalSubmissions],
+    ["accepted", t("feather-contest-filter-accepted"), accepted],
+    ["pending", t("feather-contest-filter-pending"), pending],
+    ["rejected", t("feather-contest-filter-rejected"), rejected],
+  ];
+  const subCols = 6 + (showWords ? 1 : 0) + (showBytes ? 1 : 0);
 
-  const [extraSubmissions, setExtraSubmissions] = useState<any[]>([]);
-  const [currentCursor, setCurrentCursor] = useState<number | undefined>(() => {
-    if (validSubmissions.length > 0) {
-      return validSubmissions[validSubmissions.length - 1].id;
-    }
-    return undefined;
-  });
-  const [hasMoreCursor, setHasMoreCursor] = useState<boolean>(() => {
-    return totalSubmissions > validSubmissions.length;
-  });
-  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
-
-  // Sync cursor when profile changes
-  useEffect(() => {
-    setExtraSubmissions([]);
-    if (validSubmissions.length > 0) {
-      setCurrentCursor(validSubmissions[validSubmissions.length - 1].id);
-      setHasMoreCursor(totalSubmissions > validSubmissions.length);
-    }
-  }, [username, code]);
-
-  const allSubmissions = useMemo(() => {
-    return [...validSubmissions, ...extraSubmissions];
-  }, [validSubmissions, extraSubmissions]);
-
-  // Filter submissions
-  const filteredSubmissions = useMemo(() => {
-    if (!submissionSearch.trim()) return allSubmissions;
-    const q = submissionSearch.toLowerCase().trim();
-    return allSubmissions.filter((s) => s.title.toLowerCase().includes(q));
-  }, [allSubmissions, submissionSearch]);
-
-  const loadMoreData = useCallback(async () => {
-    if (!currentCursor || isLoadingMore || !hasMoreCursor) return;
-    setIsLoadingMore(true);
-    try {
-      const res = await fetchArticles(code, currentCursor, undefined, 50, undefined, username);
-      const mapped = res.items.map((art: any) => ({
-        id: art.id,
-        title: art.title,
-        status: art.status,
-        validation_error: art.validation_error || "",
-        word_count: art.word_count || 0,
-        byte_count: art.byte_count || 0,
-        submitted_at: art.submitted_at || "",
-        reviews: (art.reviews || []).map((r: any) => ({
-          jury: r.reviewer_username || r.jury || "Jury",
-          decision: r.status || "reviewed",
-          comment: r.comment || "",
-          reviewed_at: r.timestamp || r.reviewed_at || "",
-        })),
-      }));
-      setExtraSubmissions((prev) => [...prev, ...mapped]);
-      setCurrentCursor(res.next_cursor);
-      setHasMoreCursor(res.has_more);
-    } catch {
-      // ignore
-    } finally {
-      setIsLoadingMore(false);
-    }
-  }, [code, currentCursor, isLoadingMore, hasMoreCursor, username]);
-
-  // Virtualizer for 60 FPS viewport rendering (unmounts off-screen rows)
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const rowVirtualizer = useVirtualizer({
-    count: filteredSubmissions.length,
-    getScrollElement: () => scrollContainerRef.current,
-    estimateSize: () => 44,
-    overscan: 10,
-  });
-
-  const virtualRows = rowVirtualizer.getVirtualItems();
-  const totalVirtualSize = rowVirtualizer.getTotalSize();
-  const paddingTop = virtualRows.length > 0 ? virtualRows[0]?.start || 0 : 0;
-  const paddingBottom = virtualRows.length > 0 ? totalVirtualSize - (virtualRows[virtualRows.length - 1]?.end || 0) : 0;
-  const colSpan = 4 + (showWords ? 1 : 0) + (showBytes ? 1 : 0);
-
-  // Trigger infinite scroll when approaching the bottom of loaded submissions
-  useEffect(() => {
-    if (virtualRows.length === 0) return;
-    const lastRendered = virtualRows[virtualRows.length - 1];
-    if (lastRendered && lastRendered.index >= filteredSubmissions.length - 8 && hasMoreCursor && !isLoadingMore) {
-      loadMoreData();
-    }
-  }, [virtualRows, filteredSubmissions.length, hasMoreCursor, isLoadingMore, loadMoreData]);
-
-  // Filter reviews
-  const filteredReviews = profile.reviews.filter(
-    (r) =>
-      r.article_title.toLowerCase().includes(reviewSearch.toLowerCase().trim()) ||
-      r.submitter.toLowerCase().includes(reviewSearch.toLowerCase().trim())
-  );
-
-  // Virtualizer for reviews table (unmounts off-screen rows)
-  const reviewScrollContainerRef = useRef<HTMLDivElement>(null);
-  const reviewVirtualizer = useVirtualizer({
-    count: filteredReviews.length,
-    getScrollElement: () => reviewScrollContainerRef.current,
-    estimateSize: () => 40,
-    overscan: 10,
-  });
-
-  const virtualReviewRows = reviewVirtualizer.getVirtualItems();
-  const totalReviewVirtualSize = reviewVirtualizer.getTotalSize();
-  const paddingReviewTop = virtualReviewRows.length > 0 ? virtualReviewRows[0]?.start || 0 : 0;
-  const paddingReviewBottom = virtualReviewRows.length > 0 ? totalReviewVirtualSize - (virtualReviewRows[virtualReviewRows.length - 1]?.end || 0) : 0;
-
-  const baseWikiUrl = profile.wiki_url || "https://bn.wikipedia.org";
+  const openDiscussion = (s: ContestUserSubmission) =>
+    setDiscussionArticle({
+      id: s.id,
+      title: s.title,
+      status: s.status,
+      user_name: username,
+      submitter_username: username,
+      word_count: s.word_count,
+      byte_count: s.byte_count,
+      re_review_requested: !!s.re_review_requested,
+      re_review_note: s.re_review_note,
+    });
 
   return (
-    <div className="container mx-auto px-4 sm:px-8 py-8 max-w-5xl space-y-6">
-      {/* Top Navigation Row */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <Link
-          href={`/contests/${code}`}
-          className="inline-flex items-center text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-          {t("feather-profile-back-contest")} ({profile.contest_name})
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+      <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
+        <Link href={`/contests/${code}`} className="inline-flex items-center gap-1.5 hover:text-foreground">
+          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+          {profile.contest_name}
         </Link>
-
-        <Link
-          href={`/users/${encodeURIComponent(profile.username)}`}
-          className="inline-flex items-center text-xs font-medium text-primary hover:underline cursor-pointer"
-        >
-          {t("feather-profile-global-profile-link")}
-          <ChevronRight className="ms-1 h-3.5 w-3.5 rtl:rotate-180" />
+        <Link href={`/users/${encodeURIComponent(profile.username)}`} className="hover:text-foreground">
+          {t("feather-profile-all-contests")}
         </Link>
-      </div>
+      </nav>
 
-      {/* Profile Header Card */}
-      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* User Identity */}
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-2xl sm:text-3xl font-bold shadow-2xs shrink-0">
-              {profile.username.charAt(0).toUpperCase()}
-            </div>
-            <div className="space-y-1">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                {t("feather-profile-contest-kicker")} &bull; {profile.contest_name}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2 flex-wrap">
-                <span>{profile.username}</span>
-                <UserBadge
-                  username={profile.username}
-                  role={profile.role}
-                  isContestOrganizer={Boolean(profile.is_contest_organizer)}
-                  isContestJury={Boolean(profile.is_contest_jury)}
-                />
-              </h1>
-              <div className="flex items-center gap-2.5 pt-1">
-                <a
-                  href={`${baseWikiUrl}/wiki/Special:Contributions/${encodeURIComponent(profile.username)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
-                >
-                  <span>{t("feather-profile-view-wiki")}</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Contest Metrics Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:items-center gap-3 lg:gap-6 border-t lg:border-t-0 lg:border-l border-border/80 pt-4 lg:pt-0 lg:pl-6">
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                {profile.standing ? `#${n(profile.standing.rank)}` : "—"}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {t("feather-profile-rank")}
-              </div>
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                {n(totalSubmissions)}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {t("feather-profile-stat-submitted")}
-              </div>
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-                {n(totalAccepted)}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {t("feather-profile-stat-accepted")}
-              </div>
-            </div>
-
-            <div className="space-y-0.5">
-              <div className="text-2xl sm:text-3xl font-bold text-primary">
-                {n(showWords ? totalWords : totalBytes)}
-              </div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
-                {showWords ? t("feather-profile-points") : t("feather-profile-th-bytes")}
-              </div>
-            </div>
-          </div>
+      <header className="mt-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl break-words">{profile.username}</h1>
+          <UserBadge
+            username={profile.username}
+            role={profile.role}
+            isContestOrganizer={Boolean(profile.is_contest_organizer)}
+            isContestJury={Boolean(profile.is_contest_jury)}
+          />
         </div>
-      </div>
-
-      {/* Submissions Section */}
-      <Card className="border-border shadow-xs overflow-hidden">
-        <CardHeader
-          className="py-3.5 px-4 sm:px-6 cursor-pointer hover:bg-muted/30 transition-colors border-b border-border select-none"
-          onClick={() => setSubmissionsOpen(!submissionsOpen)}
+        <a
+          href={`${wiki}/wiki/Special:Contributions/${encodeURIComponent(profile.username)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary" />
-              <div>
-                <CardTitle className="text-sm sm:text-base font-semibold">
-                  {t("feather-profile-submissions-heading")}
-                </CardTitle>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("feather-profile-sec-participated-kicker")}
-                </p>
-              </div>
-            </div>
+          {t("feather-profile-contributions")}
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
 
-            <div className="flex items-center gap-2">
-              {totalAccepted > 0 && (
-                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                  {n(totalAccepted)} {t("feather-profile-stat-accepted")}
-                </Badge>
-              )}
-              {totalPending > 0 && (
-                <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20">
-                  {n(totalPending)} {t("feather-profile-stat-pending")}
-                </Badge>
-              )}
-              {totalRejected > 0 && (
-                <Badge variant="outline" className="text-[10px] bg-destructive/10 text-destructive border-destructive/20">
-                  {n(totalRejected)} {t("feather-profile-stat-rejected")}
-                </Badge>
-              )}
-              <Badge variant="secondary" className="font-mono text-xs">
-                {n(profile.submissions.length)}
-              </Badge>
-              {submissionsOpen ? (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              )}
+        <dl className="mt-6 grid grid-cols-2 gap-y-4 border-y border-border py-4 sm:grid-cols-4 sm:divide-x sm:divide-border">
+          {stats.map(([label, value]) => (
+            <div key={label} className="sm:px-5 sm:first:ps-0">
+              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+              <dt className="text-sm text-muted-foreground">{label}</dt>
             </div>
+          ))}
+        </dl>
+      </header>
+
+      <section className="mt-10" aria-labelledby="subs-h">
+        <h2 id="subs-h" className="text-lg font-semibold">
+          {t("feather-profile-submissions-heading")}
+        </h2>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-border">
+          <div className="-mb-px flex gap-5 overflow-x-auto text-sm" role="tablist" aria-label={t("feather-contest-filter-status")}>
+            {tabs.map(([key, label, c]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={status === key}
+                onClick={() => setStatus(key)}
+                className={`whitespace-nowrap border-b-2 pb-2.5 transition-colors ${
+                  status === key ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label} <span className="tabular-nums text-muted-foreground">{n(c)}</span>
+              </button>
+            ))}
           </div>
-        </CardHeader>
+          {firstBatch.length > 5 && (
+            <div className="relative mb-2 w-full sm:w-60">
+              <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              <Input
+                value={submissionSearch}
+                onChange={(e) => setSubmissionSearch(e.target.value)}
+                placeholder={t("feather-profile-filter-articles")}
+                aria-label={t("feather-profile-filter-articles")}
+                className="h-8 ps-8 text-sm"
+              />
+            </div>
+          )}
+        </div>
 
-        {submissionsOpen && (
-          <CardContent className="p-4 sm:p-6 space-y-4">
-            {profile.submissions.length > 5 && (
-              <div className="max-w-xs">
+        {submissions.length === 0 && !loadingMore ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            {firstBatch.length === 0 ? t("feather-profile-no-participated") : t("feather-profile-no-submissions-match")}
+          </p>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[900px] text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className={`${th} text-start`}>{t("feather-profile-th-article")}</th>
+                  <th className={`${th} text-start`}>{t("feather-profile-th-status")}</th>
+                  <th className={`${th} text-start`}>{t("feather-profile-th-jury")}</th>
+                  <th className={`${th} text-start`}>{t("feather-profile-th-comment")}</th>
+                  {showWords && <th className={`${th} text-end`}>{t("feather-profile-th-words")}</th>}
+                  {showBytes && <th className={`${th} text-end`}>{t("feather-profile-th-bytes")}</th>}
+                  <th className={`${th} text-start`}>{t("feather-profile-th-submitted")}</th>
+                  <th className={`${th} text-start`}>
+                    <span className="sr-only">{t("feather-profile-th-actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <WindowRows
+                count={submissions.length}
+                colSpan={subCols}
+                estimate={64}
+                rowKey={(i) => submissions[i]?.id ?? i}
+                onNearEnd={loadMore}
+              >
+                {(i) => {
+                  const s = submissions[i];
+                  return (
+                    <>
+                      <td className={`${td} min-w-[16rem]`}>
+                        <a
+                          href={`${wiki}/wiki/${encodeURIComponent(s.title)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium break-words hover:underline"
+                        >
+                          {s.title}
+                        </a>
+                      </td>
+                      <td className={td}>
+                        <StatusText status={s.status} />
+                      </td>
+                      <td className={td}>
+                        <ReviewJury reviews={s.reviews} />
+                      </td>
+                      <td className={td}>
+                        <ReviewComment reviews={s.reviews} />
+                      </td>
+                      {showWords && <td className={`${td} text-end tabular-nums`}>{n(s.word_count)}</td>}
+                      {showBytes && <td className={`${td} text-end tabular-nums`}>{n(s.byte_count)}</td>}
+                      <td className={`${td} whitespace-nowrap text-muted-foreground`}>{date(s.submitted_at)}</td>
+                      <td className="py-2 text-end whitespace-nowrap">
+                        {s.status === "rejected" && s.re_review_requested ? (
+                          <Button variant="ghost" size="sm" onClick={() => openDiscussion(s)} className="h-7 gap-1.5 text-xs text-warning">
+                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                            {t("feather-rereview-badge")}
+                          </Button>
+                        ) : s.status === "rejected" && isViewingSelf ? (
+                          <Button variant="outline" size="sm" onClick={() => openDiscussion(s)} className="h-7 gap-1.5 text-xs">
+                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                            {t("feather-rereview-btn")}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openDiscussion(s)}
+                            className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                            {t("feather-discussion-btn-empty")}
+                          </Button>
+                        )}
+                      </td>
+                    </>
+                  );
+                }}
+              </WindowRows>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
+          {t("feather-contest-showing-subset", n(submissions.length), n(status === "all" ? totalSubmissions : tabs.find(([k]) => k === status)![2]))}
+        </p>
+      </section>
+
+      {profile.reviews && profile.reviews.length > 0 && (
+        <section className="mt-12" aria-labelledby="revs-h">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
+            <h2 id="revs-h" className="text-lg font-semibold">
+              {t("feather-profile-reviews-heading")}{" "}
+              <span className="text-base font-normal tabular-nums text-muted-foreground">{n(profile.reviews.length)}</span>
+            </h2>
+            {profile.reviews.length > 5 && (
+              <div className="relative w-full sm:w-60">
+                <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                 <Input
-                  placeholder={t("feather-profile-filter-articles")}
-                  value={submissionSearch}
-                  onChange={(e) => setSubmissionSearch(e.target.value)}
-                  className="h-8 text-xs bg-background"
+                  value={reviewSearch}
+                  onChange={(e) => setReviewSearch(e.target.value)}
+                  placeholder={t("feather-profile-filter-reviews")}
+                  aria-label={t("feather-profile-filter-reviews")}
+                  className="h-8 ps-8 text-sm"
                 />
               </div>
             )}
-
-            {filteredSubmissions.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-8">
-                {profile.submissions.length === 0
-                  ? t("feather-profile-no-participated")
-                  : t("feather-profile-no-submissions-match")}
-              </p>
-            ) : (
-              <div className="rounded-lg border border-border bg-card overflow-hidden">
-                <div
-                  ref={scrollContainerRef}
-                  className="overflow-x-auto max-h-[580px] overflow-y-auto scroll-smooth"
-                >
-                  <table className="table-fixed w-full text-left text-xs border-collapse">
-                    <colgroup>
-                      <col className="w-[50%] min-w-[16rem]" />
-                      <col className="w-[100px]" />
-                      {showWords && <col className="w-[75px]" />}
-                      {showBytes && <col className="w-[75px]" />}
-                      <col className="w-[100px]" />
-                      <col className="w-[110px]" />
-                    </colgroup>
-                    <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs text-muted-foreground uppercase text-[10px] tracking-wider border-b border-border">
-                      <tr>
-                        <th className="py-2.5 px-3">{t("feather-profile-th-article")}</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-status")}</th>
-                        {showWords && <th className="py-2.5 px-3 text-right whitespace-nowrap">{t("feather-profile-th-words")}</th>}
-                        {showBytes && <th className="py-2.5 px-3 text-right whitespace-nowrap">{t("feather-profile-th-bytes")}</th>}
-                        <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-submitted")}</th>
-                        <th className="py-2.5 px-3 text-center whitespace-nowrap">{t("feather-profile-th-actions")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {paddingTop > 0 && (
-                        <tr style={{ height: `${paddingTop}px` }}>
-                          <td colSpan={colSpan} className="p-0 border-0" />
-                        </tr>
-                      )}
-                      {virtualRows.map((virtualRow) => {
-                        const sub = filteredSubmissions[virtualRow.index];
-                        if (!sub) return null;
-                        return (
-                          <tr
-                            key={sub.id}
-                            data-index={virtualRow.index}
-                            ref={rowVirtualizer.measureElement}
-                            className="hover:bg-muted/30 transition-colors"
+          </div>
+          {reviews.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">{t("feather-profile-no-reviews-match")}</p>
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className={`${th} text-start`}>{t("feather-profile-th-article")}</th>
+                    <th className={`${th} text-start`}>{t("feather-profile-th-submitter")}</th>
+                    <th className={`${th} text-start`}>{t("feather-profile-th-decision")}</th>
+                    <th className={`${th} text-start`}>{t("feather-profile-th-reviewed")}</th>
+                  </tr>
+                </thead>
+                <WindowRows count={reviews.length} colSpan={4} estimate={56} rowKey={(i) => i}>
+                  {(i) => {
+                    const r = reviews[i];
+                    return (
+                      <>
+                        <td className={`${td} min-w-[16rem]`}>
+                          <a
+                            href={`${wiki}/wiki/${encodeURIComponent(r.article_title)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium break-words hover:underline"
                           >
-                            <td className="py-2.5 px-3 font-medium align-top">
-                              <a
-                                href={`${baseWikiUrl}/wiki/${encodeURIComponent(sub.title)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-foreground hover:text-primary hover:underline break-words"
-                              >
-                                {sub.title}
-                                <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
-                              </a>
-                              {sub.validation_error && (
-                                <div className="text-[10px] text-destructive break-words mt-0.5">
-                                  {sub.validation_error}
-                                </div>
-                              )}
-                              <ArticleReviewNote reviews={sub.reviews} />
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              <Badge
-                                variant={
-                                  sub.status === "accepted"
-                                    ? "default"
-                                    : sub.status === "rejected"
-                                    ? "destructive"
-                                    : sub.status === "validation_failed"
-                                    ? "outline"
-                                    : "secondary"
-                                }
-                                className={`text-[10px] font-semibold uppercase px-1.5 py-0.2 ${
-                                  sub.status === "accepted"
-                                    ? "bg-emerald-600 hover:bg-emerald-600/90 text-white"
-                                    : ""
-                                }`}
-                              >
-                                {sub.status === "accepted"
-                                  ? t("feather-contest-filter-accepted")
-                                  : sub.status === "pending"
-                                  ? t("feather-contest-filter-pending")
-                                  : sub.status === "rejected"
-                                  ? t("feather-contest-filter-rejected")
-                                  : t("feather-contest-filter-failed")}
-                              </Badge>
-                            </td>
-                            {showWords && (
-                              <td className="py-2.5 px-3 text-right font-mono text-muted-foreground whitespace-nowrap">
-                                {n(sub.word_count)}
-                              </td>
-                            )}
-                            {showBytes && (
-                              <td className="py-2.5 px-3 text-right font-mono text-muted-foreground whitespace-nowrap">
-                                {n(sub.byte_count)}
-                              </td>
-                            )}
-                            <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">
-                              {formatDate(sub.submitted_at, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })}
-                            </td>
-                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                              {sub.status === "rejected" ? (
-                                sub.re_review_requested ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                      setDiscussionArticle({
-                                        id: sub.id,
-                                        title: sub.title,
-                                        status: sub.status,
-                                        user_name: username,
-                                        submitter_username: username,
-                                        word_count: sub.word_count,
-                                        byte_count: sub.byte_count,
-                                        re_review_requested: true,
-                                        re_review_note: sub.re_review_note,
-                                      })
-                                    }
-                                    className="h-6 text-[10px] gap-1 px-2 cursor-pointer bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold"
-                                    title={t("feather-rereview-already-requested")}
-                                  >
-                                    <RefreshCw className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
-                                    <span>{t("feather-rereview-badge")}</span>
-                                  </Button>
-                                ) : isViewingSelf ? (
-                                  <Button
-                                    variant="default"
-                                    size="sm"
-                                    onClick={() =>
-                                      setDiscussionArticle({
-                                        id: sub.id,
-                                        title: sub.title,
-                                        status: sub.status,
-                                        user_name: username,
-                                        submitter_username: username,
-                                        word_count: sub.word_count,
-                                        byte_count: sub.byte_count,
-                                        re_review_requested: false,
-                                      })
-                                    }
-                                    className="h-6 text-[10px] gap-1 px-2 cursor-pointer bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-xs"
-                                    title={t("feather-rereview-btn")}
-                                  >
-                                    <RefreshCw className="h-2.5 w-2.5" />
-                                    <span>{t("feather-rereview-btn")}</span>
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                      setDiscussionArticle({
-                                        id: sub.id,
-                                        title: sub.title,
-                                        status: sub.status,
-                                        user_name: username,
-                                        submitter_username: username,
-                                        word_count: sub.word_count,
-                                        byte_count: sub.byte_count,
-                                        re_review_requested: false,
-                                      })
-                                    }
-                                    className="h-6 text-[10px] gap-1 px-2 cursor-pointer text-muted-foreground hover:text-foreground"
-                                    title={t("feather-discussion-title")}
-                                  >
-                                    <MessageSquare className="h-3 w-3 text-primary" />
-                                    <span className="hidden sm:inline">{t("feather-discussion-btn-empty")}</span>
-                                  </Button>
-                                )
-                              ) : (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setDiscussionArticle({
-                                      id: sub.id,
-                                      title: sub.title,
-                                      status: sub.status,
-                                      user_name: username,
-                                      submitter_username: username,
-                                      word_count: sub.word_count,
-                                      byte_count: sub.byte_count,
-                                      re_review_requested: sub.re_review_requested,
-                                      re_review_note: sub.re_review_note,
-                                    })
-                                  }
-                                  className="h-6 text-[10px] gap-1 px-2 cursor-pointer text-muted-foreground hover:text-foreground"
-                                  title={t("feather-discussion-title")}
-                                >
-                                  <MessageSquare className="h-3 w-3 text-primary" />
-                                  <span className="hidden sm:inline">{t("feather-discussion-btn-empty")}</span>
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {paddingBottom > 0 && (
-                        <tr style={{ height: `${paddingBottom}px` }}>
-                          <td colSpan={colSpan} className="p-0 border-0" />
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="flex items-center justify-between px-4 py-2 bg-muted/15 border-t border-border/80 text-xs text-muted-foreground">
-                  <span>
-                    {t(
-                      "feather-contest-showing-subset",
-                      n(filteredSubmissions.length),
-                      n(totalSubmissions)
-                    )}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground/80 font-mono">
-                    {t("feather-profile-count-submissions", filteredSubmissions.length)}
-                  </span>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        )}
-      </Card>
-
-      {/* Reviews Section (Only if user has judged articles in this contest) */}
-      {profile.reviews && profile.reviews.length > 0 && (
-        <Card className="border-border shadow-xs overflow-hidden">
-          <CardHeader
-            className="py-3.5 px-4 sm:px-6 cursor-pointer hover:bg-muted/30 transition-colors border-b border-border select-none"
-            onClick={() => setReviewsOpen(!reviewsOpen)}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                <div>
-                  <CardTitle className="text-sm sm:text-base font-semibold">
-                    {t("feather-profile-reviews-heading")}
-                  </CardTitle>
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("feather-profile-sec-judged-kicker")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="font-mono text-xs">
-                  {n(profile.reviews.length)}
-                </Badge>
-                {reviewsOpen ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                )}
-              </div>
+                            {r.article_title}
+                          </a>
+                          {r.comment && (
+                            <p className="mt-1 text-xs break-words whitespace-pre-line text-muted-foreground">{r.comment}</p>
+                          )}
+                        </td>
+                        <td className={`${td} break-words`}>
+                          <Link href={`/contests/${code}/users/${encodeURIComponent(r.submitter)}`} className="hover:underline">
+                            {r.submitter}
+                          </Link>
+                        </td>
+                        <td className={td}>
+                          <StatusText status={r.decision} />
+                        </td>
+                        <td className={`${td} whitespace-nowrap text-muted-foreground`}>{date(r.reviewed_at)}</td>
+                      </>
+                    );
+                  }}
+                </WindowRows>
+              </table>
             </div>
-          </CardHeader>
-
-          {reviewsOpen && (
-            <CardContent className="p-4 sm:p-6 space-y-4">
-              {profile.reviews.length > 5 && (
-                <div className="max-w-xs">
-                  <Input
-                    placeholder={t("feather-profile-filter-reviews")}
-                    value={reviewSearch}
-                    onChange={(e) => setReviewSearch(e.target.value)}
-                    className="h-8 text-xs bg-background"
-                  />
-                </div>
-              )}
-
-              {filteredReviews.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-8">
-                  {t("feather-profile-no-reviews-match")}
-                </p>
-              ) : (
-                <div className="rounded-lg border border-border bg-card overflow-hidden">
-                  <div ref={reviewScrollContainerRef} className="overflow-x-auto max-h-[440px] overflow-y-auto">
-                    <table className="table-fixed w-full text-left text-xs border-collapse">
-                      <colgroup>
-                        <col className="w-[30%] min-w-[12rem]" />
-                        <col className="w-[140px]" />
-                        <col className="w-[105px]" />
-                        <col className="w-[34%] min-w-[14rem]" />
-                        <col className="w-[115px]" />
-                      </colgroup>
-                      <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs text-muted-foreground uppercase text-[10px] tracking-wider border-b border-border">
-                        <tr>
-                          <th className="py-2.5 px-3">{t("feather-profile-th-article")}</th>
-                          <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-submitter")}</th>
-                          <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-decision")}</th>
-                          <th className="py-2.5 px-3">{t("feather-profile-th-comment")}</th>
-                          <th className="py-2.5 px-3 whitespace-nowrap">{t("feather-profile-th-reviewed")}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {paddingReviewTop > 0 && (
-                          <tr style={{ height: `${paddingReviewTop}px` }}>
-                            <td colSpan={5} className="p-0 border-0" />
-                          </tr>
-                        )}
-                        {virtualReviewRows.map((virtualRow) => {
-                          const rev = filteredReviews[virtualRow.index];
-                          if (!rev) return null;
-                          return (
-                            <tr
-                              key={virtualRow.index}
-                              data-index={virtualRow.index}
-                              ref={reviewVirtualizer.measureElement}
-                              className="hover:bg-muted/30 transition-colors"
-                            >
-                              <td className="py-2.5 px-3 font-medium align-top">
-                                <a
-                                  href={`${baseWikiUrl}/wiki/${encodeURIComponent(rev.article_title)}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-foreground hover:text-primary hover:underline break-words"
-                                >
-                                  {rev.article_title}
-                                  <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
-                                </a>
-                              </td>
-                              <td className="py-2.5 px-3 align-top break-words">
-                                <Link
-                                  href={`/contests/${code}/users/${encodeURIComponent(rev.submitter)}`}
-                                  className="text-primary hover:underline font-medium"
-                                >
-                                  {rev.submitter}
-                                </Link>
-                              </td>
-                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                <Badge
-                                  variant={
-                                    rev.decision === "accepted"
-                                      ? "default"
-                                      : rev.decision === "rejected"
-                                      ? "destructive"
-                                      : "secondary"
-                                  }
-                                  className={`text-[10px] font-semibold uppercase px-1.5 py-0.2 ${
-                                    rev.decision === "accepted"
-                                      ? "bg-emerald-600 hover:bg-emerald-600/90 text-white"
-                                      : ""
-                                  }`}
-                                >
-                                  {rev.decision}
-                                </Badge>
-                              </td>
-                              <td className="py-2.5 px-3 text-muted-foreground align-top break-words whitespace-pre-line">
-                                {rev.comment || <span className="text-muted-foreground/40">&mdash;</span>}
-                              </td>
-                              <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">
-                                {formatDate(rev.reviewed_at, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                        {paddingReviewBottom > 0 && (
-                          <tr style={{ height: `${paddingReviewBottom}px` }}>
-                            <td colSpan={5} className="p-0 border-0" />
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="flex items-center justify-between px-4 py-2 bg-muted/15 border-t border-border/80 text-xs text-muted-foreground">
-                    <span>
-                      {t("feather-contest-showing-subset", n(filteredReviews.length), n(profile.reviews.length))}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground/80 font-mono">
-                      {n(filteredReviews.length)} evaluations
-                    </span>
-                  </div>
-                </div>
-              )}
-            </CardContent>
           )}
-        </Card>
+        </section>
       )}
 
-      {/* Article Discussion & Re-Review Modal */}
       <ArticleDiscussionModal
         isOpen={!!discussionArticle}
         onClose={() => setDiscussionArticle(null)}

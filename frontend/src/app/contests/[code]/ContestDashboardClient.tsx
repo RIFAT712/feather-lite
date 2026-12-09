@@ -51,7 +51,8 @@ import { UserTagInput } from "@/components/contests/UserTagInput";
 import TalkTemplateBuilder from "@/components/contests/TalkTemplateBuilder";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
-import ArticleReviewNote from "@/components/contests/ArticleReviewNote";
+import ArticleReviewNote, { ReviewJury, ReviewComment } from "@/components/contests/ArticleReviewNote";
+import StatusText from "@/components/contests/StatusText";
 import CommunityChatPanel from "@/components/chat/CommunityChatPanel";
 
 function ParticipantArticlesDrawer({
@@ -179,7 +180,7 @@ function ParticipantArticlesDrawer({
   }
 
   const baseWiki = wikiUrl || "https://bn.wikipedia.org";
-  const colSpan = 5 + (showWords ? 1 : 0) + (showBytes ? 1 : 0);
+  const colSpan = 6 + (showWords ? 1 : 0) + (showBytes ? 1 : 0);
   const totalVirtualSize = rowVirtualizer.getTotalSize();
   const paddingTop = virtualRows.length > 0 ? virtualRows[0]?.start || 0 : 0;
   const paddingBottom = virtualRows.length > 0 ? totalVirtualSize - (virtualRows[virtualRows.length - 1]?.end || 0) : 0;
@@ -190,19 +191,13 @@ function ParticipantArticlesDrawer({
         ref={scrollContainerRef}
         className="max-h-[440px] overflow-y-auto scroll-smooth"
       >
-        <Table className="table-fixed w-full">
-          <colgroup>
-            <col className="w-[45%] min-w-[140px]" />
-            <col className="w-[100px]" />
-            {showWords && <col className="w-[80px]" />}
-            {showBytes && <col className="w-[80px]" />}
-            <col className="w-[110px]" />
-            <col className="w-[44px]" />
-          </colgroup>
+        <Table className="w-full min-w-[820px]">
           <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs">
             <TableRow className="hover:bg-transparent bg-muted/40 border-b border-border/80">
               <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>
-              <TableHead className="text-center text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
+              <TableHead className="text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
+              <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-jury")}</TableHead>
+              <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-comment")}</TableHead>
               {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
               {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
               <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-date")}</TableHead>
@@ -223,46 +218,29 @@ function ParticipantArticlesDrawer({
                   key={art.id}
                   data-index={virtualRow.index}
                   ref={rowVirtualizer.measureElement}
-                  className="hover:bg-muted/40 transition-colors"
+                  className="hover:bg-muted/40 transition-colors [&>td]:align-top"
                 >
-                  <TableCell className="font-medium text-xs whitespace-normal align-top">
+                  <TableCell className="min-w-[14rem] font-medium text-xs whitespace-normal align-top">
                     <a
                       href={`${baseWiki}/wiki/${encodeURIComponent(art.title)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover:text-primary hover:underline text-foreground break-words"
+                      className="hover:underline text-foreground break-words"
                     >
                       {art.title}
-                      <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                     </a>
                     {art.validation_error && (
                       <div className="text-[10px] text-destructive break-words mt-0.5">{art.validation_error}</div>
                     )}
-                    <ArticleReviewNote reviews={art.reviews} />
                   </TableCell>
-                  <TableCell className="text-center whitespace-nowrap">
-                    <Badge
-                      variant={
-                        art.status === "accepted"
-                          ? "default"
-                          : art.status === "rejected"
-                          ? "destructive"
-                          : art.status === "validation_failed"
-                          ? "outline"
-                          : "secondary"
-                      }
-                      className={`text-[10px] font-semibold uppercase px-1.5 py-0.2 ${
-                        art.status === "accepted" ? "bg-emerald-600 hover:bg-emerald-600/90 text-white" : ""
-                      }`}
-                    >
-                      {art.status === "accepted"
-                        ? t("feather-contest-filter-accepted")
-                        : art.status === "pending"
-                        ? t("feather-contest-filter-pending")
-                        : art.status === "rejected"
-                        ? t("feather-contest-filter-rejected")
-                        : t("feather-contest-filter-failed")}
-                    </Badge>
+                  <TableCell className="text-xs align-top">
+                    <StatusText status={art.status} />
+                  </TableCell>
+                  <TableCell className="text-xs align-top">
+                    <ReviewJury reviews={art.reviews} />
+                  </TableCell>
+                  <TableCell className="text-xs whitespace-normal align-top">
+                    <ReviewComment reviews={art.reviews} />
                   </TableCell>
                   {showWords && (
                     <TableCell className="text-right font-mono text-xs text-muted-foreground whitespace-nowrap">
@@ -2672,21 +2650,14 @@ export default function ContestDashboardClient({
                 <>
                   {/* Desktop Table View (>= sm) */}
                   <div className="hidden sm:block overflow-x-auto">
-                    <Table className="table-fixed w-full">
-                      <colgroup>
-                        <col className="w-[34%] min-w-[140px]" />
-                        <col className="w-[140px]" />
-                        <col className="w-[110px]" />
-                        {showWords && <col className="w-[85px]" />}
-                        {showBytes && <col className="w-[85px]" />}
-                        <col className="w-[120px]" />
-                        <col className="w-[110px]" />
-                      </colgroup>
+                    <Table className="w-full min-w-[900px]">
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
                           <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>
                           <TableHead className="text-xs">{t("feather-contest-col-submitter")}</TableHead>
-                          <TableHead className="text-center text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
+                          <TableHead className="text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
+                          <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-jury")}</TableHead>
+                          <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-comment")}</TableHead>
                           {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
                           {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
                           <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-date")}</TableHead>
@@ -2695,8 +2666,8 @@ export default function ContestDashboardClient({
                       </TableHeader>
                       <TableBody>
                         {filteredArticles.map((art) => (
-                          <TableRow key={art.id} className="transition-colors hover:bg-muted/40">
-                            <TableCell className="font-medium text-foreground text-xs sm:text-sm whitespace-normal align-top">
+                          <TableRow key={art.id} className="transition-colors hover:bg-muted/40 [&>td]:align-top">
+                            <TableCell className="min-w-[14rem] font-medium text-foreground text-xs sm:text-sm whitespace-normal align-top">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <a
                                   href={`${contest.wiki_url || "https://bn.wiktionary.org"}/wiki/${encodeURIComponent(
@@ -2716,7 +2687,6 @@ export default function ContestDashboardClient({
                                   </span>
                                 )}
                               </div>
-                              <ArticleReviewNote reviews={art.reviews} />
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground whitespace-normal align-top">
                               <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -2724,31 +2694,14 @@ export default function ContestDashboardClient({
                                 <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                               </span>
                             </TableCell>
-                            <TableCell className="text-center">
-                              <Badge
-                                variant={
-                                  art.status === "accepted"
-                                    ? "default"
-                                    : art.status === "rejected"
-                                    ? "destructive"
-                                    : art.status === "validation_failed"
-                                    ? "outline"
-                                    : "secondary"
-                                }
-                                className={`text-[10px] font-semibold uppercase px-2 py-0.5 ${
-                                  art.status === "accepted"
-                                    ? "bg-emerald-600 hover:bg-emerald-600/90 text-white"
-                                    : ""
-                                }`}
-                              >
-                                {art.status === "accepted"
-                                  ? t("feather-contest-filter-accepted")
-                                  : art.status === "pending"
-                                  ? t("feather-contest-filter-pending")
-                                  : art.status === "rejected"
-                                  ? t("feather-contest-filter-rejected")
-                                  : t("feather-contest-filter-failed")}
-                              </Badge>
+                            <TableCell className="text-xs align-top">
+                              <StatusText status={art.status} />
+                            </TableCell>
+                            <TableCell className="text-xs align-top">
+                              <ReviewJury reviews={art.reviews} />
+                            </TableCell>
+                            <TableCell className="text-xs whitespace-normal align-top">
+                              <ReviewComment reviews={art.reviews} />
                             </TableCell>
                             {showWords && (
                               <TableCell className="text-right font-mono text-xs">

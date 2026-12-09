@@ -1163,5 +1163,18 @@
     "feather-stats-chart-day": "Column header for the weekday in the submission time table view.",
     "feather-stats-chart-table": "Toggle under a chart that shows the chart's numbers as a table.",
     "feather-review-note-accepted": "Shown under an article in submission lists: the latest jury decision was to accept it.\n\nParameters:\n* $1 - username of the jury member",
-    "feather-review-note-rejected": "Shown under an article in submission lists: the latest jury decision was to reject it.\n\nParameters:\n* $1 - username of the jury member"
+    "feather-review-note-rejected": "Shown under an article in submission lists: the latest jury decision was to reject it.\n\nParameters:\n* $1 - username of the jury member",
+    "feather-profile-tab-all": "Filter tab on a user's contest page showing all of their submissions.",
+    "feather-profile-stat-rate": "Share of a user's judged articles that were accepted (accepted / (accepted + rejected)).",
+    "feather-profile-stat-words": "Total words of a user's accepted articles in a contest.",
+    "feather-profile-sec-contests": "Heading of the list of contests a user has submitted articles to.",
+    "feather-profile-sec-jury": "Heading of the list of contests a user has judged.",
+    "feather-profile-sec-activity": "Heading of a small bar chart of how many articles a user submitted each month.",
+    "feather-profile-activity-bar": "Tooltip of one bar in the monthly submissions chart.\n\nParameters:\n* $1 - month and year\n* $2 - number of articles submitted that month",
+    "feather-profile-th-contest": "Column header: contest name.",
+    "feather-profile-th-role": "Column header: the user's role in a contest (jury, organizer, creator).",
+    "feather-profile-th-reviews": "Column header: number of jury reviews.",
+    "feather-profile-th-breakdown": "Column header: a small bar showing accepted, pending and rejected articles.",
+    "feather-profile-contributions": "Link to the user's contributions on the wiki.",
+    "feather-profile-all-contests": "Link from a user's contest page to their profile across all contests."
 }

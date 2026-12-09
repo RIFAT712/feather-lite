@@ -1163,5 +1163,18 @@
     "feather-stats-chart-day": "দিন",
     "feather-stats-chart-table": "সারণি হিসেবে দেখুন",
     "feather-review-note-accepted": "$1 গ্রহণ করেছেন",
-    "feather-review-note-rejected": "$1 বাতিল করেছেন"
+    "feather-review-note-rejected": "$1 বাতিল করেছেন",
+    "feather-profile-tab-all": "সব",
+    "feather-profile-stat-rate": "গ্রহণের হার",
+    "feather-profile-stat-words": "শব্দ",
+    "feather-profile-sec-contests": "প্রতিযোগিতা",
+    "feather-profile-sec-jury": "বিচারকের কাজ",
+    "feather-profile-sec-activity": "মাসিক জমা",
+    "feather-profile-activity-bar": "$1: $2টি জমা",
+    "feather-profile-th-contest": "প্রতিযোগিতা",
+    "feather-profile-th-role": "ভূমিকা",
+    "feather-profile-th-reviews": "পর্যালোচনা",
+    "feather-profile-th-breakdown": "ফলাফল",
+    "feather-profile-contributions": "অবদান",
+    "feather-profile-all-contests": "সব প্রতিযোগিতা"
 }

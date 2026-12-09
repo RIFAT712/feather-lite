@@ -292,7 +292,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.words ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-words-accepted")}
                 </small>
               </div>
@@ -307,7 +307,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.articles ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-articles-accepted")}
                 </small>
               </div>
@@ -322,7 +322,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.people ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-contributors")}
                 </small>
               </div>
@@ -337,7 +337,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.wikis ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-wikis")}
                 </small>
               </div>
@@ -352,7 +352,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.contests ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-public-events")}
                 </small>
               </div>
@@ -378,7 +378,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.month?.entries ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-submissions")}
                 </small>
               </div>
@@ -393,7 +393,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.month?.words ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-words-accepted")}
                 </small>
               </div>
@@ -408,7 +408,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.month?.people ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-contributors")}
                 </small>
               </div>
@@ -442,7 +442,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                     />
                   ))}
             </div>
-            <div className="text-[10px] text-muted-foreground font-medium select-none truncate">
+            <div className="text-[10px] text-muted-foreground font-medium select-none">
               {t("feather-pulse-sparkline-caption")}
             </div>
           </div>

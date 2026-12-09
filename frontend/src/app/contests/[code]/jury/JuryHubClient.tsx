@@ -519,7 +519,7 @@ export default function JuryHubClient({
 
       {/* 4. Tabbed Workspace: Workload, Decisions, and Wikitable */}
       <Tabs defaultValue="workload" className="space-y-4">
-        <TabsList className="bg-muted/70 p-1 border border-border/60">
+        <TabsList className="bg-muted/70 p-1 border border-border/60 max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="workload" className="text-xs gap-1.5 cursor-pointer">
             <Users className="h-3.5 w-3.5" />
             <span>{t("feather-jury-tab-workload")}</span>
@@ -579,7 +579,7 @@ export default function JuryHubClient({
                             </div>
                             <Link
                               href={`/contests/${code}/users/${encodeURIComponent(jury.username)}`}
-                              className="hover:text-primary hover:underline transition-colors truncate"
+                              className="hover:text-primary hover:underline transition-colors"
                             >
                               {jury.username}
                             </Link>

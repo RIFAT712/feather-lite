@@ -2252,184 +2252,77 @@ export default function ContestDashboardClient({
                   </div>
                 </>
               ) : filteredStandings && filteredStandings.length > 0 ? (
-                <>
-                  {/* Desktop Table View (>= sm) */}
-                  <div className="hidden sm:block">
-                    <Table className="table-fixed w-full">
-                      <colgroup>
-                        <col className="w-16" />
-                        <col className="w-[35%] min-w-[140px]" />
-                        {contest.is_umbrella && <col className="w-[15%]" />}
-                        <col className="w-[100px]" />
-                        {showWords && <col className="w-[95px]" />}
-                        {showBytes && <col className="w-[95px]" />}
-                        <col className="w-[105px]" />
-                      </colgroup>
+                (() => {
+                  // One table on every screen; it scrolls sideways on phones.
+                  // The bar under each name is the share of the leader's score.
+                  const score = (s: (typeof filteredStandings)[number]) =>
+                    contest.rank_by_words ? s.total_words || 0 : s.accepted_count || 0;
+                  const top = Math.max(1, ...filteredStandings.map(score));
+                  return (
+                    <Table>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
-                          <TableHead className="w-16 text-center text-xs whitespace-nowrap">{t("feather-standings-col-rank")}</TableHead>
-                          <TableHead className="text-xs truncate">{t("feather-standings-col-user")}</TableHead>
-                          {contest.is_umbrella && (
-                            <TableHead className="text-xs truncate">{t("feather-campaign-wikis-contributed")}</TableHead>
-                          )}
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-standings-col-accepted")}</TableHead>
-                          {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-standings-col-words")}</TableHead>}
-                          {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-standings-col-bytes")}</TableHead>}
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-standings-col-submitted")}</TableHead>
+                          <TableHead className="w-14 text-xs">{t("feather-standings-col-rank")}</TableHead>
+                          <TableHead className="text-xs">{t("feather-standings-col-user")}</TableHead>
+                          {contest.is_umbrella && <TableHead className="text-xs">{t("feather-campaign-wikis-contributed")}</TableHead>}
+                          <TableHead className="text-right text-xs">{t("feather-standings-col-accepted")}</TableHead>
+                          {showWords && <TableHead className="text-right text-xs">{t("feather-standings-col-words")}</TableHead>}
+                          {showBytes && <TableHead className="text-right text-xs">{t("feather-standings-col-bytes")}</TableHead>}
+                          <TableHead className="text-right text-xs">{t("feather-standings-col-submitted")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredStandings.map((s) => (
                           <TableRow key={s.username} className="transition-colors hover:bg-muted/40">
-                            <TableCell className="text-center font-bold">
-                              {s.rank === 1 ? (
-                                <span className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30 shadow-2xs">
-                                  <Medal className="h-3.5 w-3.5 fill-amber-500/80 text-amber-600 dark:text-amber-400" />
-                                  <span>{t("feather-standings-rank-1st")}</span>
-                                </span>
-                              ) : s.rank === 2 ? (
-                                <span className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-300 dark:border-slate-700 shadow-2xs">
-                                  <Medal className="h-3.5 w-3.5 fill-slate-400 text-slate-500" />
-                                  <span>{t("feather-standings-rank-2nd")}</span>
-                                </span>
-                              ) : s.rank === 3 ? (
-                                <span className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md bg-amber-700/10 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 font-bold text-xs border border-amber-700/25 shadow-2xs">
-                                  <Medal className="h-3.5 w-3.5 fill-amber-700/60 text-amber-700 dark:text-amber-400" />
-                                  <span>{t("feather-standings-rank-3rd")}</span>
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground font-mono text-xs">#{n(s.rank)}</span>
-                              )}
+                            <TableCell className="text-xs tabular-nums">
+                              <span className="inline-flex items-center gap-1 font-semibold">
+                                {s.rank <= 3 && (
+                                  <Medal
+                                    className={`h-3.5 w-3.5 ${s.rank === 1 ? "text-amber-500" : s.rank === 2 ? "text-slate-400" : "text-amber-700"}`}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {n(s.rank)}
+                              </span>
                             </TableCell>
-                            <TableCell className="font-medium text-foreground text-xs sm:text-sm">
-                              <div className="inline-flex items-center gap-1.5">
+                            <TableCell className="min-w-[9.5rem] whitespace-normal break-words text-sm">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <Link
                                   href={`/contests/${code}/users/${encodeURIComponent(s.username)}`}
-                                  className="font-semibold text-foreground hover:text-primary hover:underline transition-colors"
+                                  className="font-medium text-foreground hover:underline"
                                 >
                                   {s.username}
                                 </Link>
                                 <UserBadge username={s.username} role={s.role} contestRoles={contestRoles} />
-                                <a
-                                  href={`${contest.wiki_url || "https://bn.wikipedia.org"}/wiki/Special:Contributions/${encodeURIComponent(
-                                    s.username
-                                  )}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-muted-foreground/50 hover:text-foreground transition-colors"
-                                  title="View contributions on wiki"
-                                >
-                                  <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
+                              </div>
+                              <div className="mt-1.5 h-1 w-full max-w-[12rem] rounded-full bg-muted" aria-hidden="true">
+                                <div
+                                  className="h-full rounded-full bg-[var(--chart-accepted)]"
+                                  style={{ width: `${Math.round((score(s) / top) * 100)}%` }}
+                                />
                               </div>
                             </TableCell>
                             {contest.is_umbrella && (
                               <TableCell className="text-xs">
-                                <div className="flex items-center gap-1 flex-wrap">
+                                <div className="flex flex-wrap items-center gap-1">
                                   {(s.wikis_contributed || []).map((w) => (
-                                    <Badge key={w} variant="secondary" className="text-[10px] font-mono px-1.5 py-0">
+                                    <Badge key={w} variant="secondary" className="px-1.5 py-0 font-mono text-[10px]">
                                       {w}
                                     </Badge>
                                   ))}
                                 </div>
                               </TableCell>
                             )}
-                            <TableCell className="text-right font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
-                              {n(s.accepted_count)}
-                            </TableCell>
-                            {showWords && (
-                              <TableCell className="text-right font-mono text-xs">
-                                {n(s.total_words)}
-                              </TableCell>
-                            )}
-                            {showBytes && (
-                              <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                                {n(s.total_bytes)}
-                              </TableCell>
-                            )}
-                            <TableCell className="text-right text-xs text-muted-foreground">
-                              {n(s.submitted_count)}
-                            </TableCell>
+                            <TableCell className="text-right text-sm font-semibold tabular-nums">{n(s.accepted_count)}</TableCell>
+                            {showWords && <TableCell className="text-right text-sm tabular-nums">{n(s.total_words)}</TableCell>}
+                            {showBytes && <TableCell className="text-right text-sm tabular-nums text-muted-foreground">{n(s.total_bytes)}</TableCell>}
+                            <TableCell className="text-right text-sm tabular-nums text-muted-foreground">{n(s.submitted_count)}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
-                  </div>
-
-                  {/* Mobile Card List View (< sm) */}
-                  <div className="sm:hidden divide-y divide-border/60">
-                    {filteredStandings.map((s) => (
-                      <div key={s.username} className="p-3.5 space-y-2 hover:bg-muted/30 transition-colors">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {s.rank === 1 ? (
-                              <span className="inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30 shrink-0">
-                                <Medal className="h-3.5 w-3.5 fill-amber-500/80 text-amber-600 dark:text-amber-400" />
-                                <span>{t("feather-standings-rank-1st")}</span>
-                              </span>
-                            ) : s.rank === 2 ? (
-                              <span className="inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs border border-slate-300 dark:border-slate-700 shrink-0">
-                                <Medal className="h-3.5 w-3.5 fill-slate-400 text-slate-500" />
-                                <span>{t("feather-standings-rank-2nd")}</span>
-                              </span>
-                            ) : s.rank === 3 ? (
-                              <span className="inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md bg-amber-700/10 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 font-bold text-xs border border-amber-700/25 shrink-0">
-                                <Medal className="h-3.5 w-3.5 fill-amber-700/60 text-amber-700 dark:text-amber-400" />
-                                <span>{t("feather-standings-rank-3rd")}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center justify-center h-6 w-6 rounded-md bg-muted/50 text-muted-foreground font-mono text-xs shrink-0">
-                                #{n(s.rank)}
-                              </span>
-                            )}
-                            <Link
-                              href={`/contests/${code}/users/${encodeURIComponent(s.username)}`}
-                              className="font-semibold text-xs text-foreground hover:text-primary hover:underline truncate"
-                            >
-                              {s.username}
-                            </Link>
-                            <UserBadge username={s.username} role={s.role} contestRoles={contestRoles} />
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
-                              <CheckCircle2 className="h-3 w-3" />
-                              {n(s.accepted_count)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {contest.is_umbrella && s.wikis_contributed && s.wikis_contributed.length > 0 && (
-                          <div className="flex items-center gap-1 flex-wrap ps-8">
-                            {s.wikis_contributed.map((w) => (
-                              <Badge key={w} variant="secondary" className="text-[10px] font-mono px-1 py-0">
-                                {w}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground ps-8 pt-0.5">
-                          {showWords && (
-                            <span>
-                              {t("feather-review-preview-words", s.total_words)}
-                            </span>
-                          )}
-                          {showWords && showBytes && <span>·</span>}
-                          {showBytes && (
-                            <span>
-                              {t("feather-review-preview-bytes", s.total_bytes)}
-                            </span>
-                          )}
-                          <span>·</span>
-                          <span>
-                            <strong className="font-mono text-foreground">{n(s.submitted_count)}</strong> {t("feather-contest-submitted").toLowerCase()}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </>
+                  );
+                })()
               ) : (
                 <div className="p-8 text-center text-xs text-muted-foreground">
                   {t("feather-contest-standings-empty")}

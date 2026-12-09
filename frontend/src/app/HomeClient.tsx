@@ -292,22 +292,22 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
           </div>
 
           {/* Dimension Filters: Type, Project, Language */}
-          <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 w-full sm:w-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:flex-nowrap shrink-0">
             {/* Format / Type Filter Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger
-                className={`inline-flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-medium rounded-md border transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer whitespace-nowrap w-full sm:w-auto shrink-0 ${
+                className={`inline-flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-medium rounded-md border transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer whitespace-nowrap flex-1 sm:flex-none ${
                   typeFilter !== "all"
                     ? "border-primary/50 bg-primary/5 text-primary"
                     : "border-border/70 bg-background text-foreground hover:bg-muted/80"
                 }`}
                 aria-label={t("feather-filter-type")}
               >
-                <div className="flex items-center gap-1.5 min-w-0 truncate">
+                <div className="flex items-center gap-1.5 min-w-0">
                   {typeFilter === "all" && <LayoutGrid className="h-3.5 w-3.5 opacity-75 shrink-0" />}
                   {typeFilter === "campaigns" && <Layers className="h-3.5 w-3.5 shrink-0" />}
                   {typeFilter === "single" && <BookOpen className="h-3.5 w-3.5 shrink-0" />}
-                  <span className="truncate">
+                  <span className="whitespace-nowrap">
                     {typeFilter === "all" && t("feather-filter-all-types")}
                     {typeFilter === "campaigns" && t("feather-filter-type-campaigns")}
                     {typeFilter === "single" && t("feather-filter-type-single")}
@@ -363,14 +363,14 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
             {/* Project Filter Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger
-                className={`inline-flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-medium rounded-md border transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer whitespace-nowrap w-full sm:w-auto shrink-0 ${
+                className={`inline-flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-medium rounded-md border transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer whitespace-nowrap flex-1 sm:flex-none ${
                   selectedProject !== "all"
                     ? "border-primary/50 bg-primary/5 text-primary"
                     : "border-border/70 bg-background text-foreground hover:bg-muted/80"
                 }`}
                 aria-label={t("feather-filter-project")}
               >
-                <div className="flex items-center gap-1 min-w-0 truncate">
+                <div className="flex items-center gap-1 min-w-0">
                   {selectedProject === "all" ? (
                     <>
                       <img
@@ -378,7 +378,7 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
                         alt=""
                         className="h-3.5 w-3.5 object-contain opacity-75 shrink-0"
                       />
-                      <span className="truncate">{t("feather-filter-all-projects")}</span>
+                      <span className="whitespace-nowrap">{t("feather-filter-all-projects")}</span>
                     </>
                   ) : (
                     (() => {
@@ -456,17 +456,17 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
             {/* Language Filter Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger
-                className={`inline-flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-medium rounded-md border transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer whitespace-nowrap w-full sm:w-auto shrink-0 ${
+                className={`inline-flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-medium rounded-md border transition-colors shadow-2xs select-none outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer whitespace-nowrap flex-1 sm:flex-none ${
                   selectedLanguage !== "all"
                     ? "border-primary/50 bg-primary/5 text-primary"
                     : "border-border/70 bg-background text-foreground hover:bg-muted/80"
                 }`}
                 aria-label={t("feather-filter-language")}
               >
-                <div className="flex items-center gap-1 min-w-0 truncate">
+                <div className="flex items-center gap-1 min-w-0">
                   <CodexLanguageIcon className="h-3.5 w-3.5 opacity-75 shrink-0" />
                   {selectedLanguage === "all" ? (
-                    <span className="truncate">{t("feather-filter-all-languages")}</span>
+                    <span className="whitespace-nowrap">{t("feather-filter-all-languages")}</span>
                   ) : (
                     (() => {
                       const langName = getLanguageName(selectedLanguage, locale);

@@ -997,7 +997,7 @@ export default function SubmitArticlesClient({
                               onChange={() => toggleSelectArticle(article.title)}
                               className="h-5 w-5 rounded border-border accent-primary cursor-pointer shrink-0"
                             />
-                            <span className="truncate text-foreground text-xs sm:text-sm">
+                            <span className="min-w-0 break-words text-foreground text-xs sm:text-sm">
                               {article.title}
                             </span>
                           </div>
@@ -1058,7 +1058,7 @@ export default function SubmitArticlesClient({
                       >
                         <div className="flex items-center gap-2 truncate">
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span className="truncate">{article.title}</span>
+                          <span className="min-w-0 break-words">{article.title}</span>
                         </div>
 
                         <Badge variant="outline" className="text-[10px] shrink-0 font-normal">

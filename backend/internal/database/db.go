@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -354,11 +355,44 @@ func (d *DB) GetArticlesKeyset(contestID int64, beforeID int64, status string, a
 	return d.GetArticlesKeysetWithJudge(contestID, beforeID, status, assignedToID, "", "", limit)
 }
 
+// ContestScope returns the IDs of a contest and its live editions as
+// placeholders ("?,?,?") and arguments, for "contest_id IN (" + ph + ")".
+// Never filter with the equivalent IN (SELECT ...) subquery: MariaDB then
+// drives the join from the other table (it scanned all 51k reviews for a
+// campaign's jury stats: 0.15 s instead of 3 ms). The arguments are clipped,
+// so append never writes into another caller's slice.
+func (d *DB) ContestScope(contestID int64) (string, []any, error) {
+	rows, err := d.Query("SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')", contestID, contestID)
+	if err != nil {
+		return "", nil, err
+	}
+	defer rows.Close()
+	args := []any{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return "", nil, err
+		}
+		args = append(args, id)
+	}
+	if err := rows.Err(); err != nil {
+		return "", nil, err
+	}
+	if len(args) == 0 { // unknown contest: match nothing, keep the SQL valid
+		args = append(args, contestID)
+	}
+	return strings.TrimSuffix(strings.Repeat("?,", len(args)), ","), slices.Clip(args), nil
+}
+
 func (d *DB) GetArticlesKeysetWithJudge(contestID int64, beforeID int64, status string, assignedToID int64, assignedToUsername string, submitterUsername string, limit int, searchQuery ...string) (*models.KeysetPaginationResult, error) {
 	if limit <= 0 || limit > 2000 {
 		limit = 50
 	}
 
+	scope, args, err := d.ContestScope(contestID)
+	if err != nil {
+		return nil, err
+	}
 	baseQuery := `
 		SELECT a.id, a.contest_id, c.code, c.wiki_dbname, c.wiki_url, c.wiki_lang, a.title, a.submitter_id, u.wiki_username, a.status, 
 		       COALESCE(a.validation_error, ''), COALESCE(a.wiki_creator, ''), a.wiki_creation_date, a.byte_count, a.word_count, COALESCE(a.word_count_verified, 1),
@@ -372,9 +406,8 @@ func (d *DB) GetArticlesKeysetWithJudge(contestID int64, beforeID int64, status 
 		JOIN users u ON a.submitter_id = u.id
 		LEFT JOIN users ju ON a.assigned_to_id = ju.id
 		LEFT JOIN users lu ON a.locked_by_id = lu.id
-		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
+		WHERE a.contest_id IN (` + scope + `)
 	`
-	args := []any{contestID, contestID}
 
 	if beforeID > 0 {
 		baseQuery += " AND a.id < ?"
@@ -525,13 +558,16 @@ func (d *DB) GetArticleCursors(contestID int64, beforeID int64, status string, p
 		pageSize = 500
 	}
 
+	scope, args, err := d.ContestScope(contestID)
+	if err != nil {
+		return nil, err
+	}
 	query := `
 		SELECT a.id
 		FROM articles a
 		JOIN contests c ON a.contest_id = c.id
-		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
+		WHERE a.contest_id IN (` + scope + `)
 	`
-	args := []any{contestID, contestID}
 
 	if beforeID > 0 {
 		query += " AND a.id < ?"

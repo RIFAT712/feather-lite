@@ -3446,6 +3446,11 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusNotFound, "Contest not found")
 		return
 	}
+	scope, scopeArgs, err := h.db.ContestScope(contestID)
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "Failed to load contest")
+		return
+	}
 	// Days are the contest's local days, not UTC days. Rows are grouped by
 	// UTC minute (offsets like +05:30 are not whole hours) and then shifted.
 	loc, locErr := time.LoadLocation(wikiTZ)
@@ -3465,9 +3470,9 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		statusRows, err = h.db.Query(`
 			SELECT status, COUNT(id) FROM articles
-			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
+			WHERE contest_id IN (` + scope + `)
 			GROUP BY status
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		statusRows, err = h.db.Query(`
 			SELECT status, COUNT(id) FROM articles
@@ -3501,9 +3506,9 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COALESCE(SUM(CASE WHEN status = 'rejected' THEN word_count ELSE 0 END), 0),
 				COALESCE(AVG(word_count), 0.0)
 			FROM articles
-			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (contest_id IN (` + scope + `))
 			  AND status != 'validation_failed'
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		wordRow = h.db.QueryRow(`
 			SELECT 
@@ -3526,10 +3531,10 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 		subRows, err = h.db.Query(`
 			SELECT SUBSTR(submitted_at, 1, 16) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
 			FROM articles
-			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (contest_id IN (` + scope + `))
 			  AND submitted_at IS NOT NULL
 			GROUP BY SUBSTR(submitted_at, 1, 16)
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		subRows, err = h.db.Query(`
 			SELECT SUBSTR(submitted_at, 1, 16) as sday, COUNT(id), COALESCE(SUM(word_count), 0)
@@ -3559,11 +3564,11 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			SELECT SUBSTR(r.timestamp, 1, 16) as rday, COUNT(r.id)
 			FROM reviews r
 			JOIN articles a ON r.article_id = a.id
-			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (a.contest_id IN (` + scope + `))
 			  AND r.status != 'skipped'
 			  AND r.timestamp IS NOT NULL
 			GROUP BY SUBSTR(r.timestamp, 1, 16)
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		jRows, err = h.db.Query(`
 			SELECT SUBSTR(r.timestamp, 1, 16) as rday, COUNT(r.id)
@@ -3665,9 +3670,9 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(id) FROM articles 
-			WHERE (contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (contest_id IN (` + scope + `))
 			  AND submitted_at >= ?
-		`, contestID, contestID, sevenDaysAgoStr).Scan(&thisWeekSubmissions)
+		`, append(scopeArgs, sevenDaysAgoStr)...).Scan(&thisWeekSubmissions)
 	} else {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(id) FROM articles 
@@ -3683,8 +3688,8 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COUNT(DISTINCT submitter_id),
 				COUNT(DISTINCT CASE WHEN status = 'accepted' THEN submitter_id END)
 			FROM articles 
-			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
-		`, contestID, contestID).Scan(&totalParticipants, &acceptedParticipants)
+			WHERE contest_id IN (` + scope + `)
+		`, scopeArgs...).Scan(&totalParticipants, &acceptedParticipants)
 	} else {
 		_ = h.db.QueryRow(`
 			SELECT 
@@ -3709,12 +3714,12 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				COALESCE(SUM(a.word_count), 0) as words
 			FROM articles a
 			JOIN users u ON a.submitter_id = u.id
-			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (a.contest_id IN (` + scope + `))
 			  AND a.status != 'validation_failed'
 			GROUP BY a.submitter_id
 			ORDER BY accepted DESC, words DESC, total DESC
 			LIMIT 10
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		topRows, err = h.db.Query(`
 			SELECT 
@@ -3750,11 +3755,11 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			SELECT a.id, a.title, a.word_count, a.byte_count, COALESCE(u.wiki_username, 'Unknown'), a.status
 			FROM articles a
 			JOIN users u ON a.submitter_id = u.id
-			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (a.contest_id IN (` + scope + `))
 			  AND a.status != 'validation_failed'
 			ORDER BY a.word_count DESC
 			LIMIT 5
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		lgRows, err = h.db.Query(`
 			SELECT a.id, a.title, a.word_count, a.byte_count, COALESCE(u.wiki_username, 'Unknown'), a.status
@@ -3790,11 +3795,11 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 			FROM reviews r
 			JOIN users u ON r.reviewer_id = u.id
 			JOIN articles a ON r.article_id = a.id
-			WHERE (a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')))
+			WHERE (a.contest_id IN (` + scope + `))
 			  AND r.status != 'skipped'
 			GROUP BY r.reviewer_id
 			ORDER BY total_reviews DESC
-		`, contestID, contestID)
+		`, scopeArgs...)
 	} else {
 		jPerfRows, err = h.db.Query(`
 			SELECT 
@@ -3832,8 +3837,8 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(DISTINCT user_id) FROM contest_juries
-			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
-		`, contestID, contestID).Scan(&totalJuries)
+			WHERE contest_id IN (` + scope + `)
+		`, scopeArgs...).Scan(&totalJuries)
 	} else {
 		_ = h.db.QueryRow(`SELECT COUNT(DISTINCT user_id) FROM contest_juries WHERE contest_id = ?`, contestID).Scan(&totalJuries)
 	}
@@ -3842,8 +3847,8 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COUNT(DISTINCT user_id) FROM contest_organizers
-			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
-		`, contestID, contestID).Scan(&organizersCount)
+			WHERE contest_id IN (` + scope + `)
+		`, scopeArgs...).Scan(&organizersCount)
 	} else {
 		_ = h.db.QueryRow(`SELECT COUNT(DISTINCT user_id) FROM contest_organizers WHERE contest_id = ?`, contestID).Scan(&organizersCount)
 	}
@@ -3886,13 +3891,13 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	if isUmbrella == 1 {
 		_ = h.db.QueryRow(`
 			SELECT COALESCE(MAX(id), 0) FROM articles 
-			WHERE contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
-		`, contestID, contestID).Scan(&latestArticleID)
+			WHERE contest_id IN (` + scope + `)
+		`, scopeArgs...).Scan(&latestArticleID)
 		_ = h.db.QueryRow(`
 			SELECT COALESCE(MAX(r.id), 0) FROM reviews r
 			JOIN articles a ON r.article_id = a.id
-			WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))
-		`, contestID, contestID).Scan(&latestReviewID)
+			WHERE a.contest_id IN (` + scope + `)
+		`, scopeArgs...).Scan(&latestReviewID)
 	} else {
 		_ = h.db.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM articles WHERE contest_id = ?`, contestID).Scan(&latestArticleID)
 		_ = h.db.QueryRow(`
@@ -4022,6 +4027,11 @@ func (h *Handler) GetStandings(w http.ResponseWriter, r *http.Request) {
 		orderClause = "ORDER BY accepted_count DESC, total_bytes DESC, total_words DESC"
 	}
 
+	scope, scopeArgs, err := h.db.ContestScope(contestID)
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "Failed to calculate standings")
+		return
+	}
 	query := `
 		SELECT u.wiki_username,
 		       COALESCE(u.role, 'participant') as user_role,
@@ -4037,9 +4047,9 @@ func (h *Handler) GetStandings(w http.ResponseWriter, r *http.Request) {
 		FROM articles a
 		JOIN contests c ON a.contest_id = c.id
 		JOIN users u ON a.submitter_id = u.id
-		WHERE a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted')) AND a.status != 'validation_failed'
+		WHERE a.contest_id IN (` + scope + `) AND a.status != 'validation_failed'
 	`
-	args := []any{contestID, contestID}
+	args := scopeArgs
 	if wikiFilter != "" {
 		query += " AND c.wiki_dbname = ?"
 		args = append(args, wikiFilter)
@@ -4313,7 +4323,12 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 
 	// A campaign's profile covers its live editions too (AGENTS.md 5.N); for
 	// a plain contest the parent_contest_id branch matches nothing.
-	const inContest = "a.contest_id IN (SELECT id FROM contests WHERE id = ? OR (parent_contest_id = ? AND status != 'deleted'))"
+	scope, scopeArgs, err := h.db.ContestScope(contestID)
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "Failed to query submissions")
+		return
+	}
+	inContest := "a.contest_id IN (" + scope + ")"
 
 	// 1. Fetch user submissions in this contest (keyset limited for fast sub-millisecond SSR payload)
 	subQuery := `
@@ -4323,7 +4338,7 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 		FROM articles a
 		WHERE ` + inContest + ` AND a.submitter_id = ? AND a.status != 'validation_failed'
 	`
-	subArgs := []any{contestID, contestID, userID}
+	subArgs := append(scopeArgs, userID)
 	if beforeID > 0 {
 		subQuery += " AND a.id < ?"
 		subArgs = append(subArgs, beforeID)
@@ -4374,7 +4389,7 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 			WHERE ` + inContest + ` AND a.submitter_id = ?
 			ORDER BY r.timestamp DESC
 		`
-		rRows, err := h.db.Query(reviewsQuery, contestID, contestID, userID)
+		rRows, err := h.db.Query(reviewsQuery, append(scopeArgs, userID)...)
 		if err == nil {
 			for rRows.Next() {
 				var articleID int64
@@ -4398,7 +4413,7 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 		WHERE ` + inContest + ` AND r.reviewer_id = ?
 		ORDER BY r.timestamp DESC
 	`
-	revRows, err := h.db.Query(revQuery, contestID, contestID, userID)
+	revRows, err := h.db.Query(revQuery, append(scopeArgs, userID)...)
 	reviews := make([]models.GlobalProfileReview, 0)
 	if err == nil {
 		for revRows.Next() {
@@ -4434,7 +4449,7 @@ func (h *Handler) GetContestUserProfile(w http.ResponseWriter, r *http.Request) 
 		WHERE ` + inContest + ` AND a.status != 'validation_failed'
 		GROUP BY u.id
 	` + "\n\t\t" + orderClause + ", u.id ASC" // same rows and order as GetStandings
-	stRows, err := h.db.Query(standingsQuery, contestID, contestID)
+	stRows, err := h.db.Query(standingsQuery, scopeArgs...)
 	if err == nil {
 		rank := 1
 		for stRows.Next() {

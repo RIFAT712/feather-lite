@@ -518,6 +518,20 @@ type ContestStatsResponse struct {
 	LargestArticles []ContestLargestArticle  `json:"largest_articles"`
 	JuryPerformance []ContestJuryPerformance `json:"jury_performance"`
 	Signature       string                   `json:"signature"`
+	// WordHistogram counts articles per word-count band; the last band has
+	// To = 0 and holds everything from From upwards.
+	WordHistogram []ContestWordBucket `json:"word_histogram"`
+	// SubmissionHeatmap counts submissions per weekday (0 = Sunday) and hour
+	// in TimeZone, the contest's time zone.
+	SubmissionHeatmap [7][24]int `json:"submission_heatmap"`
+	TimeZone          string     `json:"time_zone"`
+	MinWords          int        `json:"min_words"`
+}
+
+type ContestWordBucket struct {
+	From  int `json:"from"`
+	To    int `json:"to"`
+	Count int `json:"count"`
 }
 
 // ---------------------------------------------------------------------------

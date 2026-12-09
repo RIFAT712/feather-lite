@@ -8,7 +8,7 @@ import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchMe, fetchAdminOverview, logout, AUTH_BASE } from "@/lib/api";
+import { fetchMe, fetchAdminOverview, logout, AUTH_BASE, type UserSession } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import ThemeToggle from "@/components/layout/ThemeToggle";
@@ -17,7 +17,7 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import { toast } from "sonner";
 import { loginHref, requestedLang } from "@/lib/langParam";
 
-export default function Navbar() {
+export default function Navbar({ initialMe }: { initialMe?: UserSession | null }) {
   const pathname = usePathname();
   // Keep a ?userlang= the visitor arrived with on the login link (read after
   // mount: the server render has no URL).
@@ -31,6 +31,8 @@ export default function Navbar() {
     queryKey: ["me"],
     queryFn: fetchMe,
     staleTime: 60 * 1000,
+    // From the server render; null means its fetch failed, so ask again here.
+    initialData: initialMe ?? undefined,
   });
 
   const isOwner = me?.role === "owner" || Boolean((me as any)?.is_owner);

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import {
   UserSession,
@@ -36,7 +37,8 @@ async function getAuthHeader(): Promise<HeadersInit> {
   }
 }
 
-export async function getServerMe(): Promise<UserSession | null> {
+// cache(): the root layout (Navbar) and the page share one /api/me call per request.
+export const getServerMe = cache(async function getServerMe(): Promise<UserSession | null> {
   try {
     const headers = await getAuthHeader();
     const res = await fetch(`${INTERNAL_API_URL}/api/me`, {
@@ -48,7 +50,7 @@ export async function getServerMe(): Promise<UserSession | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function getServerContests(): Promise<Contest[]> {
   try {

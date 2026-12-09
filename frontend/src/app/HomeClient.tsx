@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { useState, useMemo } from "react";
 import { EmptyState } from "@/components/feather/ui";
 import { EmptyScene } from "@/components/feather/illustrations";
 import Link from "next/link";
@@ -46,19 +45,14 @@ import {
 interface HomeClientProps {
   initialContests?: Contest[];
   initialOverview?: PlatformOverview | null;
+  /** ?q= from the URL (navbar search); searches every status. */
+  initialQuery?: string;
 }
 
-export default function HomeClient({ initialContests, initialOverview }: HomeClientProps) {
+export default function HomeClient({ initialContests, initialOverview, initialQuery = "" }: HomeClientProps) {
   const { t, n, locale, isRtl, formatDate } = useI18n();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"active" | "all" | "ended">("active");
-  // The navbar search sends visitors here as /?q=…; search every status so ended contests are found too.
-  const urlQuery = useSearchParams().get("q") || "";
-  useEffect(() => {
-    if (!urlQuery) return;
-    setSearchQuery(urlQuery);
-    setStatusFilter("all");
-  }, [urlQuery]);
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [statusFilter, setStatusFilter] = useState<"active" | "all" | "ended">(initialQuery ? "all" : "active");
   const [typeFilter, setTypeFilter] = useState<"all" | "campaigns" | "single">("all");
   const [selectedProject, setSelectedProject] = useState<string>("all");
   const [selectedLanguage, setSelectedLanguage] = useState<string>("all");

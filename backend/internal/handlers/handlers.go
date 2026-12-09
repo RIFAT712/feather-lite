@@ -10,6 +10,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -3453,7 +3454,8 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	var contestID int64
 	var isUmbrella int
 	var startDate, endDate, wikiTZ string
-	err := h.db.QueryRow("SELECT id, COALESCE(is_umbrella, 0), COALESCE(start_date, ''), COALESCE(end_date, ''), COALESCE(wiki_tz, 'UTC') FROM contests WHERE code = ?", code).Scan(&contestID, &isUmbrella, &startDate, &endDate, &wikiTZ)
+	var minWords int
+	err := h.db.QueryRow("SELECT id, COALESCE(is_umbrella, 0), COALESCE(start_date, ''), COALESCE(end_date, ''), COALESCE(wiki_tz, 'UTC'), COALESCE(min_words, 0) FROM contests WHERE code = ?", code).Scan(&contestID, &isUmbrella, &startDate, &endDate, &wikiTZ, &minWords)
 	if err != nil {
 		jsonError(w, http.StatusNotFound, "Contest not found")
 		return
@@ -3536,6 +3538,7 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 	_ = wordRow.Scan(&words.TotalWords, &words.AcceptedWords, &words.PendingWords, &words.RejectedWords, &words.AvgWords)
 
 	// 2. Submissions and Words by Day
+	var heatmap [7][24]int
 	submissionsByDay := make(map[string]int)
 	wordsByDay := make(map[string]int)
 	var subRows *sql.Rows
@@ -3564,6 +3567,9 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 				d := localDay(day.String, loc)
 				submissionsByDay[d] += cnt
 				wordsByDay[d] += wCnt
+				if wd, hr, ok := localWeekdayHour(day.String, loc); ok {
+					heatmap[wd][hr] += cnt
+				}
 			}
 		}
 	}
@@ -3921,8 +3927,26 @@ func (h *Handler) GetContestStats(w http.ResponseWriter, r *http.Request) {
 
 	signature := fmt.Sprintf("%d:%d:%d", statusCounts["total"], latestArticleID, latestReviewID)
 
+	// Word-count histogram: one row per distinct count, bucketed here.
+	wordCounts := map[int]int{}
+	if wcRows, err := h.db.Query(`SELECT COALESCE(word_count, 0), COUNT(*) FROM articles
+		WHERE contest_id IN (`+scope+`) AND status != 'validation_failed'
+		GROUP BY COALESCE(word_count, 0)`, scopeArgs...); err == nil {
+		for wcRows.Next() {
+			var wc, cnt int
+			if wcRows.Scan(&wc, &cnt) == nil {
+				wordCounts[wc] += cnt
+			}
+		}
+		wcRows.Close()
+	}
+
 	resp := models.ContestStatsResponse{
-		StatusCounts:    statusCounts,
+		WordHistogram:     wordHistogram(wordCounts),
+		SubmissionHeatmap: heatmap,
+		TimeZone:          loc.String(),
+		MinWords:          minWords,
+		StatusCounts:      statusCounts,
 		Words:           words,
 		Summary:         summary,
 		Daily:           daily,
@@ -5309,6 +5333,66 @@ func isOwnArticle(user *auth.Claims, submitterID int64, wikiCreator sql.NullStri
 
 // localDay turns a UTC "YYYY-MM-DD HH:MM" prefix (either separator) into
 // the date in loc. Anything shorter is taken as a date already.
+// localWeekdayHour returns the weekday (0 = Sunday) and hour of a UTC
+// "YYYY-MM-DD HH:MM" timestamp in loc.
+func localWeekdayHour(utc string, loc *time.Location) (int, int, bool) {
+	if len(utc) < 16 {
+		return 0, 0, false
+	}
+	t, err := time.Parse("2006-01-02 15:04", utc[:10]+" "+utc[11:16])
+	if err != nil {
+		return 0, 0, false
+	}
+	t = t.In(loc)
+	return int(t.Weekday()), t.Hour(), true
+}
+
+// wordHistogram buckets word counts (count -> articles) into at most about
+// ten bands of a round width chosen from the 95th percentile, so one huge
+// article does not flatten the chart; everything above goes in a last band
+// with To = 0.
+func wordHistogram(counts map[int]int) []models.ContestWordBucket {
+	total, maxWC := 0, 0
+	values := make([]int, 0, len(counts))
+	for wc, n := range counts {
+		total += n
+		values = append(values, wc)
+		maxWC = max(maxWC, wc)
+	}
+	if total == 0 {
+		return []models.ContestWordBucket{}
+	}
+	slices.Sort(values)
+	p95, seen := 0, 0
+	for _, wc := range values {
+		seen += counts[wc]
+		if seen*100 >= total*95 {
+			p95 = wc
+			break
+		}
+	}
+	width := 50
+	for _, w := range []int{50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 50000} {
+		width = w
+		if (p95+1+w-1)/w <= 10 {
+			break
+		}
+	}
+	bands := max((p95+1+width-1)/width, 1)
+	out := make([]models.ContestWordBucket, bands)
+	for i := range out {
+		out[i] = models.ContestWordBucket{From: i * width, To: (i + 1) * width}
+	}
+	if maxWC >= bands*width {
+		out = append(out, models.ContestWordBucket{From: bands * width})
+	}
+	for wc, n := range counts {
+		i := min(wc/width, len(out)-1)
+		out[i].Count += n
+	}
+	return out
+}
+
 func localDay(utc string, loc *time.Location) string {
 	if len(utc) < 16 {
 		return utc[:min(len(utc), 10)]

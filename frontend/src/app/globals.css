@@ -79,6 +79,10 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
+  /* Stats chart marks only (never text); validated for color-vision deficiency. */
+  --chart-accepted: oklch(0.52 0.115 172); --chart-pending: oklch(0.76 0.15 72); --chart-rejected: oklch(0.55 0.2 27);
+  --chart-neutral: oklch(0.55 0 0);
+  --heat-1: oklch(0.62 0 0); --heat-2: oklch(0.5 0 0); --heat-3: oklch(0.37 0 0); --heat-4: oklch(0.22 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
@@ -123,6 +127,9 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
+  --chart-accepted: oklch(0.66 0.115 182); --chart-pending: oklch(0.7 0.15 75); --chart-rejected: oklch(0.56 0.2 25);
+  --chart-neutral: oklch(0.65 0 0);
+  --heat-1: oklch(0.5 0 0); --heat-2: oklch(0.64 0 0); --heat-3: oklch(0.79 0 0); --heat-4: oklch(0.94 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);

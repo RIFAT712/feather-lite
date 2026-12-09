@@ -86,3 +86,27 @@ func TestCachedAggregate(t *testing.T) {
 		t.Fatalf("an error response was cached (calls=%d)", calls)
 	}
 }
+
+// A word-count change clears only the aggregates of the contests it touched
+// (a campaign's scope includes its editions).
+func TestCachedAggregateContestScope(t *testing.T) {
+	resetAggCache()
+	aggScope = func(string) ([]int64, error) { return []int64{1, 2}, nil } // campaign 1, edition 2
+	defer func() { aggScope = nil }()
+	calls := 0
+	h := CachedAggregate(func(w http.ResponseWriter, r *http.Request) { calls++ })
+	get := func() string {
+		rec := httptest.NewRecorder()
+		h(rec, httptest.NewRequest(http.MethodGet, "/api/contests/camp/stats", nil))
+		return rec.Header().Get("X-Feather-Cache")
+	}
+	get()
+	datagen.BumpContests(3) // another contest's recount
+	if got := get(); got != "HIT" || calls != 1 {
+		t.Fatalf("a recount in an unrelated contest dropped the entry (%s, calls=%d)", got, calls)
+	}
+	datagen.BumpContests(2) // the campaign's edition
+	if got := get(); got != "MISS" || calls != 2 {
+		t.Fatalf("a recount in the campaign's edition must drop the entry (%s, calls=%d)", got, calls)
+	}
+}

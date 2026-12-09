@@ -11,6 +11,7 @@ import (
 
 	"feather-backend/internal/config"
 	"feather-backend/internal/database"
+	"feather-backend/internal/datagen"
 	"feather-backend/internal/mwclient"
 )
 
@@ -299,5 +300,40 @@ func TestStartupRefreshRecountsRunningContests(t *testing.T) {
 	}
 	if len(fetched) != 3 {
 		t.Errorf("fetched %d pages, want one request per tracked article (3)", len(fetched))
+	}
+}
+
+// A recount that changes nothing must not clear cached statistics, and a
+// real change clears only the contests it touched.
+func TestRefreshBumpsOnlyChangedContests(t *testing.T) {
+	db, _ := setup(t)
+	var run, other int64
+	_ = db.QueryRow(`SELECT id FROM contests WHERE code = 'run'`).Scan(&run)
+	_ = db.QueryRow(`SELECT id FROM contests WHERE code = 'en'`).Scan(&other)
+	w := New(db.DB)
+	words := 1
+	w.fetch = func(string, string) (*mwclient.PageInfo, error) {
+		return &mwclient.PageInfo{Exists: true, ByteSize: 10, WordCount: words}, nil
+	}
+	if err := w.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	tg := *w.tracked[key("https://bn.wikipedia.org", "নদী মাতৃক দেশ")]
+	before, beforeOther := datagen.ContestsGen([]int64{run}), datagen.ContestsGen([]int64{other})
+	if err := w.refresh(tg); err != nil {
+		t.Fatal(err)
+	}
+	if datagen.ContestsGen([]int64{run}) != before {
+		t.Fatal("an unchanged recount cleared the contest's cached statistics")
+	}
+	words = 2
+	if err := w.refresh(tg); err != nil {
+		t.Fatal(err)
+	}
+	if datagen.ContestsGen([]int64{run}) == before {
+		t.Fatal("a changed word count did not clear the contest's cached statistics")
+	}
+	if datagen.ContestsGen([]int64{other}) != beforeOther {
+		t.Fatal("a change on bnwiki cleared another contest's cached statistics")
 	}
 }

@@ -159,35 +159,128 @@ Byte size is the page length MediaWiki reports.
 
 ## Architecture
 
+Feather is two processes in one container: a **Next.js** frontend that renders
+pages, and a **Go** API that owns all data, talks to Wikimedia and runs the
+background jobs. The frontend never touches the database or the wikis
+directly.
+
 ```mermaid
 flowchart LR
-    U[Browser] --> N[Next.js 16<br/>server + client components]
-    N -- "/api, /auth" --> G[Go API<br/>chi router]
-    G --> DB[(MariaDB on ToolsDB<br/>SQLite locally)]
-    G -- "Action API, OAuth 2.0" --> W[Wikimedia wikis]
-    S[EventStreams<br/>recent changes] --> L[livecount] --> DB
-    Q[talk-page worker<br/>1 edit / 3 s] --> W
+    user([Browser])
+
+    subgraph tf["Toolforge webservice container"]
+        direction TB
+        next["Next.js 16 · :8000<br/>server components + client islands"]
+        api["Go API · :8081<br/>chi router · JWT sessions"]
+        subgraph bg["Background services (same Go process)"]
+            direction TB
+            live["livecount<br/>keeps word counts current"]
+            queue["talk-page worker<br/>1 edit / 3 s"]
+        end
+        next -- "/api, /auth (proxy)<br/>SSR fetches" --> api
+        api --- bg
+    end
+
+    db[("MariaDB · ToolsDB<br/>SQLite in local dev")]
+    meta["Meta-Wiki<br/>OAuth 2.0"]
+    wikis["Wikimedia wikis<br/>Action API"]
+    stream["EventStreams<br/>recentchange"]
+
+    user --> next
+    api --> db
+    bg --> db
+    api -- sign-in --> meta
+    api -- "page info, parse,<br/>user rights" --> wikis
+    queue -- "talk-page edits<br/>as the user" --> wikis
+    stream -- SSE --> live
+    live -- "re-parse edited<br/>article" --> wikis
 ```
 
-```
-backend/                Go API (chi router), port 8080 by default
-  cmd/server            entry point; all routes are registered in main.go
-  internal/handlers     HTTP endpoints (handlers.go holds most of them)
-  internal/mwclient     MediaWiki Action API and OAuth 2.0 client
-  internal/wikitext     word counter (htmlcount.go) and reference counter
-  internal/livecount    recent-changes watcher that keeps word counts current
-  internal/worker       talk-page queue, 1 edit per 3 seconds
-  internal/balancer     scarcity-first jury assignment
-  internal/database     SQLite (local) and MariaDB (Toolforge) schemas
-frontend/               Next.js 16 + React 19 + Tailwind CSS v4
-  src/app               pages (server components fetch data, *Client.tsx are interactive)
-  src/i18n              en.json, bn.json, qqq.json and other languages
-  src/lib/api.ts        browser API client; server-api.ts for server rendering
+### Request path
+
+- **Pages** are Next.js server components. They fetch from the Go API over
+  `INTERNAL_API_URL` with `no-store`, render HTML, and hand the data to a
+  `*Client.tsx` component as initial state, so pages arrive filled in.
+- **Interactions** (submitting, reviewing, settings) go from the browser to
+  `/api/*`. Next.js proxies them to the Go API, and React Query keeps the
+  screen in sync.
+- **Sessions** are an HTTP-only `feather_token` cookie holding a signed JWT.
+  `auth.Middleware` reads it on every request; per-contest rights (organizer,
+  jury) are checked in the handler against the database.
+
+### What happens when an article is submitted
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Go API
+    participant W as Wiki (Action API)
+    participant D as Database
+    participant Q as Talk-page worker
+
+    B->>A: POST /api/contests/{code}/submit
+    A->>W: page info, first and latest revision
+    A->>W: action=parse of the latest revision
+    A->>A: run each contest rule on its own<br/>(creator, dates, words, bytes, refs, duplicates, limit)
+    A->>D: store accepted articles, assign juries
+    A->>D: queue talk-page job
+    A-->>B: accepted titles + reason for each rejection
+    Q->>W: prepend contest template to Talk: page (≤ 1 edit / 3 s)
 ```
 
-The frontend proxies `/api/*` and `/auth/*` to `localhost:8081`
-(`frontend/next.config.ts`). In production `start-toolforge.sh` runs the
-compiled backend on 8081 and Next.js on 8000 in one container.
+### Components
+
+| Package | Responsibility |
+|---|---|
+| `cmd/server` | Wiring: config, database, router, middleware, background services, graceful shutdown |
+| `internal/handlers` | HTTP endpoints: contests, submissions, review, juries, stats, chat, admin |
+| `internal/auth` | JWT session middleware and claims |
+| `internal/mwclient` | MediaWiki Action API and OAuth 2.0 client: page metadata, rendered HTML, rights, edits |
+| `internal/wikitext` | Word counter on rendered HTML and reference counter on wikitext |
+| `internal/livecount` | Follows EventStreams, recounts tracked articles after edits, follows page moves |
+| `internal/worker` | Persistent talk-page queue: rate limit, token refresh, retries, auth holds |
+| `internal/balancer` | Scarcity-first assignment of articles to juries |
+| `internal/database` | Connection, SQLite and MariaDB schemas, additive migrations |
+| `internal/datagen` | Data-generation counter that invalidates cached aggregates |
+| `internal/moderator` | Chat moderation: word list, optional external moderation API |
+| `cmd/migrate-mysql` | One-off copy of a SQLite database into MariaDB, verified row by row |
+
+### Design decisions
+
+- **One API owns the data.** The frontend has no database access and no
+  Wikimedia credentials; every rule and permission is enforced in Go.
+- **Built for 50,000+ entries per contest.** Lists use keyset pagination on
+  composite indexes, never `OFFSET`; large tables are virtualised in the
+  browser.
+- **Aggregates are cached, writes invalidate them.** Stats, standings and jury
+  stats are computed once per data generation; any write under `/api`, and
+  every live recount, bumps the generation.
+- **Wikimedia-friendly by construction.** All talk-page edits go through one
+  queue at most one edit every 3 seconds, made from the account of the user
+  who caused them. Counts read the wiki's own rendered page.
+- **Portable SQL, no CGO.** The same queries run on SQLite (pure Go,
+  `modernc.org/sqlite`) and MariaDB, so local development needs no database
+  server and the binary cross-compiles from any OS.
+- **Single static binary in production.** Toolforge runs the committed Linux
+  build; `start-toolforge.sh` starts it beside `next start`.
+
+### Repository layout
+
+```
+backend/
+  cmd/server/          API entry point and route table
+  cmd/migrate-mysql/   SQLite → MariaDB migration
+  internal/            packages listed above
+  feather-server-*     Linux binaries run by Toolforge
+frontend/
+  src/app/             routes (page.tsx server components, *Client.tsx interactive)
+  src/components/      UI primitives and feature components
+  src/i18n/            en.json, bn.json, qqq.json and translatewiki languages
+  src/lib/             api.ts (browser), server-api.ts (SSR)
+scripts/backup/        hourly MariaDB backup job
+start-toolforge.sh     container entry point
+```
 
 ## Running locally
 

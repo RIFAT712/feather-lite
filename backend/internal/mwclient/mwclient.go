@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -197,10 +199,10 @@ func ExchangeCodeForToken(cfg *config.Config, code string) (string, string, erro
 // failure. Such a token will never work again.
 var ErrRefreshTokenRejected = errors.New("refresh token rejected")
 
-// ErrCaptchaRequired: the wiki asked for a CAPTCHA (typically when a newer
-// account creates a page). Retrying never helps; the editor must gain
-// the skipcaptcha right there (autoconfirmed/confirmed) first.
-var ErrCaptchaRequired = errors.New("mediawiki asked for a CAPTCHA: the editing account is too new on this wiki to create talk pages without one (it needs autoconfirmed or confirmed rights there)")
+// ErrCaptchaRequired: the wiki asked for a CAPTCHA, which Feather cannot
+// answer. Retrying never helps. Normally the editor lacks the skipcaptcha
+// right on that wiki (autoconfirmed/confirmed grant it).
+var ErrCaptchaRequired = errors.New("mediawiki asked for a CAPTCHA, which Feather cannot answer")
 
 func RefreshAccessToken(cfg *config.Config, refreshToken string) (string, string, error) {
 	if strings.TrimSpace(refreshToken) == "" {
@@ -506,6 +508,7 @@ type mwQueryResponse struct {
 			Touched   string         `json:"touched"`
 			PageProps map[string]any `json:"pageprops"`
 			Revisions []struct {
+				RevID     int64  `json:"revid"`
 				User      string `json:"user"`
 				Timestamp string `json:"timestamp"`
 				Slots     struct {
@@ -571,7 +574,8 @@ func isDisambigData(title string, pageProps map[string]any) bool {
 // FetchPageInfo queries a single page's first revision (original creator and
 // creation date) and cleans its wikitext.
 func FetchPageInfo(wikiURL string, title string) (*PageInfo, error) {
-	return fetchPageRevision(wikiURL, title, "newer")
+	info, _, err := fetchPageRevision(wikiURL, title, "newer")
+	return info, err
 }
 
 // disambigTemplate matches a transclusion of a whole disambiguation template
@@ -582,13 +586,15 @@ var disambigTemplate = regexp.MustCompile(`(?i)\{\{\s*(?:[^{}|:]+:\s*)?(?:disamb
 
 // fetchPageRevision reads one revision of title: the first (rvdir "newer") or
 // the latest ("older"). An HTTP or API error (maxlag, ratelimited, readonly,
-// 5xx) is returned as an error, never reported as a missing page.
-func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, error) {
+// 5xx) is returned as an error, never reported as a missing page. It also
+// returns the revision id (0 when the page has no revision). Word counts come
+// from the rendered page, see FetchLatestPageMetrics.
+func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, int64, error) {
 	apiEndpoint := strings.TrimRight(wikiURL, "/") + "/w/api.php"
 	params := url.Values{}
 	params.Set("action", "query")
 	params.Set("prop", "info|revisions|pageprops")
-	params.Set("rvprop", "user|timestamp|size|content")
+	params.Set("rvprop", "ids|user|timestamp|size|content")
 	params.Set("rvslots", "main")
 	params.Set("rvlimit", "1")
 	params.Set("rvdir", rvdir)
@@ -598,38 +604,38 @@ func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, error) {
 
 	req, err := http.NewRequest("GET", fmt.Sprintf("%s?%s", apiEndpoint, params.Encode()), nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("mediawiki query failed: %w", err)
+		return nil, 0, fmt.Errorf("mediawiki query failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("mediawiki query returned HTTP %d", resp.StatusCode)
+		return nil, 0, fmt.Errorf("mediawiki query returned HTTP %d", resp.StatusCode)
 	}
 
 	var result mwQueryResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode mediawiki response: %w", err)
+		return nil, 0, fmt.Errorf("failed to decode mediawiki response: %w", err)
 	}
 	if result.Error.Code != "" {
-		return nil, fmt.Errorf("mediawiki error %s: %s", result.Error.Code, result.Error.Info)
+		return nil, 0, fmt.Errorf("mediawiki error %s: %s", result.Error.Code, result.Error.Info)
 	}
 
 	if len(result.Query.Pages) == 0 || result.Query.Pages[0].Missing {
 		return &PageInfo{
 			Title:  title,
 			Exists: false,
-		}, nil
+		}, 0, nil
 	}
 
 	page := result.Query.Pages[0]
 	user := ""
 	var revTime time.Time
-	wordCount := 0
+	var revID int64
 	refCount := 0
 	isRedirect := isRedirectField(page.Redirect)
 	isDisambig := isDisambigData(page.Title, page.PageProps)
@@ -638,8 +644,8 @@ func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, error) {
 		rev := page.Revisions[0]
 		user = rev.User
 		revTime, _ = time.Parse(time.RFC3339, rev.Timestamp)
+		revID = rev.RevID
 		rawText := rev.Slots.Main.Content
-		wordCount = wikitext.CountWords(rawText)
 		refCount = wikitext.CountRefs(rawText)
 
 		trimmed := strings.TrimSpace(rawText)
@@ -663,9 +669,8 @@ func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, error) {
 		Creator:      user,
 		CreationDate: revTime,
 		ByteSize:     page.Length,
-		WordCount:    wordCount,
 		RefCount:     refCount,
-	}, nil
+	}, revID, nil
 }
 
 // RedirectTargets resolves up to 50 titles in one request. The result maps
@@ -734,7 +739,58 @@ func FetchLatestPageMetrics(wikiURL string, title string) (*PageInfo, error) {
 	if strings.TrimSpace(wikiURL) == "" {
 		wikiURL = "https://bn.wikipedia.org"
 	}
-	return fetchPageRevision(wikiURL, title, "older")
+	info, revID, err := fetchPageRevision(wikiURL, title, "older")
+	if err != nil || !info.Exists || revID == 0 {
+		return info, err
+	}
+	if info.WordCount, err = fetchRenderedWordCount(wikiURL, revID); err != nil {
+		return nil, err
+	}
+	return info, nil
+}
+
+// fetchRenderedWordCount counts the words of one revision from its rendered
+// HTML (action=parse), so templates, references and banners are already
+// resolved. A failed request is an error: there is no fallback count.
+func fetchRenderedWordCount(wikiURL string, revID int64) (int, error) {
+	params := url.Values{}
+	params.Set("action", "parse")
+	params.Set("oldid", strconv.FormatInt(revID, 10))
+	params.Set("prop", "text")
+	params.Set("disableeditsection", "1")
+	params.Set("disabletoc", "1")
+	params.Set("disablelimitreport", "1")
+	params.Set("format", "json")
+	params.Set("formatversion", "2")
+	req, err := http.NewRequest("GET", strings.TrimRight(wikiURL, "/")+"/w/api.php?"+params.Encode(), nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return 0, fmt.Errorf("mediawiki parse failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("mediawiki parse returned HTTP %d", resp.StatusCode)
+	}
+	var result struct {
+		Parse struct {
+			Text string `json:"text"`
+		} `json:"parse"`
+		Error struct {
+			Code string `json:"code"`
+			Info string `json:"info"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return 0, fmt.Errorf("failed to decode mediawiki parse response: %w", err)
+	}
+	if result.Error.Code != "" {
+		return 0, fmt.Errorf("mediawiki error %s: %s", result.Error.Code, result.Error.Info)
+	}
+	return wikitext.CountRenderedWords(result.Parse.Text), nil
 }
 
 // FetchPagesBatch validates multiple titles in parallel using a controlled worker pool.
@@ -1381,6 +1437,8 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	form.Set("summary", summary)
 	form.Set("token", csrfToken)
 	form.Set("bot", "1")
+	// Refuse instead of editing logged out if the wiki does not accept the token.
+	form.Set("assert", "user")
 	form.Set("format", "json")
 	form.Set("formatversion", "2")
 
@@ -1429,7 +1487,10 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	if e := editRes.Edit; e.Result != "Success" {
 		switch {
 		case len(e.Captcha) > 0:
-			return ErrCaptchaRequired
+			// Say who the wiki takes the token for, and what it sent, so the
+			// monitor shows whether it is the account or a logged-out request.
+			return fmt.Errorf("%w (wiki sees the token as %s; wiki reply: %.200s)",
+				ErrCaptchaRequired, tokenIdentity(apiURL, oauthToken), e.Captcha)
 		case e.SpamBlacklist != "":
 			return fmt.Errorf("mediawiki edit failed: blocked by the spam blacklist (%s)", e.SpamBlacklist)
 		case e.Code != "" || e.Info != "":
@@ -1439,6 +1500,41 @@ func PrependTemplatesToTalkPage(wikiURL, talkTitle, templatesBlock, summary, oau
 	}
 
 	return nil
+}
+
+// tokenIdentity says who the wiki whose api.php is apiURL takes the token
+// for, and whether that account has skipcaptcha there.
+func tokenIdentity(apiURL, oauthToken string) string {
+	req, err := http.NewRequest("GET", apiURL+"?action=query&meta=userinfo&uiprop=rights&format=json&formatversion=2", nil)
+	if err != nil {
+		return "unknown"
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	if setBearer(req, oauthToken) != nil {
+		return "unknown"
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "unknown"
+	}
+	defer resp.Body.Close()
+	var res struct {
+		Query struct {
+			UserInfo struct {
+				Name   string   `json:"name"`
+				Anon   bool     `json:"anon"`
+				Rights []string `json:"rights"`
+			} `json:"userinfo"`
+		} `json:"query"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&res) != nil {
+		return "unknown"
+	}
+	u := res.Query.UserInfo
+	if u.Anon {
+		return "logged out (" + u.Name + ")"
+	}
+	return fmt.Sprintf("%s, skipcaptcha=%v", u.Name, slices.Contains(u.Rights, "skipcaptcha"))
 }
 
 // MissingTemplates returns the template lines of templatesBlock (one

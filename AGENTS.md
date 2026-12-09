@@ -33,7 +33,7 @@ Welcome to **Feather** (`feather-lite`). This document outlines the system archi
 │   │   ├── models/                # Domain models, DTOs, and KeysetPaginationResult
 │   │   ├── mwclient/              # Real MediaWiki Action API & OAuth 2.0 client
 │   │   ├── livecount/             # EventStreams watcher: keeps word/byte counts current
-│   │   ├── wikitext/              # Wikitext cleaner and Unicode word count engine
+│   │   ├── wikitext/              # Word counter (rendered HTML) and reference counter
 │   │   └── worker/                # Throttled talk-page queue worker (1 edit / 3s)
 │   ├── go.mod                     # Go module definitions
 │   └── go.sum
@@ -190,10 +190,10 @@ All agents modifying code in this repository must uphold the following rules:
 * **Real MediaWiki API Integration:**
   * Use real MediaWiki Action API endpoints (`action=query&prop=info|revisions`, `action=parse`, `action=compare`).
   * Never introduce fake mocked responses into production paths.
-* **Accurate Unicode Bengali Counting:**
-  * Wikitext must be stripped of templates, refs, comments, and opaque blocks before counting words (`internal/wikitext/wikitext.go`).
-  * Unicode Bengali punctuation (`।`, `॥`, etc.) and multi-script boundaries must be preserved.
-  * Refs: remove self-closing `<ref ... />` first, and only then paired `<ref ...>...</ref>` (`\b` after `ref`; `<references>` blocks handled separately). A paired pattern like `<ref.*?>.*?</ref>` starts at a self-closing ref and deletes all prose up to the next `</ref>` (fixed 2 Dec 2026: 377 instead of 955 words on bnwiki "যুবসমাজ ও প্রতিবন্ধিতা").
+* **Word counting** (since 8 Dec 2026; rules in README "How words are counted", design in `docs/superpowers/specs/2026-12-08-word-count-design.md`): `wikitext.CountRenderedWords` counts the words a writer wrote in the wiki's language, from the rendered HTML of the counted revision (`mwclient.FetchLatestPageMetrics` → `action=parse&oldid=`). Never count words on raw wikitext again: templates (`{{Episode list}}`, infoboxes, banners) can only be classified after rendering.
+  * Counted: paragraphs, headings, lists, tables, infobox values, captions. Not counted: references, banners, navboxes, hatnotes, TOC, infobox labels/headers, digit-only words, Latin-only words on a non-Latin page. Han/Kana/Thai/Lao/Khmer/Myanmar/Tibetan count one word per letter.
+  * A failed `action=parse` is an error, never a fallback count. References are still counted on the wikitext (`wikitext.CountRefs`).
+  * `backend/internal/wikitext/testdata` holds three real bnwiki pages with their expected counts; a rule change that moves them needs a reason in the commit.
 
 ### D. Jury Load Balancing & Review Workflow
 * **1:1 Feather Review Console (`/contests/[code]/review`):**
@@ -330,7 +330,8 @@ All agents modifying code in this repository must uphold the following rules:
 
 ### M. Talk Page Queue Invariants (`internal/worker`)
 * **Jobs are queued at submission time.** `SubmitArticles` must select `add_talk_template` and `talk_template_name` from the contest; when either was missing, no submission ever queued a job. The organizer's "Enqueue missing" button (`POST /contests/{code}/talk-queue/enqueue-all`) backfills older articles.
-* **Whose account edits:** `talk_page_jobs.requested_by_id` is the user who caused the job: the participant for their own submission, or the organizer who submitted on someone's behalf, pressed "Enqueue missing" or retried an auth-failed job. Jobs with `requested_by_id IS NULL` (from before the column existed) use the submitter. Never fall back to the contest creator's or any other user's token. `$USER` / `$SUBMITTER` in templates always mean the submitter.
+* **Whose account edits:** `talk_page_jobs.requested_by_id` is the user who caused the job: the participant for their own submission, or the organizer who submitted on someone's behalf, pressed "Enqueue missing" or retried an auth-failed job. Jobs with `requested_by_id IS NULL` (from before the column existed) use the submitter. Never fall back to the contest creator's, the platform owner's or any other user's token: the edit would look as if that person submitted the article (owner fallback rejected 6 Dec 2026). `$USER` / `$SUBMITTER` in templates always mean the submitter.
+* **CAPTCHA / rate limits:** edits send `assert=user`, so a token the wiki does not accept is refused instead of editing logged out. A CAPTCHA reply fails the job at once (`mwclient.ErrCaptchaRequired`; the error names who the wiki took the token for). A `ratelimited` reply uses no attempt and holds all of that editor's queued jobs for 90 s.
 * **Expired sessions:** an expired token is refreshed with the refresh token. If Wikimedia rejects the refresh token itself (`mwclient.ErrRefreshTokenRejected`), it is cleared so the monitor shows "log in again". A job whose editor cannot authenticate is held (`maxAuthHolds = 3`, 300s apart) and then marked `failed`. Its error must start with `Wikimedia OAuth session expired`: startup recovery and the monitor UI match on that prefix.
 * **No stranded jobs:** only the worker goroutine sets `processing`, and it re-queues any leftover `processing` job at the start of each run. All job status writes go through `setJobStatus` (checked and retried). Never ignore an UPDATE error in the worker.
 * **Talk title:** always `worker.TalkPageTitle(title)` (`Talk:` + title, even when the title contains a colon).

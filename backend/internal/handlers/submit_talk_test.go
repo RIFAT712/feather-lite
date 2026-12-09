@@ -31,9 +31,13 @@ func newSubmitFixture(t *testing.T) *submitFixture {
 	t.Helper()
 	wiki := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("action") == "parse" {
+			_, _ = io.WriteString(w, `{"parse":{"text":"<p>one two three four five</p>"}}`)
+			return
+		}
 		title := r.URL.Query().Get("titles")
 		_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":7,"title":`+jsonQuote(title)+`,"length":4000,
-			"revisions":[{"user":"Someone","timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`",
+			"revisions":[{"revid":1,"user":"Someone","timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`",
 			"slots":{"main":{"content":"one two three four five"}}}]}]}}`)
 	}))
 	t.Cleanup(wiki.Close)

@@ -130,6 +130,10 @@ func TestPrependTemplatesUsesPrependTextAndSkipsPresent(t *testing.T) {
 	if edit.Get("title") != "Talk:X" || edit.Get("token") != `tok+\` {
 		t.Errorf("edit title/token = %q/%q", edit.Get("title"), edit.Get("token"))
 	}
+	// Without assert=user a token the wiki rejects would edit logged out (as the Toolforge IP).
+	if edit.Get("assert") != "user" {
+		t.Errorf("assert = %q, want user", edit.Get("assert"))
+	}
 }
 
 func TestPrependTemplatesNoEditWhenAllPresent(t *testing.T) {
@@ -201,6 +205,10 @@ func TestPrependTemplatesFollowsTalkRedirect(t *testing.T) {
 // look nonexistent: it is left out of the result and an error is returned.
 func TestFetchPagesBatchReportsWikiErrors(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("action") == "parse" {
+			_, _ = io.WriteString(w, `{"parse":{"text":"<p>One two three.</p>"}}`)
+			return
+		}
 		switch r.URL.Query().Get("titles") {
 		case "Lagged":
 			_, _ = io.WriteString(w, `{"error":{"code":"maxlag","info":"Waiting for a database server: 6 seconds lagged."}}`)
@@ -212,7 +220,7 @@ func TestFetchPagesBatchReportsWikiErrors(t *testing.T) {
 		case "Gone":
 			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"Gone","missing":true}]}}`)
 		default:
-			_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":1,"title":"Fine","length":20,"revisions":[{"user":"U","timestamp":"2026-12-01T00:00:00Z","slots":{"main":{"content":"One two three."}}}]}]}}`)
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":1,"title":"Fine","length":20,"revisions":[{"revid":5,"user":"U","timestamp":"2026-12-01T00:00:00Z","slots":{"main":{"content":"One two three."}}}]}]}}`)
 		}
 	}))
 	defer srv.Close()

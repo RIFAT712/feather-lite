@@ -15,6 +15,9 @@ const fNotoSerifBn = Noto_Serif_Bengali({ subsets: ["bengali"], variable: "--f-n
 const fSourceSans = Source_Sans_3({ subsets: ["latin"], variable: "--f-source-sans", display: "swap", preload: false });
 const fHind = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "500", "600", "700"], variable: "--f-hind", display: "swap", preload: false });
 const fontVars = [fLiterata, fNotoSans, fNotoSansBn, fNotoSerifBn, fSourceSans, fHind].map((f) => f.variable).join(" ");
+import { getServerMe } from "@/lib/server-api";
+import { getServerLocale, getServerMessages } from "@/i18n/server";
+import { getLocaleDirection } from "@/i18n/rtl";
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://feather.toolforge.org";
 
@@ -168,13 +171,17 @@ const jsonLd = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getServerLocale();
+  const [messages, me] = await Promise.all([getServerMessages(locale), getServerMe()]);
+  // Without its messages the client renders English, so the HTML must too.
+  const lang = messages || locale === "en" ? locale : "en";
   return (
-    <html lang="en" className={`h-full antialiased ${fontVars}`} suppressHydrationWarning>
+    <html lang={lang} dir={getLocaleDirection(lang)} className={`h-full antialiased ${fontVars}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -207,8 +214,8 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <Providers>
-          <Navbar />
+        <Providers initialLocale={lang} initialMessages={messages}>
+          <Navbar initialMe={me} />
           <main className="flex-1">{children}</main>
           <Footer />
         </Providers>

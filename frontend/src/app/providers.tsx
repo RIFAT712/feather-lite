@@ -6,7 +6,15 @@ import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { I18nProvider } from "@/i18n/I18nContext";
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+export default function Providers({
+  children,
+  initialLocale,
+  initialMessages,
+}: {
+  children: React.ReactNode;
+  initialLocale: string;
+  initialMessages: Record<string, string> | null;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -27,7 +35,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       disableTransitionOnChange
     >
       <QueryClientProvider client={queryClient}>
-        <I18nProvider>
+        <I18nProvider initialLocale={initialLocale} initialMessages={initialMessages}>
           {children}
           <Toaster position="top-right" richColors />
         </I18nProvider>

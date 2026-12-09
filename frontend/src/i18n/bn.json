@@ -1117,5 +1117,14 @@
     "feather-profile-filter-reviews": "মূল্যায়ন খুঁজুন...",
     "feather-profile-no-reviews-match": "এই খোঁজের সঙ্গে মেলে এমন কোনো মূল্যায়ন নেই।",
     "feather-profile-count-submissions": "$1টি জমা",
-    "feather-profile-no-submissions-match": "এই খোঁজের সঙ্গে মেলে এমন কোনো জমা নেই।"
+    "feather-profile-no-submissions-match": "এই খোঁজের সঙ্গে মেলে এমন কোনো জমা নেই।",
+    "feather-appearance": "চেহারা",
+    "feather-nav-account-label": "$1, অ্যাকাউন্ট মেনু",
+    "feather-nav-landmark": "প্রধান",
+    "feather-nav-logout-failed": "লগ আউট করা যায়নি। আবার চেষ্টা করুন।",
+    "feather-nav-menu": "মেনু",
+    "feather-nav-pending-count": "অনুমোদনের অপেক্ষায় $1টি প্রতিযোগিতা",
+    "feather-nav-profile": "আপনার প্রোফাইল",
+    "feather-nav-search": "প্রতিযোগিতা খুঁজুন",
+    "feather-skip-to-content": "মূল বিষয়বস্তুতে যান"
 }

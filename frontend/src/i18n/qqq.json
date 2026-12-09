@@ -1117,5 +1117,14 @@
     "feather-profile-filter-reviews": "Placeholder of the evaluation filter box.",
     "feather-profile-no-reviews-match": "Shown when the evaluation filter matches nothing.",
     "feather-profile-count-submissions": "Count of submissions shown. $1 is the number.",
-    "feather-profile-no-submissions-match": "Shown when the submission filter matches nothing."
+    "feather-profile-no-submissions-match": "Shown when the submission filter matches nothing.",
+    "feather-appearance": "Tooltip and accessible name of the navbar button that opens the appearance menu (colour palette and light/dark mode).",
+    "feather-nav-account-label": "Accessible name of the button with the signed-in user's name that opens the menu with profile and log out. It must start with the name shown on the button.\n\nParameters:\n* $1 - the user's Wikimedia username",
+    "feather-nav-landmark": "Accessible name of the site's main navigation bar, read by screen readers (\"Main navigation\").",
+    "feather-nav-logout-failed": "Error toast shown when logging out fails.",
+    "feather-nav-menu": "Accessible name of the button that opens the navigation menu on small screens.",
+    "feather-nav-pending-count": "Screen-reader text for the red number next to the Admin link in the navigation bar.\n\nParameters:\n* $1 - number of contests awaiting approval",
+    "feather-nav-profile": "Tooltip on the signed-in user's name in the top bar; the link opens their profile.",
+    "feather-nav-search": "Placeholder and accessible name of the contest search box in the top bar. Results open on the home page.",
+    "feather-skip-to-content": "Link at the very top of every page, visible only when focused with the keyboard, that jumps past the navigation bar to the page content."
 }

@@ -461,18 +461,28 @@ func (w *Watcher) refresh(tg target) error {
 	if info == nil || !info.Exists {
 		return nil // deleted: keep the last known counts
 	}
+	var changed []int64
 	for i, contestID := range tg.contestIDs {
 		if end := tg.ends[i]; !end.IsZero() && time.Now().After(end) {
 			continue // ended since the last reindex: counts are frozen
 		}
-		if _, err := w.db.Exec(`
+		// Only rows whose counts differ, so a recount that changes nothing
+		// leaves cached statistics alone.
+		res, err := w.db.Exec(`
 			UPDATE articles
 			SET byte_count = ?, word_count = ?
 			WHERE contest_id = ? AND title = ? AND status != 'validation_failed'
-		`, info.ByteSize, info.WordCount, contestID, tg.title); err != nil {
+			  AND (byte_count IS NULL OR word_count IS NULL OR byte_count != ? OR word_count != ?)
+		`, info.ByteSize, info.WordCount, contestID, tg.title, info.ByteSize, info.WordCount)
+		if err != nil {
 			return err
 		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			changed = append(changed, contestID)
+		}
 	}
-	datagen.Bump() // cached statistics/standings must pick up the new counts
+	if len(changed) > 0 {
+		datagen.BumpContests(changed...) // cached statistics/standings of these contests must pick up the new counts
+	}
 	return nil
 }

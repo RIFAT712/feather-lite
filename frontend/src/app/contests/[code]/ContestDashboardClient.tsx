@@ -1939,7 +1939,7 @@ export default function ContestDashboardClient({
                 className={`h-full rounded-full transition-all duration-500 ${
                   countdownInfo.isEnded
                     ? "bg-muted-foreground"
-                    : "bg-gradient-to-r from-blue-500 via-primary to-emerald-500"
+                    : "bg-primary"
                 }`}
                 style={{ width: `${countdownInfo.percent}%` }}
               />

@@ -11,10 +11,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const decodedUsername = decodeURIComponent(username);
 
   return {
-    title: `${decodedUsername} — User Profile — Feather`,
+    title: `${decodedUsername} — User Profile`,
     description: `Global contributions, contest participation, and judging activity for ${decodedUsername} on Feather.`,
+    alternates: { canonical: `/users/${encodeURIComponent(decodedUsername)}` },
     openGraph: {
-      title: `${decodedUsername} — User Profile — Feather`,
+      title: `${decodedUsername} — User Profile`,
       description: `Global contest participation and judging activity for ${decodedUsername}.`,
     },
   };

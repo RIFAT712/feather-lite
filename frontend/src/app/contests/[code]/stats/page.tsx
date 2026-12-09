@@ -16,14 +16,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!contest) {
     return {
-      title: "Statistics — Feather",
+      title: "Statistics",
       description: "Submission trends, daily activity, and judging progression for Wikimedia article contests.",
     };
   }
 
   return {
-    title: `Statistics — ${contest.name} · Feather`,
+    title: `Statistics — ${contest.name}`,
     description: `Real-time submission curves, evaluation metrics, and daily trends for ${contest.name}.`,
+    alternates: { canonical: `/contests/${encodeURIComponent(code)}/stats` },
     openGraph: {
       title: `Statistics — ${contest.name}`,
       description: `Submission trends and judging progression for ${contest.name}.`,

@@ -13,14 +13,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!contest) {
     return {
-      title: "Jury Hub — Feather",
+      title: "Jury Hub",
       description: "Jury statistics and review progress for Wikimedia article contests.",
     };
   }
 
   return {
-    title: `${contest.name} — Jury Hub — Feather`,
+    title: `${contest.name} — Jury Hub`,
     description: `Jury statistics, review workload, and progress monitoring for ${contest.name}.`,
+    robots: { index: false, follow: false },
     openGraph: {
       title: `${contest.name} — Jury Hub`,
       description: `Monitor judging progress and review queues for ${contest.name}.`,

@@ -33,7 +33,7 @@ Welcome to **Feather** (`feather-lite`). This document outlines the system archi
 │   │   ├── models/                # Domain models, DTOs, and KeysetPaginationResult
 │   │   ├── mwclient/              # Real MediaWiki Action API & OAuth 2.0 client
 │   │   ├── livecount/             # EventStreams watcher: keeps word/byte counts current
-│   │   ├── wikitext/              # Wikitext cleaner and Unicode word count engine
+│   │   ├── wikitext/              # Word counter (rendered HTML) and reference counter
 │   │   └── worker/                # Throttled talk-page queue worker (1 edit / 3s)
 │   ├── go.mod                     # Go module definitions
 │   └── go.sum
@@ -190,11 +190,10 @@ All agents modifying code in this repository must uphold the following rules:
 * **Real MediaWiki API Integration:**
   * Use real MediaWiki Action API endpoints (`action=query&prop=info|revisions`, `action=parse`, `action=compare`).
   * Never introduce fake mocked responses into production paths.
-* **Word counting is a 1:1 port of ztools** (since 8 Dec 2026): `wikitext.CountWords` reproduces `count_bn_words` in `core/processor.py` of `https://github.com/RIFAT712/ztools-2.0` step for step, so Feather and ztools give the same count for the same revision (verified on 20 bnwiki articles). Do not change a step on one side only.
-  * That means: template names are removed but parameter values are counted, `[[A|B]]` counts A and B, and on Bengali text only tokens with a Bengali character and no Latin letter count.
-  * Known ztools quirk, kept for parity: `<ref.*?>.*?</ref>` runs from a self-closing `<ref name=x/>` to the next `</ref>` and drops the prose between (bnwiki "যুবসমাজ ও প্রতিবন্ধিতা" counts 377).
-  * Text that is not mostly Bengali (other wikis) counts any token with a letter or digit, because the ztools rule would count 0 there.
-  * Python's `\d`/`\s` are Unicode, Go's are ASCII: the port uses `\p{Nd}` and a Unicode space class.
+* **Word counting** (since 8 Dec 2026; rules in README "How words are counted", design in `docs/superpowers/specs/2026-12-08-word-count-design.md`): `wikitext.CountRenderedWords` counts the words a writer wrote in the wiki's language, from the rendered HTML of the counted revision (`mwclient.FetchLatestPageMetrics` → `action=parse&oldid=`). Never count words on raw wikitext again: templates (`{{Episode list}}`, infoboxes, banners) can only be classified after rendering.
+  * Counted: paragraphs, headings, lists, tables, infobox values, captions. Not counted: references, banners, navboxes, hatnotes, TOC, infobox labels/headers, digit-only words, Latin-only words on a non-Latin page. Han/Kana/Thai/Lao/Khmer/Myanmar/Tibetan count one word per letter.
+  * A failed `action=parse` is an error, never a fallback count. References are still counted on the wikitext (`wikitext.CountRefs`).
+  * `backend/internal/wikitext/testdata` holds three real bnwiki pages with their expected counts; a rule change that moves them needs a reason in the commit.
 
 ### D. Jury Load Balancing & Review Workflow
 * **1:1 Feather Review Console (`/contests/[code]/review`):**

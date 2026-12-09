@@ -43,12 +43,14 @@ import {
 interface HomeClientProps {
   initialContests?: Contest[];
   initialOverview?: PlatformOverview | null;
+  /** ?q= from the URL (navbar search); searches every status. */
+  initialQuery?: string;
 }
 
-export default function HomeClient({ initialContests, initialOverview }: HomeClientProps) {
+export default function HomeClient({ initialContests, initialOverview, initialQuery = "" }: HomeClientProps) {
   const { t, n, locale, isRtl, formatDate } = useI18n();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"active" | "all" | "ended">("active");
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [statusFilter, setStatusFilter] = useState<"active" | "all" | "ended">(initialQuery ? "all" : "active");
   const [typeFilter, setTypeFilter] = useState<"all" | "campaigns" | "single">("all");
   const [selectedProject, setSelectedProject] = useState<string>("all");
   const [selectedLanguage, setSelectedLanguage] = useState<string>("all");

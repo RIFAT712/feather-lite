@@ -1117,5 +1117,14 @@
     "feather-profile-filter-reviews": "Filter evaluations...",
     "feather-profile-no-reviews-match": "No evaluations matching your filter.",
     "feather-profile-count-submissions": "$1 {{PLURAL:$1|submission|submissions}}",
-    "feather-profile-no-submissions-match": "No submissions matching your filter."
+    "feather-profile-no-submissions-match": "No submissions matching your filter.",
+    "feather-appearance": "Appearance",
+    "feather-nav-account-label": "$1, account menu",
+    "feather-nav-landmark": "Main",
+    "feather-nav-logout-failed": "Could not log out. Please try again.",
+    "feather-nav-menu": "Menu",
+    "feather-nav-pending-count": "{{PLURAL:$1|$1 contest awaiting approval|$1 contests awaiting approval}}",
+    "feather-nav-profile": "Your profile",
+    "feather-nav-search": "Search contests",
+    "feather-skip-to-content": "Skip to main content"
 }

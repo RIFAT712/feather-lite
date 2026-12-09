@@ -1,37 +1,81 @@
+<div align="center">
+
 # Feather
 
-Feather runs article-writing contests on Wikimedia wikis: participants submit
-the articles they wrote, juries review them, and the leaderboard ranks
-participants by accepted articles or words. It works on Bengali Wikipedia and
-any other Wikimedia wiki, including multi-community campaigns where each
-language edition runs its own contest.
+**Article-writing contests for Wikimedia wikis: submit, judge, rank.**
 
-- **Live:** https://feather.toolforge.org (Wikimedia Toolforge, tool `feather`)
-- **Source:** https://github.com/RIFAT712/feather-lite
-- **Licence:** GPL-3.0-or-later
+[![Live on Toolforge](https://img.shields.io/badge/live-feather.toolforge.org-36c?logo=wikimedia-commons&logoColor=white)](https://feather.toolforge.org)
+[![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](backend/go.mod)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000?logo=next.js)](frontend/package.json)
+[![Translated on translatewiki.net](https://img.shields.io/badge/i18n-translatewiki.net-0063bf)](https://translatewiki.net)
 
-## What it does
+[Live site](https://feather.toolforge.org) · [How words are counted](#how-words-are-counted) · [Run it locally](#running-locally) · [Maintainer guide](AGENTS.md)
 
-- **Submission checks.** When an article is submitted, Feather asks the wiki
-  whether it exists, whether it is a redirect or a disambiguation page, who
-  created it and when, and how many words, bytes and references it has. Each
-  rule (creator, creation window, minimum words/bytes/references, duplicates,
-  per-user limit) is checked on its own, and the reason for every rejection
-  is shown.
-- **Jury review.** A review console with the article preview, wikitext,
-  keyboard shortcuts, bulk actions and undo. Articles are spread across juries
-  by a scarcity-first balancer, and by default nobody reviews their own
-  article.
+</div>
+
+---
+
+Feather is the contest platform used on Bengali Wikipedia and other Wikimedia
+wikis. Participants submit the articles they wrote, juries review them, and
+the leaderboard ranks participants by accepted articles or by words. A
+multi-community campaign lets each language edition run its own contest under
+one umbrella.
+
+It is built as a successor to Wikimedia Fountain and is designed for contests
+with tens of thousands of entries: keyset pagination everywhere, virtualised
+tables, and a review console that keeps up with a jury working from the
+keyboard.
+
+## Contents
+
+- [Features](#features)
+- [How words are counted](#how-words-are-counted)
+- [Architecture](#architecture)
+- [Running locally](#running-locally)
+- [Configuration](#configuration)
+- [Tests](#tests)
+- [Deployment](#deployment)
+- [Contributing and translations](#contributing-and-translations)
+- [Licence](#licence)
+
+## Features
+
+**For participants**
+
+- **Checked submissions.** Feather asks the wiki whether each article exists,
+  is a redirect or a disambiguation page, who created it and when, and how many
+  words, bytes and references it has. Every rule (creator, creation window,
+  minimum words/bytes/references, duplicates, per-user limit) is checked on its
+  own, and the reason for each rejection is shown.
 - **Live word counts.** Feather follows Wikimedia's recent-changes stream and
-  recounts an article shortly after every edit while its contest runs.
-  Counts freeze when the contest ends.
-- **Talk-page templates.** Optional contest templates are added to each
-  article's talk page from the editor's own account, at most one edit every
-  3 seconds.
-- **Statistics.** Daily submissions and judgments, participant standings,
-  jury performance.
-- **Translations.** All interface text comes from `frontend/src/i18n/*.json`
-  and is translated on translatewiki.net.
+  recounts an article about 20 seconds after each edit while the contest runs.
+  Moved pages are followed; counts freeze when the contest ends.
+
+**For juries**
+
+- **Review console.** Article preview, raw wikitext, diffs, keyboard shortcuts
+  (`A` accept, `R` reject, `S` skip, `U` undo, …), bulk actions and an undo
+  toast, on desktop and mobile.
+- **Fair assignment.** A scarcity-first balancer spreads articles across
+  juries, and nobody reviews their own article unless the contest allows it.
+
+**For organizers**
+
+- **Talk-page templates.** Contest templates are added to each article's talk
+  page from the editor's own account, at most one edit every 3 seconds, with a
+  queue monitor to retry or backfill.
+- **Statistics.** Daily submissions and judgments, cumulative growth,
+  participant standings and jury performance.
+- **Campaigns.** One umbrella campaign with a contest per community, each with
+  its own rules, juries and leaderboard.
+
+**For everyone**
+
+- **Wikimedia sign-in** with OAuth 2.0; global and local admin rights are
+  recognised automatically.
+- **Every language.** All interface text lives in `frontend/src/i18n/*.json`
+  and is translated by volunteers on translatewiki.net.
 
 ## How words are counted
 
@@ -135,6 +179,16 @@ Byte size is the page length MediaWiki reports.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    U[Browser] --> N[Next.js 16<br/>server + client components]
+    N -- "/api, /auth" --> G[Go API<br/>chi router]
+    G --> DB[(MariaDB on ToolsDB<br/>SQLite locally)]
+    G -- "Action API, OAuth 2.0" --> W[Wikimedia wikis]
+    S[EventStreams<br/>recent changes] --> L[livecount] --> DB
+    Q[talk-page worker<br/>1 edit / 3 s] --> W
+```
+
 ```
 backend/                Go API (chi router), port 8080 by default
   cmd/server            entry point; all routes are registered in main.go
@@ -160,7 +214,7 @@ compiled backend on 8081 and Next.js on 8000 in one container.
 Requirements: Go (see `backend/go.mod`), Node.js and pnpm.
 
 ```powershell
-# Backend on 8081, so the Next.js proxy finds it. SQLite file feather.db by default.
+# Backend on 8081, so the Next.js proxy finds it. Uses the SQLite file feather.db by default.
 cd backend
 $env:PORT="8081"; go run ./cmd/server
 
@@ -172,13 +226,23 @@ pnpm dev
 
 Without Wikimedia OAuth credentials, sign in locally with
 `http://localhost:3000/auth/dev-login?username=YourName&role=owner` (roles:
-`owner`, `admin`, `participant`). Dev login works only on localhost; see
-`AGENTS.md` §5.F.
+`owner`, `admin`, `participant`). Dev login is only enabled on localhost; see
+[AGENTS.md §5.F](AGENTS.md).
 
-Main settings (environment variables or `backend/.env`): `PORT`,
-`DATABASE_URL`, `DB_TYPE` (`mysql` for MariaDB), `WIKIMEDIA_CLIENT_ID`,
-`WIKIMEDIA_CLIENT_SECRET`, `OAUTH_CALLBACK_URL`, `OWNER_USERNAME`,
-`SESSION_SECRET`, `FRONTEND_URL`.
+## Configuration
+
+Set these as environment variables or in `backend/.env`.
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | API port (default `8080`; use `8081` behind the Next.js dev server) |
+| `DATABASE_URL` | SQLite file path (local default `feather.db`) |
+| `DB_TYPE` | `mysql` to use MariaDB instead of SQLite |
+| `WIKIMEDIA_CLIENT_ID`, `WIKIMEDIA_CLIENT_SECRET` | OAuth 2.0 consumer on Meta-Wiki |
+| `OAUTH_CALLBACK_URL` | OAuth redirect URL |
+| `OWNER_USERNAME` | Wikimedia username of the platform owner |
+| `SESSION_SECRET` | Key that signs session tokens |
+| `FRONTEND_URL` | Public URL of the frontend |
 
 ## Tests
 
@@ -191,13 +255,27 @@ cd frontend
 node node_modules/typescript/bin/tsc --noEmit --incremental false -p tsconfig.json
 ```
 
+The word counter is tested against real bnwiki pages in
+`backend/internal/wikitext/testdata`.
+
 ## Deployment
 
-Feather is deployed on Toolforge from the `main` branch. Toolforge runs the
-committed Linux binaries `backend/feather-server-amd64` and
-`backend/feather-server-linux`, so rebuild and commit both after every backend
-change. The build, backup and restart steps, the database rules and the
-architecture invariants are in [AGENTS.md](AGENTS.md).
+Feather runs on [Wikimedia Toolforge](https://toolforge.org) (tool `feather`)
+and is deployed from the `main` branch. Toolforge runs the committed Linux
+binaries `backend/feather-server-amd64` and `backend/feather-server-linux`, so
+rebuild and commit both after every backend change. The build, backup and
+restart steps, the database rules and the architecture invariants are in
+[AGENTS.md](AGENTS.md).
+
+## Contributing and translations
+
+- Bug reports and pull requests are welcome on
+  [GitHub](https://github.com/RIFAT712/feather-lite/issues).
+- Read [AGENTS.md](AGENTS.md) before changing code: it lists the rules the
+  codebase depends on (database portability, rate limits, roles, i18n).
+- Interface text is never hard-coded. Add new messages to `en.json`, `bn.json`
+  and `qqq.json` together; other languages are translated on
+  [translatewiki.net](https://translatewiki.net).
 
 ## Licence
 

@@ -40,7 +40,7 @@ export default function ArticleReviewNote({ reviews }: { reviews?: ReviewLike[] 
   return (
     <div className="mt-1 space-y-0.5 text-[11px] leading-snug text-muted-foreground whitespace-normal">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-        <Icon className={`h-3 w-3 shrink-0 ${accepted ? "text-foreground" : "text-muted-foreground"}`} aria-hidden="true" />
+        <Icon className={`h-3 w-3 shrink-0 ${accepted ? "text-success" : "text-destructive"}`} aria-hidden="true" />
         <span className="break-words">
           {t(accepted ? "feather-review-note-accepted" : "feather-review-note-rejected", latest.jury || "—")}
         </span>

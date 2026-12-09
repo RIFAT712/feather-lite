@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Log in — Feather",
+  title: "Log in",
+  robots: { index: false, follow: true },
   description: "Log in with your Wikimedia account to Feather.",
 };
 

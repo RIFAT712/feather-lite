@@ -30,9 +30,6 @@ export const metadata: Metadata = {
   description:
     "Feather is a high-throughput, modern contest management and judging platform built for Wikipedia, Wiktionary, Wikisource, Wikimedia Commons, and sister wikis. Organize multi-wiki edit-a-thons, track real-time rankings, automate talk-page notifications, and streamline jury evaluations.",
   applicationName: "Feather",
-  authors: [
-    { name: "Wikimedia Community & Developers", url: "https://meta.wikimedia.org" },
-  ],
   generator: "Next.js",
   keywords: [
     "Feather",
@@ -56,25 +53,15 @@ export const metadata: Metadata = {
     "Wiki Ranking",
   ],
   referrer: "origin-when-cross-origin",
-  creator: "Wikimedia Contributors",
-  publisher: "Wikimedia Community",
   formatDetection: {
     email: false,
     address: false,
     telephone: false,
   },
-  alternates: {
-    canonical: "/",
-    languages: {
-      "en-US": "/?lang=en",
-      "bn-BD": "/?lang=bn",
-    },
-  },
   openGraph: {
     title: "Feather – Wikimedia Article Contest & Judging Platform",
     description:
       "High-throughput contest management and jury review platform for Wikipedia and sister Wikimedia projects. Built for community organizers, juries, and participants.",
-    url: siteUrl,
     siteName: "Feather",
     images: [
       {
@@ -93,8 +80,6 @@ export const metadata: Metadata = {
     title: "Feather – Wikimedia Article Contest & Judging Platform",
     description:
       "Ultra-fast contest management and jury evaluation platform for Wikipedia and Wikimedia communities.",
-    site: "@Wikimedia",
-    creator: "@Wikimedia",
     images: ["/opengraph-image"],
   },
   robots: {
@@ -146,27 +131,14 @@ const jsonLd = {
         "@type": "Offer",
         price: "0",
         priceCurrency: "USD",
-      },
-      author: {
-        "@type": "Organization",
-        name: "Wikimedia Community",
-        url: "https://www.wikimedia.org",
-      },
+      }
     },
     {
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
       url: siteUrl,
       name: "Feather",
-      description: "Wikimedia Article Contest Management & Judging Platform",
-      potentialAction: {
-        "@type": "SearchAction",
-        target: {
-          "@type": "EntryPoint",
-          urlTemplate: `${siteUrl}/?search={search_term_string}`,
-        },
-        "query-input": "required name=search_term_string",
-      },
+      description: "Wikimedia Article Contest Management & Judging Platform"
     },
   ],
 };

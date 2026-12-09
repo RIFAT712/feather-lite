@@ -16,14 +16,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!contest) {
     return {
-      title: "Review Queue — Feather",
+      title: "Review Queue",
       description: "Evaluate article contest submissions.",
     };
   }
 
   return {
-    title: `${contest.name} — Review Queue — Feather`,
+    title: `${contest.name} — Review Queue`,
     description: `Evaluate submissions and review entries for ${contest.name}.`,
+    robots: { index: false, follow: false },
     openGraph: {
       title: `${contest.name} — Review Queue`,
       description: `Live review console for ${contest.name}.`,

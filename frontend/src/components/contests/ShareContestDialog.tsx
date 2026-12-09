@@ -183,7 +183,7 @@ export default function ShareContestDialog({
                   feather.toolforge.org
                 </div>
                 <div className="font-bold text-foreground text-xs sm:text-sm line-clamp-1">
-                  {contest.name} — Feather
+                  {contest.name} | Feather
                 </div>
                 <div className="text-[11px] text-muted-foreground line-clamp-1">
                   {contest.description || "Wikimedia Article Contest Dashboard"}

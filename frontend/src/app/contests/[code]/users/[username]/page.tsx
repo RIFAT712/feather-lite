@@ -17,8 +17,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const contestName = contest?.name || code;
 
   return {
-    title: `${decodedUsername} — ${contestName} — Feather`,
+    title: `${decodedUsername} — ${contestName}`,
     description: `Submissions, review activity, and contributions by ${decodedUsername} in ${contestName}.`,
+    alternates: { canonical: `/contests/${encodeURIComponent(code)}/users/${encodeURIComponent(decodedUsername)}` },
     openGraph: {
       title: `${decodedUsername} — ${contestName}`,
       description: `Contributions by ${decodedUsername} in ${contestName}.`,

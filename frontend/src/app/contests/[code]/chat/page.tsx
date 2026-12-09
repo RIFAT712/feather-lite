@@ -16,14 +16,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!contest) {
     return {
-      title: "Community Chat — Feather",
+      title: "Community Chat",
       description: "Live community chat and discussion on Feather.",
     };
   }
 
   return {
-    title: `Community Chat — ${contest.name} — Feather`,
+    title: `Community Chat — ${contest.name}`,
     description: `Live community chat and discussion lounge for ${contest.name}.`,
+    robots: { index: false, follow: false },
     openGraph: {
       title: `Community Chat — ${contest.name}`,
       description: `Live community chat and discussion lounge for ${contest.name}.`,

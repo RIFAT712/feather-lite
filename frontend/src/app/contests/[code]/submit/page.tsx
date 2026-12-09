@@ -18,14 +18,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!contest) {
     return {
-      title: "Submit Articles — Feather",
+      title: "Submit Articles",
       description: "Submit articles for contest evaluation.",
     };
   }
 
   return {
-    title: `Submit Articles — ${contest.name} — Feather`,
+    title: `Submit Articles — ${contest.name}`,
     description: `Submit created or expanded articles for ${contest.name}.`,
+    robots: { index: false, follow: false },
     openGraph: {
       title: `Submit Articles — ${contest.name}`,
       description: `Submit created or expanded articles for ${contest.name}.`,

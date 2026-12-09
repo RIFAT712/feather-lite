@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { code } = await params;
   const contest = await getServerContest(code);
 
-  const title = contest?.name ? `${contest.name} — Feather` : "Contest — Feather";
+  const title = contest?.name || "Contest";
   const description = contest?.description || `Wiki article contest ${contest?.name || code} on Feather.`;
   const contestPath = `/contests/${encodeURIComponent(code)}`;
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://feather.toolforge.org";

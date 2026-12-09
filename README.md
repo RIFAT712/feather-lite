@@ -154,26 +154,6 @@ a test case: `TestCountRenderedWordsReadmeExample`.
 | `Amber Brown` | 0 | untranslated Latin on a Bengali page |
 | **Total** | **14** | |
 
-### Compared with other tools
-
-Counts on 8 December 2026. Feather's are the test fixtures in
-`backend/internal/wikitext/testdata`.
-
-| Article | ztools | ytools | Feather |
-|---|---|---|---|
-| যুবসমাজ ও প্রতিবন্ধিতা | 377 | 1008 | 942 |
-| পলাতক খণ্ডাংশ | 468 | 518 | 479 |
-| অ্যাম্বার ব্রাউন (টিভি সিরিজ) | 316 | 372 | 328 |
-
-- **ztools** counts the wikitext with regular expressions. Its reference
-  pattern runs from a short `<ref name="x"/>` to the next `</ref>` and drops
-  the text in between, and it counts the field names and values of infoboxes
-  and other templates.
-- **ytools** counts the rendered page, but it keeps the table of contents
-  (headings twice, plus section numbers), glues table cells and list items
-  together, counts Bengali digits as words, ignores English words on
-  Bengali wikis, and on other wikis splits only on spaces.
-
 References are counted separately, on the wikitext (`wikitext.CountRefs`).
 Byte size is the page length MediaWiki reports.
 

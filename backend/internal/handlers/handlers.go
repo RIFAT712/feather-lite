@@ -36,6 +36,18 @@ type Handler struct {
 }
 
 func New(cfg *config.Config, db *database.DB, talkQueue *worker.TalkQueueWorker) *Handler {
+	aggScope = func(code string) ([]int64, error) {
+		var id int64
+		if err := db.QueryRow("SELECT id FROM contests WHERE code = ?", code).Scan(&id); err != nil {
+			return nil, err
+		}
+		_, args, err := db.ContestScope(id)
+		ids := make([]int64, len(args))
+		for i, a := range args {
+			ids[i] = a.(int64)
+		}
+		return ids, err
+	}
 	return &Handler{
 		cfg:       cfg,
 		db:        db,

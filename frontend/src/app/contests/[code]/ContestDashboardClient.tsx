@@ -51,6 +51,7 @@ import { UserTagInput } from "@/components/contests/UserTagInput";
 import TalkTemplateBuilder from "@/components/contests/TalkTemplateBuilder";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
+import ArticleReviewNote from "@/components/contests/ArticleReviewNote";
 import CommunityChatPanel from "@/components/chat/CommunityChatPanel";
 
 function ParticipantArticlesDrawer({
@@ -200,7 +201,7 @@ function ParticipantArticlesDrawer({
           </colgroup>
           <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs">
             <TableRow className="hover:bg-transparent bg-muted/40 border-b border-border/80">
-              <TableHead className="text-xs truncate">{t("feather-contest-col-article")}</TableHead>
+              <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>
               <TableHead className="text-center text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
               {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
               {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
@@ -220,22 +221,24 @@ function ParticipantArticlesDrawer({
               return (
                 <TableRow
                   key={art.id}
-                  className="hover:bg-muted/40 transition-colors h-[44px]"
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  className="hover:bg-muted/40 transition-colors"
                 >
-                  <TableCell className="font-medium text-xs truncate">
+                  <TableCell className="font-medium text-xs whitespace-normal align-top">
                     <a
                       href={`${baseWiki}/wiki/${encodeURIComponent(art.title)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 hover:text-primary hover:underline text-foreground max-w-full truncate"
-                      title={art.title}
+                      className="hover:text-primary hover:underline text-foreground break-words"
                     >
-                      <span className="truncate">{art.title}</span>
-                      <ExternalLink className="h-2.5 w-2.5 opacity-40 shrink-0" />
+                      {art.title}
+                      <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                     </a>
                     {art.validation_error && (
-                      <div className="text-[10px] text-destructive truncate mt-0.5" title={art.validation_error}>{art.validation_error}</div>
+                      <div className="text-[10px] text-destructive break-words mt-0.5">{art.validation_error}</div>
                     )}
+                    <ArticleReviewNote reviews={art.reviews} />
                   </TableCell>
                   <TableCell className="text-center whitespace-nowrap">
                     <Badge
@@ -2788,8 +2791,8 @@ export default function ContestDashboardClient({
                       </colgroup>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
-                          <TableHead className="text-xs truncate">{t("feather-contest-col-article")}</TableHead>
-                          <TableHead className="text-xs truncate">{t("feather-contest-col-submitter")}</TableHead>
+                          <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>
+                          <TableHead className="text-xs">{t("feather-contest-col-submitter")}</TableHead>
                           <TableHead className="text-center text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
                           {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
                           {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
@@ -2800,7 +2803,7 @@ export default function ContestDashboardClient({
                       <TableBody>
                         {filteredArticles.map((art) => (
                           <TableRow key={art.id} className="transition-colors hover:bg-muted/40">
-                            <TableCell className="font-medium text-foreground text-xs sm:text-sm">
+                            <TableCell className="font-medium text-foreground text-xs sm:text-sm whitespace-normal align-top">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <a
                                   href={`${contest.wiki_url || "https://bn.wiktionary.org"}/wiki/${encodeURIComponent(
@@ -2820,10 +2823,11 @@ export default function ContestDashboardClient({
                                   </span>
                                 )}
                               </div>
+                              <ArticleReviewNote reviews={art.reviews} />
                             </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">
+                            <TableCell className="text-xs text-muted-foreground whitespace-normal align-top">
                               <span className="inline-flex items-center gap-1.5 flex-wrap">
-                                <span>{art.submitter_username}</span>
+                                <span className="break-words">{art.submitter_username}</span>
                                 <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                               </span>
                             </TableCell>
@@ -2946,15 +2950,16 @@ export default function ContestDashboardClient({
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="font-semibold text-xs text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 leading-snug"
+                              className="font-semibold text-xs text-foreground hover:text-primary hover:underline leading-snug break-words"
                             >
-                              <span className="truncate">{art.title}</span>
-                              <ExternalLink className="h-2.5 w-2.5 opacity-40 shrink-0" />
+                              {art.title}
+                              <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                             </a>
                             <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span>{t("feather-contest-by-user", art.submitter_username)}</span>
+                              <span className="break-words">{t("feather-contest-by-user", art.submitter_username)}</span>
                               <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                             </div>
+                            <ArticleReviewNote reviews={art.reviews} />
                           </div>
 
                           <Badge

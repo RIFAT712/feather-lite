@@ -11,8 +11,11 @@ const badgeVariants = cva(
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+        // Monochrome: rejected/failed statuses and alert counts are an outlined
+        // badge, so they differ from the filled pending/accepted ones without red.
+        // (Destructive *buttons* keep the red --destructive token.)
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "border-foreground/50 bg-transparent text-foreground focus-visible:ring-ring/50 [a]:hover:bg-muted",
         success: "bg-success/12 text-success dark:bg-success/18",
         warning: "bg-warning/14 text-warning dark:bg-warning/18",
         info: "bg-info/12 text-info dark:bg-info/18",

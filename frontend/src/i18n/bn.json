@@ -1161,5 +1161,7 @@
     "feather-stats-chart-heatmap-less": "কম",
     "feather-stats-chart-heatmap-more": "বেশি",
     "feather-stats-chart-day": "দিন",
-    "feather-stats-chart-table": "সারণি হিসেবে দেখুন"
+    "feather-stats-chart-table": "সারণি হিসেবে দেখুন",
+    "feather-review-note-accepted": "$1 গ্রহণ করেছেন",
+    "feather-review-note-rejected": "$1 বাতিল করেছেন"
 }

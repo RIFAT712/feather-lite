@@ -1161,5 +1161,7 @@
     "feather-stats-chart-heatmap-less": "Fewer",
     "feather-stats-chart-heatmap-more": "More",
     "feather-stats-chart-day": "Day",
-    "feather-stats-chart-table": "Show as table"
+    "feather-stats-chart-table": "Show as table",
+    "feather-review-note-accepted": "Accepted by $1",
+    "feather-review-note-rejected": "Rejected by $1"
 }

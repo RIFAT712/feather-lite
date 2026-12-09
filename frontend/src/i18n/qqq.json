@@ -1161,5 +1161,7 @@
     "feather-stats-chart-heatmap-less": "Left end of the colour scale legend under the submission time grid.",
     "feather-stats-chart-heatmap-more": "Right end of the colour scale legend under the submission time grid.",
     "feather-stats-chart-day": "Column header for the weekday in the submission time table view.",
-    "feather-stats-chart-table": "Toggle under a chart that shows the chart's numbers as a table."
+    "feather-stats-chart-table": "Toggle under a chart that shows the chart's numbers as a table.",
+    "feather-review-note-accepted": "Shown under an article in submission lists: the latest jury decision was to accept it.\n\nParameters:\n* $1 - username of the jury member",
+    "feather-review-note-rejected": "Shown under an article in submission lists: the latest jury decision was to reject it.\n\nParameters:\n* $1 - username of the jury member"
 }

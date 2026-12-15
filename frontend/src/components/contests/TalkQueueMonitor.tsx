@@ -87,7 +87,7 @@ export default function TalkQueueMonitor({
     jobs.some((j) => j.attempts > 0 || (j.error && j.error.length > 0));
 
   return (
-    <Card className="border-border/80 bg-card/60 shadow-xs">
+    <Card className="border-border/70 bg-card/60 shadow-sm">
       <CardHeader className="pb-3 border-b border-border/50">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
@@ -151,9 +151,9 @@ export default function TalkQueueMonitor({
 
         {/* OAuth Session Warning Banner if credentials expired */}
         {isAuthInvalid && (
-          <div className="mt-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+          <div className="mt-3 p-3 rounded-lg border border-warning/40 bg-warning/10 text-warning flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <div className="font-semibold text-foreground">{t("feather-talk-queue-auth-expired-title")}</div>
                 <div className="text-[11px] opacity-90">{t("feather-talk-queue-auth-expired-desc")}</div>
@@ -162,7 +162,7 @@ export default function TalkQueueMonitor({
             <Button
               type="button"
               size="sm"
-              className="h-7 text-xs gap-1.5 shrink-0 bg-amber-600 hover:bg-amber-700 text-white cursor-pointer self-end sm:self-auto"
+              className="h-7 text-xs gap-1.5 shrink-0 bg-warning hover:bg-warning/90 text-warning-foreground cursor-pointer self-end sm:self-auto"
               onClick={() => {
                 window.location.href = `${AUTH_BASE}/login`;
               }}
@@ -179,17 +179,17 @@ export default function TalkQueueMonitor({
             <span className="text-[11px] font-medium text-muted-foreground">
               {t("feather-talk-queue-stat-queued")}
             </span>
-            <Badge variant="secondary" className="font-mono text-xs">
+            <Badge variant="secondary" className="tabular-nums text-xs">
               {n(counts.queued)}
             </Badge>
           </div>
 
           <div className="p-2.5 rounded-lg border border-border/70 bg-card flex items-center justify-between">
             <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-              {counts.processing > 0 && <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-ping" />}
+              {counts.processing > 0 && <span className="h-1.5 w-1.5 rounded-full bg-info animate-ping" />}
               {t("feather-talk-queue-stat-processing")}
             </span>
-            <Badge variant="outline" className="font-mono text-xs text-blue-600 dark:text-blue-400 border-blue-500/30">
+            <Badge variant="outline" className="tabular-nums text-xs text-info border-info/30">
               {n(counts.processing)}
             </Badge>
           </div>
@@ -198,7 +198,7 @@ export default function TalkQueueMonitor({
             <span className="text-[11px] font-medium text-muted-foreground">
               {t("feather-talk-queue-stat-done")}
             </span>
-            <Badge variant="outline" className="font-mono text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+            <Badge variant="outline" className="tabular-nums text-xs text-success border-success/30">
               {n(counts.done)}
             </Badge>
           </div>
@@ -207,7 +207,7 @@ export default function TalkQueueMonitor({
             <span className="text-[11px] font-medium text-muted-foreground">
               {t("feather-talk-queue-stat-failed")}
             </span>
-            <Badge variant={counts.failed > 0 ? "destructive" : "secondary"} className="font-mono text-xs">
+            <Badge variant={counts.failed > 0 ? "destructive" : "secondary"} className="tabular-nums text-xs">
               {n(counts.failed)}
             </Badge>
           </div>
@@ -255,13 +255,13 @@ export default function TalkQueueMonitor({
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     {/* Status Icon */}
                     {job.status === "done" && (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
                     )}
                     {job.status === "processing" && (
-                      <Loader2 className="h-3.5 w-3.5 text-blue-500 animate-spin shrink-0" />
+                      <Loader2 className="h-3.5 w-3.5 text-info animate-spin shrink-0" />
                     )}
                     {job.status === "queued" && (
-                      <Clock className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                      <Clock className="h-3.5 w-3.5 text-warning shrink-0" />
                     )}
                     {job.status === "failed" && (
                       <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
@@ -272,7 +272,7 @@ export default function TalkQueueMonitor({
                       href={talkUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono font-medium text-foreground hover:text-primary truncate flex items-center gap-1 group"
+                      className="tabular-nums font-medium text-foreground hover:text-primary truncate flex items-center gap-1 group"
                     >
                       <span className="truncate">{talkTitle}</span>
                       <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
@@ -288,7 +288,7 @@ export default function TalkQueueMonitor({
                   {/* Attempts & Status Badge */}
                   <div className="flex items-center gap-2 shrink-0">
                     {job.attempts > 0 && (
-                      <span className="text-[10px] font-mono text-muted-foreground">
+                      <span className="text-[10px] tabular-nums text-muted-foreground">
                         {n(job.attempts)} {t("feather-talk-queue-attempts")}
                       </span>
                     )}
@@ -302,7 +302,7 @@ export default function TalkQueueMonitor({
                           : "secondary"
                       }
                       className={`text-[10px] capitalize px-1.5 py-0 font-medium ${
-                        job.status === "done" ? "text-emerald-600 dark:text-emerald-400 border-emerald-500/30" : ""
+                        job.status === "done" ? "text-success dark:text-success border-success/30" : ""
                       }`}
                     >
                       {job.status}

@@ -73,7 +73,7 @@ export default function CustomCreationTimelinePanel({
 
         {!disabled && (
           <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-border/30">
-            <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mr-1">
+            <span className="text-xs text-muted-foreground font-medium mr-1">
               Quick:
             </span>
             <Button

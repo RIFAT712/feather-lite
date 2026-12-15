@@ -198,7 +198,7 @@ export default function AdminAnalyticsCharts({ contests }: AdminAnalyticsChartsP
       <Card className="border border-border/80 shadow-2xs overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/20">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-sky-500" />
+            <Globe className="h-4 w-4 text-info" />
             <div>
               <CardTitle className="text-sm font-bold text-foreground">
                 {t("feather-admin-chart-wikis-title")}

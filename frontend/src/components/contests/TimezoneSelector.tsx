@@ -181,7 +181,7 @@ export default function TimezoneSelector({
           {activeOffset && (
             <Badge
               variant="secondary"
-              className="text-[10px] font-mono px-1.5 py-0 h-4 border border-border/80 shrink-0 font-semibold text-muted-foreground"
+              className="text-[10px] tabular-nums px-1.5 py-0 h-4 border border-border/80 shrink-0 font-semibold text-muted-foreground"
               suppressHydrationWarning
             >
               {activeOffset}
@@ -247,7 +247,7 @@ export default function TimezoneSelector({
                         {item.offset && (
                           <Badge
                             variant="outline"
-                            className="text-[9px] font-mono px-1 py-0 h-3.5 border-border shrink-0"
+                            className="text-[9px] tabular-nums px-1 py-0 h-3.5 border-border shrink-0"
                           >
                             {item.offset}
                           </Badge>
@@ -276,7 +276,7 @@ export default function TimezoneSelector({
             <span className="text-[11px] text-muted-foreground/80 flex items-center gap-1">
               <Globe className="h-3 w-3" /> 400+ IANA global timezones
             </span>
-            <span className="text-[11px] font-mono">{activeOffset || "GMT"}</span>
+            <span className="text-[11px] tabular-nums">{activeOffset || "GMT"}</span>
           </div>
         </div>
       )}

@@ -223,7 +223,7 @@ export default function CommunityChatPanel({
   const cannotPost = !currentUsername || isUserMuted || isUserBanned || (myStatus && !myStatus.can_chat);
 
   return (
-    <Card className="border border-border/80 shadow-xs bg-card overflow-hidden">
+    <Card className="border border-border/70 shadow-sm bg-card overflow-hidden">
       {/* Header with Channel Switcher and Security Actions */}
       <CardHeader className="p-3.5 sm:p-4 border-b border-border/60 bg-muted/20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -252,7 +252,7 @@ export default function CommunityChatPanel({
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Layers className="h-3.5 w-3.5 text-amber-500" />
+                <Layers className="h-3.5 w-3.5 text-warning" />
                 <span>{t("feather-chat-tab-campaign")}</span>
               </button>
             )}
@@ -310,8 +310,8 @@ export default function CommunityChatPanel({
         )}
 
         {isUserMuted && !isUserBanned && (
-          <div className="p-3 bg-amber-500/10 border-b border-amber-500/30 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-200">
-            <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+          <div className="p-3 bg-warning/10 border-b border-warning/30 flex items-center gap-2.5 text-xs text-warning dark:text-warning">
+            <Clock className="h-4 w-4 shrink-0 text-warning" />
             <span className="font-medium">
               {t(
                 "feather-chat-timed-out-banner",
@@ -396,7 +396,7 @@ export default function CommunityChatPanel({
                       <UserBadge username={msg.username} role={msg.user_role as any} contestRoles={contestRoles} />
 
                       {msg.is_campaign_chat && (
-                        <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-500/30 text-amber-600">
+                        <Badge variant="outline" className="text-[9px] px-1 py-0 border-warning/30 text-warning">
                           {t("feather-chat-badge-campaign")}
                         </Badge>
                       )}
@@ -427,14 +427,14 @@ export default function CommunityChatPanel({
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               onClick={() => openModerationModal(msg.username, "warn")}
-                              className="gap-1.5 cursor-pointer text-amber-600 dark:text-amber-400"
+                              className="gap-1.5 cursor-pointer text-warning dark:text-warning"
                             >
                               <AlertTriangle className="h-3.5 w-3.5" />
                               <span>{t("feather-chat-mod-action-warn")}</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => openModerationModal(msg.username, "timeout")}
-                              className="gap-1.5 cursor-pointer text-orange-600 dark:text-orange-400"
+                              className="gap-1.5 cursor-pointer text-warning dark:text-warning"
                             >
                               <Clock className="h-3.5 w-3.5" />
                               <span>{t("feather-chat-mod-action-timeout")}</span>
@@ -518,7 +518,7 @@ export default function CommunityChatPanel({
                   <Info className="h-2.5 w-2.5 shrink-0" />
                   <span>{t("feather-chat-rules-hint")}</span>
                 </span>
-                <span className="shrink-0 ml-2 font-mono">{n(messageText.length)}/{n(1000)}</span>
+                <span className="shrink-0 ml-2 tabular-nums">{n(messageText.length)}/{n(1000)}</span>
               </div>
             </form>
           )}
@@ -658,7 +658,7 @@ export default function CommunityChatPanel({
                             ? "secondary"
                             : "outline"
                         }
-                        className="text-[10px] uppercase font-mono px-1.5 py-0"
+                        className="text-[10px] uppercase tabular-nums px-1.5 py-0"
                       >
                         {t(`feather-chat-mod-act-${log.action}`)}
                       </Badge>
@@ -691,7 +691,7 @@ export default function CommunityChatPanel({
                       }}
                       className="h-7 px-2 text-[11px] gap-1 shrink-0 cursor-pointer"
                     >
-                      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                      <CheckCircle2 className="h-3 w-3 text-success" />
                       <span>{t("feather-chat-mod-lift-btn")}</span>
                     </Button>
                   )}

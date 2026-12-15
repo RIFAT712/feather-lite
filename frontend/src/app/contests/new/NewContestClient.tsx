@@ -503,7 +503,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
         <div>
           <label className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5">
-            <Trophy className="h-4 w-4 text-amber-500" />
+            <Trophy className="h-4 w-4 text-warning" />
             <span>{t("feather-create-ranking-mode")}</span>
             <span className="text-destructive">*</span>
           </label>
@@ -511,7 +511,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
             {t("feather-create-ranking-mode-desc")}
           </p>
         </div>
-        <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto font-mono text-muted-foreground border-border/80">
+        <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto tabular-nums text-muted-foreground border-border/80">
           {rankByWords ? t("feather-create-rank-by-words") : t("feather-create-rank-by-articles")}
         </Badge>
       </div>
@@ -618,8 +618,8 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
       )}
 
       {!isOwner && (
-        <div className="mb-6 p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
-          <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <div className="mb-6 p-4 rounded-lg bg-warning/10 border border-warning/30 flex items-start gap-3 text-xs sm:text-sm text-warning dark:text-warning">
+          <ShieldAlert className="h-5 w-5 text-warning shrink-0 mt-0.5" />
           <div className="leading-relaxed">
             <strong className="font-semibold block mb-0.5">Admin Review Notice:</strong>
             {t("feather-contest-create-pending-notice")}
@@ -632,14 +632,14 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 p-2.5 sm:px-3.5 sm:py-2 rounded-lg bg-muted/40 border border-border/70 text-xs shadow-2xs">
           <div className="flex items-center gap-2 min-w-0">
             <span className="relative flex h-2 w-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
             </span>
             <span className="font-medium text-foreground truncate">
               {t("feather-draft-autosaved")}
             </span>
             {draftLastSaved && (
-              <span className="text-[11px] text-muted-foreground/80 font-mono hidden sm:inline">
+              <span className="text-[11px] text-muted-foreground/80 tabular-nums hidden sm:inline">
                 • {new Date(draftLastSaved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
@@ -783,7 +783,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
 
                 {/* Inline Quick Duration Helpers */}
                 <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/50 w-full sm:w-auto justify-end">
-                  <span className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mr-1">
+                  <span className="text-xs font-medium text-muted-foreground mr-1">
                     Preset:
                   </span>
                   <Button
@@ -854,11 +854,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                   </label>
 
                   {hasMinWords ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                       {minWords} words
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -919,11 +919,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                   </label>
 
                   {hasMinBytes ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                       {t("feather-review-preview-bytes", minBytes)}
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -984,11 +984,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                   </label>
 
                   {hasMinRefs ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                       {minRefs} ref{minRefs > 1 ? "s" : ""}
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -1040,11 +1040,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                   </span>
                 </label>
                 {hasMaxSub ? (
-                  <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                  <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                     {maxSub}
                   </Badge>
                 ) : (
-                  <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                  <span className="text-xs text-muted-foreground font-medium">
                     {t("feather-create-opt-no-limit")}
                   </span>
                 )}
@@ -1108,7 +1108,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                       {t("feather-create-rule-window")}
                     </span>
                     {!createdInWindow && (
-                      <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                      <span className="text-xs text-muted-foreground font-medium">
                         {t("feather-create-opt-no-limit")}
                       </span>
                     )}

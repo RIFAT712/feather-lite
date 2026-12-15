@@ -50,7 +50,7 @@ export default function JuryAnalyticsCharts({ juries }: JuryAnalyticsChartsProps
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {/* Chart 1: Queue Distribution by Judge */}
-      <Card className="border-border/80 shadow-2xs bg-card/60 overflow-hidden">
+      <Card className="border-border/70 shadow-sm bg-card/60 overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />
@@ -113,10 +113,10 @@ export default function JuryAnalyticsCharts({ juries }: JuryAnalyticsChartsProps
       </Card>
 
       {/* Chart 2: Verdict Outcomes by Judge */}
-      <Card className="border-border/80 shadow-2xs bg-card/60 overflow-hidden">
+      <Card className="border-border/70 shadow-sm bg-card/60 overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15">
           <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <Award className="h-4 w-4 text-success dark:text-success" />
             <div>
               <CardTitle className="text-xs sm:text-sm font-semibold">
                 {t("feather-jury-chart-decisions-title")}

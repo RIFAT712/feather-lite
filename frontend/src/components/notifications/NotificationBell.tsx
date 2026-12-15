@@ -132,7 +132,7 @@ export default function NotificationBell() {
     switch (type) {
       case "contest_approved":
         return (
-          <div className="h-7 w-7 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="h-7 w-7 rounded-full bg-success/15 text-success flex items-center justify-center shrink-0">
             <Trophy className="h-4 w-4" />
           </div>
         );
@@ -145,20 +145,20 @@ export default function NotificationBell() {
         );
       case "article_accepted":
         return (
-          <div className="h-7 w-7 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="h-7 w-7 rounded-full bg-success/15 text-success flex items-center justify-center shrink-0">
             <CheckCircle2 className="h-4 w-4" />
           </div>
         );
       case "re_review_requested":
         return (
-          <div className="h-7 w-7 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+          <div className="h-7 w-7 rounded-full bg-warning/15 text-warning flex items-center justify-center shrink-0">
             <RefreshCw className="h-4 w-4" />
           </div>
         );
       case "article_message":
       default:
         return (
-          <div className="h-7 w-7 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+          <div className="h-7 w-7 rounded-full bg-info/15 text-info flex items-center justify-center shrink-0">
             <MessageSquare className="h-4 w-4" />
           </div>
         );
@@ -338,7 +338,7 @@ export default function NotificationBell() {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <span className="text-xs font-medium text-muted-foreground">
                         {renderTypeLabel(item.type)}
                       </span>
                       <span className="text-[10px] text-muted-foreground/75 whitespace-nowrap">

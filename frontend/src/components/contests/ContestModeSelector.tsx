@@ -25,7 +25,7 @@ export default function ContestModeSelector({
 
   return (
     <div className="space-y-2 pt-1">
-      <label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+      <label className="text-xs font-medium text-foreground">
         {t("feather-contest-mode-label")}
       </label>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

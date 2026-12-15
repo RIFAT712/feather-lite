@@ -194,7 +194,7 @@ export default function ArticleDiscussionModal({
                 {article.re_review_requested && (
                   <Badge
                     variant="outline"
-                    className="text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1 h-5"
+                    className="text-[11px] font-semibold bg-warning/15 text-warning border-warning/30 gap-1 h-5"
                   >
                     <RefreshCw className="h-3 w-3" />
                     <span>{t("feather-rereview-badge")}</span>
@@ -212,16 +212,16 @@ export default function ArticleDiscussionModal({
 
         {/* Re-Review Banner / Call-to-Action */}
         {article.status === "rejected" && (
-          <div className="px-4 py-2.5 border-b border-border/70 bg-amber-500/10 text-xs">
+          <div className="px-4 py-2.5 border-b border-border/70 bg-warning/10 text-xs">
             {article.re_review_requested ? (
-              <div className="flex items-start gap-2.5 text-amber-700 dark:text-amber-300">
+              <div className="flex items-start gap-2.5 text-warning dark:text-warning">
                 <RefreshCw className="h-4 w-4 shrink-0 mt-0.5" />
                 <div className="space-y-0.5 min-w-0 flex-1">
                   <p className="font-semibold">
                     {t("feather-rereview-already-requested")}
                   </p>
                   {article.re_review_note && (
-                    <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 italic bg-amber-500/10 p-1.5 rounded">
+                    <p className="text-[11px] text-warning/80 italic bg-warning/10 p-1.5 rounded">
                       &quot;{article.re_review_note}&quot;
                     </p>
                   )}
@@ -232,13 +232,13 @@ export default function ArticleDiscussionModal({
                 {!showReReviewForm ? (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                      <div className="flex items-center gap-1.5 text-warning dark:text-warning">
                         <AlertCircle className="h-4 w-4 shrink-0" />
                         <span className="font-semibold text-xs">
                           {t("feather-rereview-criteria-fixed")}
                         </span>
                       </div>
-                      <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                      <p className="text-[11px] text-warning/80 dark:text-warning/80">
                         {t("feather-rereview-refresh-hint")}
                       </p>
                     </div>
@@ -246,7 +246,7 @@ export default function ArticleDiscussionModal({
                       size="sm"
                       variant="default"
                       onClick={() => setShowReReviewForm(true)}
-                      className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1 shrink-0 cursor-pointer shadow-xs self-start sm:self-auto"
+                      className="h-7 text-xs bg-warning hover:bg-warning/90 text-warning-foreground font-medium gap-1 shrink-0 cursor-pointer shadow-xs self-start sm:self-auto"
                     >
                       <RefreshCw className="h-3 w-3" />
                       <span>{t("feather-rereview-btn")}</span>
@@ -282,7 +282,7 @@ export default function ArticleDiscussionModal({
                         type="submit"
                         size="sm"
                         disabled={reReviewMutation.isPending || !reReviewNote.trim()}
-                        className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium cursor-pointer"
+                        className="h-7 text-xs bg-warning hover:bg-warning/90 text-warning-foreground font-medium cursor-pointer"
                       >
                         {reReviewMutation.isPending ? (
                           <>

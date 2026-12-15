@@ -77,11 +77,11 @@ export default function ContestChatClient({
             </Link>
             <span className="text-border">•</span>
             {contest.wiki_dbname && (
-              <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 uppercase">
+              <Badge variant="outline" className="tabular-nums text-[10px] px-1.5 py-0 uppercase">
                 {contest.wiki_dbname}
               </Badge>
             )}
-            <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
+            <Badge variant="secondary" className="text-xs font-medium px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
               {t("feather-chat-title")}
             </Badge>
           </div>
@@ -106,7 +106,7 @@ export default function ContestChatClient({
             className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
           >
             {copiedLink ? (
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check className="h-3.5 w-3.5 text-success" />
             ) : (
               <Share2 className="h-3.5 w-3.5" />
             )}

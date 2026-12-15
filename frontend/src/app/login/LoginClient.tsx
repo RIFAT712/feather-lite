@@ -59,7 +59,7 @@ export default function LoginClient({ returnTo }: LoginClientProps) {
           <p className="font-heading text-2xl text-foreground max-w-md">{t("feather-subtitle")}</p>
         </div>
       <div className="w-full max-w-[420px] mx-auto">
-        <div className="rounded-2xl border border-border/80 bg-card p-8 sm:p-10 shadow-sm">
+        <div className="rounded-xl border border-border/70 bg-card p-8 sm:p-10 shadow-sm">
           {/* Feather Brand Icon */}
           <div className="flex justify-center mb-6">
             <Link

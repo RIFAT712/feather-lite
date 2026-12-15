@@ -43,7 +43,7 @@ export default function LanguageSwitcher() {
         align={isRtl ? "start" : "end"}
         className="w-48 p-1 rounded-lg shadow-md border bg-popover"
       >
-        <DropdownMenuLabel className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-2 py-1">
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground px-2 py-1">
           {t("feather-nav-language-heading")}
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="my-1" />
@@ -65,7 +65,7 @@ export default function LanguageSwitcher() {
                   >
                     {lang.name}
                   </span>
-                  <span className="text-[10px] font-mono text-muted-foreground bg-muted/70 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] tabular-nums text-muted-foreground bg-muted/70 px-1.5 py-0.5 rounded">
                     {lang.code}
                   </span>
                 </div>

@@ -147,3 +147,18 @@ export function ProgressBar({ value, label, className }: { value: number; label?
     </div>
   );
 }
+
+/** Section title: an icon in a ring, the heading, then a dotted rule to the edge. */
+export function SectionHeading({ id, icon: Icon, title, className }: { id?: string; icon: LucideIcon; title: string; className?: string }) {
+  return (
+    <div className={cn("flex items-center gap-3", className)}>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card text-muted-foreground ring-1 ring-border shadow-xs" aria-hidden="true">
+        <Icon className="size-4" />
+      </span>
+      <h2 id={id} className="text-lg font-semibold tracking-tight text-foreground">
+        {title}
+      </h2>
+      <span className="flex-1 border-t-2 border-dotted border-border" aria-hidden="true" />
+    </div>
+  );
+}

@@ -31,7 +31,7 @@ export default function ErrorBoundary({
             An unexpected error occurred while loading this page. You can try reloading or return to the contest portal.
           </p>
           {error?.digest && (
-            <p className="text-[10px] font-mono text-muted-foreground/70 bg-muted/50 px-2 py-1 rounded inline-block">
+            <p className="text-[10px] tabular-nums text-muted-foreground/70 bg-muted/50 px-2 py-1 rounded inline-block">
               Digest: {error.digest}
             </p>
           )}

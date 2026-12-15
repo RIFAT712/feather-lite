@@ -206,13 +206,13 @@ export default function AdminClient({
   if (userLoading) {
     return (
       <div className="container mx-auto max-w-6xl py-24 px-4 flex flex-col items-center justify-center">
-        <div className="relative flex flex-col items-center justify-center p-8 max-w-sm w-full rounded-2xl bg-card border border-border shadow-xl backdrop-blur-md text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
+        <div className="relative flex flex-col items-center justify-center p-8 max-w-sm w-full rounded-xl bg-card border border-border shadow-xl backdrop-blur-md text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
           <div className="relative flex items-center justify-center">
             <div className="absolute -inset-2 rounded-full bg-primary/20 blur-md animate-pulse" />
             <div className="relative h-14 w-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-inner">
               <ShieldCheck className="h-7 w-7 text-primary animate-pulse" />
             </div>
-            <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-card border-2 border-background flex items-center justify-center shadow-xs">
+            <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-card border-2 border-background flex items-center justify-center shadow-sm">
               <Loader2 className="h-3 w-3 animate-spin text-primary" />
             </div>
           </div>
@@ -253,7 +253,7 @@ export default function AdminClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-lg">
+            <div className="p-2 bg-warning/10 text-warning rounded-lg">
               <ShieldAlert className="h-6 w-6" />
             </div>
             <div>
@@ -300,7 +300,7 @@ export default function AdminClient({
         <Card
           className={`border shadow-2xs transition-colors ${
             overview && overview.pending_contests > 0
-              ? "border-amber-500/50 bg-amber-500/5 dark:bg-amber-500/10"
+              ? "border-warning/50 bg-warning/5 dark:bg-warning/10"
               : "border-border/80"
           }`}
         >
@@ -310,7 +310,7 @@ export default function AdminClient({
               <ShieldAlert
                 className={`h-4 w-4 ${
                   overview && overview.pending_contests > 0
-                    ? "text-amber-500"
+                    ? "text-warning"
                     : "text-muted-foreground/60"
                 }`}
               />
@@ -329,7 +329,7 @@ export default function AdminClient({
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-medium">{t("feather-admin-overview-active")}</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              <CheckCircle2 className="h-4 w-4 text-success" />
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-0">
@@ -361,7 +361,7 @@ export default function AdminClient({
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-medium">{t("feather-admin-overview-articles")}</span>
-              <FileText className="h-4 w-4 text-sky-500" />
+              <FileText className="h-4 w-4 text-info" />
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-0">
@@ -377,7 +377,7 @@ export default function AdminClient({
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-medium">{t("feather-admin-overview-users")}</span>
-              <Users className="h-4 w-4 text-indigo-500" />
+              <Users className="h-4 w-4 text-info" />
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-0">
@@ -397,7 +397,7 @@ export default function AdminClient({
         <div className="flex items-center justify-between border-b pb-2">
           <TabsList>
             <TabsTrigger value="pending" className="gap-2 cursor-pointer">
-              <ShieldAlert className="h-4 w-4 text-amber-500" />
+              <ShieldAlert className="h-4 w-4 text-warning" />
               <span>{t("feather-admin-tab-pending")}</span>
               {pendingContests.length > 0 && (
                 <Badge variant="destructive" className="ml-1 h-4 px-1.5 text-[10px] rounded-full">
@@ -422,7 +422,7 @@ export default function AdminClient({
           {pendingContests.length === 0 ? (
             <Card className="border border-dashed p-8 text-center bg-muted/20">
               <div className="flex flex-col items-center justify-center space-y-2 max-w-md mx-auto">
-                <div className="p-3 bg-emerald-500/10 text-emerald-600 rounded-full">
+                <div className="p-3 bg-success/10 text-success rounded-full">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
                 <h3 className="font-semibold text-base text-foreground">
@@ -440,13 +440,13 @@ export default function AdminClient({
                 return (
                   <Card
                     key={contest.code}
-                    className="border border-amber-500/30 bg-amber-500/[0.02] dark:bg-amber-500/[0.04] shadow-xs hover:border-amber-500/60 transition-all"
+                    className="border border-warning/30 bg-warning/[0.02] dark:bg-warning/[0.04] shadow-xs hover:border-warning/60 transition-all"
                   >
                     <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                       {/* Contest Details */}
                       <div className="space-y-2 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="font-mono text-xs border-amber-500/40 text-amber-600 dark:text-amber-400">
+                          <Badge variant="outline" className="tabular-nums text-xs border-warning/40 text-warning dark:text-warning">
                             {contest.code}
                           </Badge>
                           {contest.is_umbrella && (
@@ -458,7 +458,7 @@ export default function AdminClient({
                           <Badge variant="outline" className="text-xs border-border/80">
                             {contest.wiki_dbname} ({contest.wiki_lang})
                           </Badge>
-                          <Badge variant="destructive" className="text-[10px] uppercase font-bold tracking-wider">
+                          <Badge variant="destructive" className="text-xs font-medium">
                             Pending Review
                           </Badge>
                         </div>
@@ -521,7 +521,7 @@ export default function AdminClient({
                           size="sm"
                           disabled={approveMutation.isPending}
                           onClick={() => approveMutation.mutate(contest.code)}
-                          className="h-9 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs"
+                          className="h-9 gap-1.5 text-xs bg-success hover:bg-success/90 text-success-foreground cursor-pointer shadow-xs"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>{t("feather-admin-approve")}</span>
@@ -596,7 +596,7 @@ export default function AdminClient({
               No contests found matching criteria.
             </Card>
           ) : (
-            <div className="border rounded-lg overflow-hidden bg-card shadow-2xs divide-y divide-border">
+            <div className="border rounded-lg overflow-hidden bg-card shadow-sm divide-y divide-border">
               {filteredContests.map((contest) => (
                 <div
                   key={contest.code}
@@ -604,7 +604,7 @@ export default function AdminClient({
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-muted-foreground">
+                      <span className="tabular-nums text-xs font-bold text-muted-foreground">
                         {contest.code}
                       </span>
                       <Link
@@ -614,7 +614,7 @@ export default function AdminClient({
                         {contest.name}
                       </Link>
                       {contest.status === "active" && (
-                        <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 bg-emerald-500/5">
+                        <Badge variant="outline" className="text-[10px] border-success/40 text-success bg-success/5">
                           Active
                         </Badge>
                       )}
@@ -634,7 +634,7 @@ export default function AdminClient({
                         </Badge>
                       )}
                       {contest.status === "deleted" && (
-                        <Badge variant="outline" className="text-[10px] text-rose-600 dark:text-rose-400 border-rose-500/40 bg-rose-500/10">
+                        <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40 bg-destructive/10">
                           Deleted
                         </Badge>
                       )}
@@ -673,7 +673,7 @@ export default function AdminClient({
                           variant="default"
                           size="sm"
                           onClick={() => approveMutation.mutate(contest.code)}
-                          className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                          className="h-8 text-xs bg-success hover:bg-success/90 text-success-foreground cursor-pointer"
                         >
                           <Check className="h-3 w-3 mr-1" />
                           <span>{t("feather-admin-approve")}</span>
@@ -700,7 +700,7 @@ export default function AdminClient({
                         size="sm"
                         disabled={restoreMutation.isPending}
                         onClick={() => restoreMutation.mutate(contest.code)}
-                        className="h-8 text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer gap-1"
+                        className="h-8 text-xs text-success border-success/30 hover:bg-success/10 cursor-pointer gap-1"
                       >
                         <RotateCcw className="h-3 w-3" />
                         <span>{t("feather-admin-restore")}</span>
@@ -814,7 +814,7 @@ export default function AdminClient({
               <div className="p-3 bg-muted/50 rounded-lg border text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-foreground">{contestToReject.name}</span>
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <Badge variant="outline" className="tabular-nums text-[10px]">
                     {contestToReject.code}
                   </Badge>
                 </div>

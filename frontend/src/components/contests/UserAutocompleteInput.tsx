@@ -181,7 +181,7 @@ export function UserAutocompleteInput({
           ref={dropdownRef}
           className="absolute left-0 right-0 top-full mt-1 z-50 bg-card text-card-foreground border border-border rounded-xl shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
         >
-          <div className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider border-b border-border/60 flex items-center justify-between">
+          <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground border-b border-border/60 flex items-center justify-between">
             <span>Wikimedia Suggestions</span>
             <span>Press Enter to select</span>
           </div>

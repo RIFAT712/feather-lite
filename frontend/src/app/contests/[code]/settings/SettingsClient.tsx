@@ -372,7 +372,7 @@ export default function SettingsClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div>
             <label className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-4 w-4 text-warning" />
               <span>{t("feather-create-ranking-mode")}</span>
               <span className="text-destructive">*</span>
             </label>
@@ -380,7 +380,7 @@ export default function SettingsClient({
               {t("feather-create-ranking-mode-desc")}
             </p>
           </div>
-          <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto font-mono text-muted-foreground border-border/80">
+          <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto tabular-nums text-muted-foreground border-border/80">
             {editRankByWords ? t("feather-create-rank-by-words") : t("feather-create-rank-by-articles")}
           </Badge>
         </div>
@@ -494,7 +494,7 @@ export default function SettingsClient({
                 />
                 <span className="font-medium text-foreground">{pName}</span>
                 {editWikiLang && (
-                  <span className="text-[10px] font-mono text-muted-foreground uppercase">
+                  <span className="text-[10px] tabular-nums text-muted-foreground uppercase">
                     ({editWikiLang})
                   </span>
                 )}
@@ -506,7 +506,7 @@ export default function SettingsClient({
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
         {/* Top Header Card with Quick Save */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl border border-border bg-card shadow-sm">
           <div>
             <div className="flex items-center gap-2.5">
               <div className="p-2 bg-primary/10 rounded-lg text-primary">
@@ -561,7 +561,7 @@ export default function SettingsClient({
         </div>
 
         {!isOrganizer && (
-          <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-3">
+          <div className="p-4 rounded-xl border border-warning/30 bg-warning/10 text-warning text-xs flex items-center gap-3">
             <AlertCircle className="h-5 w-5 shrink-0" />
             <span>You are currently viewing contest settings in read-only mode. Only assigned organizers, juries, or platform administrators can modify settings.</span>
           </div>
@@ -692,7 +692,7 @@ export default function SettingsClient({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-success shrink-0" />
                   <span>{t("feather-contest-settings-status-active")}</span>
                 </button>
                 <button
@@ -705,7 +705,7 @@ export default function SettingsClient({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-warning shrink-0" />
                   <span>{t("feather-contest-settings-status-ended")}</span>
                 </button>
                 <button
@@ -759,7 +759,7 @@ export default function SettingsClient({
               {/* Inline Quick Duration Helpers */}
               {isOrganizer && (
                 <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/50 w-full sm:w-auto justify-end">
-                  <span className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mr-1">
+                  <span className="text-xs font-medium text-muted-foreground mr-1">
                     Preset:
                   </span>
                   <Button
@@ -832,11 +832,11 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinWords ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                       {editMinWords} words
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -901,11 +901,11 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinBytes ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                       {t("feather-review-preview-bytes", Number(editMinBytes) || 0)}
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -970,11 +970,11 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinRefs ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
                       {editMinRefs} ref{Number(editMinRefs) > 1 ? "s" : ""}
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -1287,7 +1287,7 @@ export default function SettingsClient({
         )}
 
         {/* Bottom Form Action Controls */}
-        <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card shadow-sm">
           <div className="text-xs text-muted-foreground">
             All changes take effect immediately across all participants and juries.
           </div>
@@ -1327,13 +1327,13 @@ export default function SettingsClient({
 
       {/* Danger Zone: Delete Contest (Owner or Organizers only) */}
       {(isOwner || isContestOrganizer) && (
-        <div className="rounded-xl border border-destructive/25 dark:border-destructive/35 bg-card overflow-hidden shadow-xs mt-8">
+        <div className="rounded-xl border border-destructive/25 dark:border-destructive/35 bg-card overflow-hidden shadow-sm mt-8">
           <div className="px-4 sm:px-6 py-3 border-b border-destructive/15 bg-destructive/[0.03] dark:bg-destructive/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex items-center justify-center size-6 rounded-md bg-destructive/10 text-destructive ring-1 ring-destructive/20">
                 <AlertTriangle className="size-3.5" />
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-destructive">
+              <span className="text-xs font-medium text-destructive">
                 {t("feather-contest-danger-zone")}
               </span>
             </div>
@@ -1347,7 +1347,7 @@ export default function SettingsClient({
                 <h4 className="text-sm font-semibold text-foreground">
                   {t("feather-admin-delete")}
                 </h4>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-destructive bg-destructive/10 px-1.5 py-0.5 rounded border border-destructive/20">
+                <span className="text-xs font-medium text-destructive bg-destructive/10 px-1.5 py-0.5 rounded border border-destructive/20">
                   {t("feather-contest-danger-permanent")}
                 </span>
               </div>
@@ -1393,7 +1393,7 @@ export default function SettingsClient({
               </div>
               <div className="font-semibold text-foreground flex items-center justify-between">
                 <span>{contest.name}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">({contest.code})</span>
+                <span className="tabular-nums text-[11px] text-muted-foreground">({contest.code})</span>
               </div>
               <div className="flex items-center gap-2 pt-1 border-t border-destructive/15 text-[11px] text-muted-foreground">
                 <span><strong>Wiki:</strong> {contest.wiki_dbname}</span>

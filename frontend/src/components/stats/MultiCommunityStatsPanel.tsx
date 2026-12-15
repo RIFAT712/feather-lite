@@ -58,11 +58,11 @@ export default function MultiCommunityStatsPanel({
     <div className="space-y-6">
       {/* 1. Article Retention Strip */}
       {acceptedCount > 0 && (
-        <Card className="border-border/80 bg-card shadow-2xs">
+        <Card className="border-border/70 bg-card shadow-sm">
           <CardContent className="p-4 sm:p-5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                <ShieldCheck className="h-4 w-4 text-success shrink-0" />
                 <span className="font-semibold text-foreground">
                   {t("feather-stats-retention")} · {n(retentionPercent)}%
                 </span>
@@ -76,12 +76,12 @@ export default function MultiCommunityStatsPanel({
             </div>
             <div className="h-2 w-full rounded-full bg-muted overflow-hidden flex">
               <div
-                className="bg-emerald-500 h-full transition-all"
+                className="bg-success h-full transition-all"
                 style={{ width: `${Math.max(0, Math.min(100, retentionPercent))}%` }}
               />
               {deletedCount > 0 && (
                 <div
-                  className="bg-rose-500 h-full transition-all"
+                  className="bg-destructive h-full transition-all"
                   style={{ width: `${Math.max(0, 100 - retentionPercent)}%` }}
                 />
               )}
@@ -101,7 +101,7 @@ export default function MultiCommunityStatsPanel({
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <Card key={kpi.label} className="border-border/80 bg-card shadow-2xs">
+            <Card key={kpi.label} className="border-border/70 bg-card shadow-sm">
               <CardContent className="p-4 flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-primary shrink-0">
                   <Icon className="h-4 w-4" />
@@ -120,7 +120,7 @@ export default function MultiCommunityStatsPanel({
 
       {/* 3. Submissions by Wiki Bar Breakdown */}
       {sortedCommunities.length > 0 && (
-        <Card className="border-border/80 bg-card shadow-2xs">
+        <Card className="border-border/70 bg-card shadow-sm">
           <CardHeader className="p-4 sm:p-5 pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-sm font-semibold">{t("feather-stats-submissions-by-wiki")}</CardTitle>
             <div className="inline-flex items-center rounded-lg bg-muted p-0.5 text-[11px]">
@@ -163,12 +163,12 @@ export default function MultiCommunityStatsPanel({
                   <div className="col-span-5 sm:col-span-6 h-2 rounded-full bg-muted overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        wikiSort === "accepted" ? "bg-emerald-500" : "bg-primary"
+                        wikiSort === "accepted" ? "bg-success" : "bg-primary"
                       }`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <div className="col-span-2 text-right font-mono tabular-nums text-muted-foreground">
+                  <div className="col-span-2 text-right tabular-nums text-muted-foreground">
                     {n(val)}
                   </div>
                 </div>
@@ -180,10 +180,10 @@ export default function MultiCommunityStatsPanel({
 
       {/* 4. 2-Column Tables: Participants Across All Wikis + By Wiki */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card className="border-border/80 bg-card shadow-2xs overflow-hidden">
+        <Card className="border-border/70 bg-card shadow-sm overflow-hidden">
           <CardHeader className="p-4 border-b border-border/60 flex flex-row items-center justify-between">
             <CardTitle className="text-sm font-semibold">{t("feather-stats-cross-wiki-participants")}</CardTitle>
-            <Badge variant="secondary" className="font-mono text-[11px]">
+            <Badge variant="secondary" className="tabular-nums text-[11px]">
               {n(standings.slice(0, 25).length)}
             </Badge>
           </CardHeader>
@@ -209,16 +209,16 @@ export default function MultiCommunityStatsPanel({
                         {row.username}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                    <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                       {n(row.wikis_contributed?.length || 1)}
                     </TableCell>
-                    <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                    <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                       {n(row.submitted_count)}
                     </TableCell>
-                    <TableCell className="text-xs text-right font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                    <TableCell className="text-xs text-right tabular-nums font-semibold text-success dark:text-success">
                       {n(row.accepted_count)}
                     </TableCell>
-                    <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                    <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                       {n(row.total_words)}
                     </TableCell>
                   </TableRow>
@@ -228,10 +228,10 @@ export default function MultiCommunityStatsPanel({
           </div>
         </Card>
 
-        <Card className="border-border/80 bg-card shadow-2xs overflow-hidden">
+        <Card className="border-border/70 bg-card shadow-sm overflow-hidden">
           <CardHeader className="p-4 border-b border-border/60 flex flex-row items-center justify-between">
             <CardTitle className="text-sm font-semibold">{t("feather-stats-by-wiki")}</CardTitle>
-            <Badge variant="secondary" className="font-mono text-[11px]">
+            <Badge variant="secondary" className="tabular-nums text-[11px]">
               {n(sortedCommunities.length)}
             </Badge>
           </CardHeader>
@@ -253,13 +253,13 @@ export default function MultiCommunityStatsPanel({
                   return (
                     <TableRow key={sub.id}>
                       <TableCell className="text-xs font-medium">{label}</TableCell>
-                      <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                      <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                         {n(sub.total_submitters || 0)}
                       </TableCell>
-                      <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                      <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                         {n(sub.total_articles || 0)}
                       </TableCell>
-                      <TableCell className="text-xs text-right font-mono tabular-nums font-semibold">
+                      <TableCell className="text-xs text-right tabular-nums font-semibold">
                         {n(sub.accepted_articles || 0)}
                       </TableCell>
                     </TableRow>
@@ -272,10 +272,10 @@ export default function MultiCommunityStatsPanel({
       </div>
 
       {/* 5. Participating Communities Breakdown Table */}
-      <Card className="border-border/80 bg-card shadow-2xs overflow-hidden">
+      <Card className="border-border/70 bg-card shadow-sm overflow-hidden">
         <CardHeader className="p-4 border-b border-border/60 flex flex-row items-center justify-between">
           <CardTitle className="text-sm font-semibold">{t("feather-stats-events-breakdown")}</CardTitle>
-          <Badge variant="secondary" className="font-mono text-[11px]">
+          <Badge variant="secondary" className="tabular-nums text-[11px]">
             {n(sortedCommunities.length)}
           </Badge>
         </CardHeader>
@@ -300,24 +300,24 @@ export default function MultiCommunityStatsPanel({
                     </Link>
                   </TableCell>
                   <TableCell className="text-xs">
-                    <Badge variant="outline" className="font-mono text-[10px]">
+                    <Badge variant="outline" className="tabular-nums text-[10px]">
                       {sub.wiki_lang || sub.wiki_dbname}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                  <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                     {n(sub.total_submitters || 0)}
                   </TableCell>
-                  <TableCell className="text-xs text-right font-mono tabular-nums text-muted-foreground">
+                  <TableCell className="text-xs text-right tabular-nums text-muted-foreground">
                     {n(sub.total_articles || 0)}
                   </TableCell>
-                  <TableCell className="text-xs text-right font-mono tabular-nums font-semibold">
+                  <TableCell className="text-xs text-right tabular-nums font-semibold">
                     {n(sub.accepted_articles || 0)}
                   </TableCell>
                   <TableCell className="text-xs text-right">
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          sub.status === "ended" ? "bg-muted-foreground/50" : "bg-emerald-500"
+                          sub.status === "ended" ? "bg-muted-foreground/50" : "bg-success"
                         }`}
                       />
                       {sub.status === "ended"

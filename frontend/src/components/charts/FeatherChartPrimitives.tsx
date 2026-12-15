@@ -83,7 +83,7 @@ export function FeatherChartTooltip({
                 />
                 <span className="truncate">{entry.name}</span>
               </span>
-              <span className="font-mono font-bold tabular-nums text-foreground">
+              <span className="tabular-nums font-bold text-foreground">
                 {formatted}
                 {valueSuffix}
               </span>

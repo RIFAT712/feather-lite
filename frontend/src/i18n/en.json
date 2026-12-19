@@ -383,6 +383,7 @@
     "feather-contest-view-list": "List view",
     "feather-contest-view-grouped": "Grouped by submitter",
     "feather-contest-progress-title": "Judging progress",
+    "feather-contest-description-more": "More about this contest",
     "feather-contest-progress-desc": "$1 of $2 submissions reviewed ($3%)",
     "feather-contest-progress-reviewed": "Reviewed",
     "feather-contest-jury-tally-title": "Jury activity & workload",

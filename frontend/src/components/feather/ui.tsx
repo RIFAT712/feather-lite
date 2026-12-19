@@ -35,12 +35,22 @@ const PHASE: Record<ContestPhase, { key: string; variant: "success" | "info" | "
   deleted: { key: "feather-admin-status-deleted", variant: "destructive" },
 };
 
+/** The one "live" signal: a dot in the text colour that pings, still when reduced motion is on. */
+export function LiveDot({ live = true, className }: { live?: boolean; className?: string }) {
+  return (
+    <span className={cn("relative flex size-1.5 shrink-0", className)} aria-hidden="true">
+      {live && <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60 motion-reduce:hidden" />}
+      <span className="relative inline-flex size-1.5 rounded-full bg-current" />
+    </span>
+  );
+}
+
 export function StatusBadge({ phase, className }: { phase: ContestPhase; className?: string }) {
   const { t } = useI18n();
   const { key, variant } = PHASE[phase];
   return (
     <Badge variant={variant} className={cn("gap-1.5", className)}>
-      <span className={cn("size-1.5 rounded-full bg-current", phase === "active" && "animate-pulse")} aria-hidden="true" />
+      <LiveDot live={phase === "active"} />
       {t(key)}
     </Badge>
   );

@@ -14,7 +14,7 @@ import {
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo, getOnwikiPageLink } from "@/lib/wikis";
-import { formatDateDDMMYYYYTz, getTimeRemaining } from "@/lib/time";
+import { formatDateDDMMYYYYTz } from "@/lib/time";
 import { MetaWikiLogoIcon } from "@/components/icons/CodexIcons";
 import WikiSelector from "@/components/contests/WikiSelector";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ProgressBar } from "@/components/feather/ui";
+import { RunningCard } from "@/components/home/ContestCard";
 import { cn } from "cn";
 import ContestShell, { contestRoles as getContestRoles, type ContestTab } from "@/components/contests/ContestShell";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,13 +40,13 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { 
-  Trophy, FileText, CheckCircle2, Clock, Upload, Send,
-  ExternalLink, Calendar, BookOpen, Medal, ArrowLeft, ArrowRight,
+  FileText, CheckCircle2, Clock, Upload, Send,
+  ExternalLink, BookOpen, Medal, ArrowLeft, ArrowRight,
   Users, ShieldCheck, Share2, Copy, Check, Search, 
   FileCode, CheckCheck, XCircle, AlertCircle, Layers, Plus, Globe,
   Link2, Unlink, Settings, Save, Sliders, Sparkles, UserCheck, CheckCircle, Shield, X,
   BarChart3, ShieldAlert, Download, List, ChevronDown, ChevronRight,
-  FileSpreadsheet, TrendingUp, MessageSquare, RefreshCw, LayoutDashboard, Eye
+  FileSpreadsheet, TrendingUp, MessageSquare, RefreshCw, LayoutDashboard
 } from "lucide-react";
 import { UserTagInput } from "@/components/contests/UserTagInput";
 import TalkTemplateBuilder from "@/components/contests/TalkTemplateBuilder";
@@ -1709,272 +1710,40 @@ export default function ContestDashboardClient({
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                     {filteredSubContests.map((sub) => {
-                      const pMeta = getProjectMeta(sub.wiki_dbname);
                       const wikiInfo = getWikiInfo(sub.wiki_dbname);
-                      const subDisplayName = sub.name.includes("???")
-                        ? `${contest.name} (${wikiInfo?.nativeName || wikiInfo?.englishName || sub.wiki_dbname})`
-                        : sub.name;
-                      const subTime = getTimeRemaining(sub.start_date || contest.start_date, sub.end_date || contest.end_date, nowMs);
-                      const isSubEnded = sub.status === "ended" || subTime.isEnded;
-                      const isSubUpcoming = !isSubEnded && sub.status === "active" && subTime.notStarted;
-                      const isSubActive = !isSubEnded && sub.status === "active" && !subTime.notStarted;
-                      const isSubPending = sub.status === "pending_approval";
-                      const isSubDraft = sub.status === "draft";
-
+                      // The home page's card, so every community edition looks exactly like a contest card.
+                      const edition = {
+                        ...sub,
+                        name: sub.name.includes("???")
+                          ? `${contest.name} (${wikiInfo?.nativeName || wikiInfo?.englishName || sub.wiki_dbname})`
+                          : sub.name,
+                        start_date: sub.start_date || contest.start_date,
+                        end_date: sub.end_date || contest.end_date,
+                        description: "",
+                      } as unknown as Contest;
                       return (
-                        <div
+                        <RunningCard
                           key={sub.code}
-                          className="group flex flex-col justify-between rounded-xl border border-border/70 dark:border-border/70 bg-card p-4 hover:border-foreground/20 dark:hover:border-foreground/25 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200 ease-out text-card-foreground gap-3 [content-visibility:auto]"
-                        >
-                          <div className="space-y-2">
-                            {/* Meta badges & time row */}
-                            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                {/* Status Indicator Badge */}
-                                {(() => {
-                                  let label = sub.status;
-                                  if (isSubEnded) label = t("feather-contest-status-ended");
-                                  else if (isSubUpcoming) label = t("feather-contest-status-upcoming");
-                                  else if (isSubActive) label = t("feather-contest-status-active");
-                                  else if (isSubPending) label = t("feather-contest-status-pending-approval");
-                                  else if (isSubDraft) label = t("feather-contest-status-draft");
-
-                                  let badgeClass = "bg-muted/40 text-muted-foreground border-border/60";
-                                  let dotEl = <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60 shrink-0" />;
-
-                                  if (isSubEnded) {
-                                    badgeClass = "bg-warning/10 text-warning border-warning/25";
-                                    dotEl = <span className="h-1.5 w-1.5 rounded-full bg-warning shrink-0" />;
-                                  } else if (isSubUpcoming) {
-                                    badgeClass = "bg-info/10 text-info border-info/25";
-                                    dotEl = (
-                                      <span className="relative flex h-2 w-2 shrink-0">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-info opacity-75" />
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-info" />
-                                      </span>
-                                    );
-                                  } else if (isSubActive) {
-                                    badgeClass = "bg-success/10 text-success border-success/25";
-                                    dotEl = (
-                                      <span className="relative flex h-2 w-2 shrink-0">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
-                                      </span>
-                                    );
-                                  } else if (isSubPending) {
-                                    badgeClass = "bg-warning/10 text-warning border-warning/25";
-                                    dotEl = (
-                                      <span className="relative flex h-2 w-2 shrink-0">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75" />
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-warning" />
-                                      </span>
-                                    );
-                                  } else if (isSubDraft) {
-                                    badgeClass = "bg-muted/60 text-muted-foreground border-border/70";
-                                    dotEl = <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />;
-                                  }
-
-                                  return (
-                                    <div
-                                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border shrink-0 whitespace-nowrap h-5 ${badgeClass}`}
-                                    >
-                                      {dotEl}
-                                      <span>{label}</span>
-                                    </div>
-                                  );
-                                })()}
-
-                                {/* Wiki Project Badge */}
-                                <Badge
-                                  variant="outline"
-                                  className="text-xs font-medium gap-1.5 px-2 py-0.5 h-5 text-foreground/90 bg-muted/40 dark:bg-muted/30 border-border/70 shrink-0 whitespace-nowrap"
-                                  title={`${wikiInfo?.englishName || pMeta.name} (${sub.wiki_dbname})`}
-                                >
-                                  <img
-                                    src={pMeta.icon}
-                                    alt=""
-                                    width={14}
-                                    height={14}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-3.5 w-3.5 object-contain shrink-0"
-                                    onError={(e) => {
-                                      e.currentTarget.src = "/icons/projects/wikipedia.svg";
-                                    }}
-                                  />
-                                  <span className="font-medium text-foreground">{wikiInfo?.nativeName || wikiInfo?.englishName || pMeta.name}</span>
-                                  {sub.wiki_lang && (
-                                    <span className="text-xs tabular-nums text-muted-foreground uppercase">
-                                      ({sub.wiki_lang})
-                                    </span>
-                                  )}
-                                </Badge>
-                              </div>
-
-                              <span
-                                className="text-xs font-medium text-muted-foreground flex items-center gap-1 shrink-0 whitespace-nowrap ml-auto"
-                                title={`${formatDate(sub.start_date || contest.start_date, { timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })} – ${formatDate(sub.end_date || contest.end_date, { timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })}`}
+                          c={edition}
+                          username={me?.wiki_username}
+                          now={nowMs}
+                          extra={
+                            canManageCampaign && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => handleDetachContest(sub.id)}
+                                disabled={isDetaching === sub.id}
+                                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                title={t("feather-campaign-detach-btn")}
+                                aria-label={t("feather-campaign-detach-btn")}
                               >
-                                <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
-                                <span>
-                                  {formatDate(sub.start_date || contest.start_date, { month: "short", day: "numeric", timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })} – {formatDate(sub.end_date || contest.end_date, { month: "short", day: "numeric", timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })}
-                                </span>
-                              </span>
-                            </div>
-
-                            {/* Title & Requirements / Description */}
-                            <div className="space-y-1">
-                              <div className="flex items-start justify-between gap-2">
-                                <h3 className="text-sm sm:text-base font-bold tracking-tight line-clamp-1">
-                                  <Link
-                                    href={`/contests/${sub.code}`}
-                                    className="hover:underline text-foreground cursor-pointer"
-                                  >
-                                    {subDisplayName}
-                                  </Link>
-                                </h3>
-                                {canManageCampaign && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleDetachContest(sub.id)}
-                                    disabled={isDetaching === sub.id}
-                                    className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded shrink-0 cursor-pointer"
-                                    title={t("feather-campaign-detach-btn")}
-                                  >
-                                    {isDetaching === sub.id ? (
-                                      <Clock className="h-3 w-3 animate-spin" />
-                                    ) : (
-                                      <Unlink className="h-3 w-3" />
-                                    )}
-                                  </Button>
-                                )}
-                              </div>
-
-                              {/* Rule Requirement Pills */}
-                              <div className="flex items-center gap-1.5 flex-wrap text-xs text-muted-foreground pt-0.5">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/60 border border-border/70 text-xs font-medium text-foreground/80">
-                                  <ShieldCheck className="h-3 w-3 text-primary shrink-0" />
-                                  <span>{t("feather-campaign-local-rules-custom")}</span>
-                                </span>
-                                {showWords && sub.min_words > 0 && (
-                                  <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/60 text-xs tabular-nums">
-                                    {t("feather-campaign-min-words-pill", n(sub.min_words))}
-                                  </span>
-                                )}
-                                {showBytes && sub.min_bytes > 0 && (
-                                  <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/60 text-xs tabular-nums">
-                                    {t("feather-campaign-min-bytes-pill", n(sub.min_bytes))}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Timeline Tracker */}
-                            <div className="space-y-1.5 pt-0.5">
-                              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                <span className="flex items-center gap-1.5 text-xs font-medium">
-                                  <Clock className={`h-3 w-3 shrink-0 ${isSubUpcoming ? "text-info" : isSubActive ? "text-success" : "text-muted-foreground"}`} />
-                                  <span>
-                                    {isSubEnded
-                                      ? t("feather-contest-ended")
-                                      : subTime.notStarted
-                                      ? (subTime.diffDays <= 1
-                                          ? (subTime.hours > 0 ? t("feather-contest-starts-in-hours", subTime.hours) : t("feather-contest-starts-in-today"))
-                                          : t("feather-contest-starts-in-days", subTime.diffDays))
-                                      : subTime.diffDays <= 0
-                                      ? t("feather-contest-today-end")
-                                      : t("feather-contest-days-left", subTime.diffDays)}
-                                  </span>
-                                </span>
-                                <span className="tabular-nums text-xs text-muted-foreground">
-                                  {isSubUpcoming
-                                    ? formatDate(sub.start_date || contest.start_date, { month: "short", day: "numeric", timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })
-                                    : t("feather-time-elapsed", isSubEnded ? 100 : subTime.percent)}
-                                </span>
-                              </div>
-                              <div className="h-1.5 w-full bg-muted/60 dark:bg-muted/40 rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full transition-all duration-300 ${
-                                    isSubEnded
-                                      ? "bg-muted-foreground/40"
-                                      : isSubUpcoming
-                                      ? "bg-info/30"
-                                      : subTime.diffDays <= 3
-                                      ? "bg-warning"
-                                      : "bg-primary"
-                                  }`}
-                                  style={{ width: `${isSubEnded ? 100 : isSubUpcoming ? 0 : subTime.percent}%` }}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Clean Metrics Row */}
-                            <div className="flex items-center gap-3 text-xs text-muted-foreground pt-2 border-t border-border/50">
-                              <span className="flex items-center gap-1.5" title={t("feather-contest-submitted")}>
-                                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                                <strong className="text-foreground font-semibold tabular-nums text-xs">{n(sub.total_articles)}</strong>
-                                <span className="text-xs text-muted-foreground">{t("feather-contest-submitted")}</span>
-                              </span>
-
-                              <span className="flex items-center gap-1.5" title={t("feather-contest-accepted")}>
-                                <CheckCircle2 className={`h-3.5 w-3.5 ${sub.accepted_articles > 0 ? "text-success" : "text-muted-foreground"}`} />
-                                <strong className="text-foreground font-semibold tabular-nums text-xs">{n(sub.accepted_articles)}</strong>
-                                <span className="text-xs text-muted-foreground">{t("feather-contest-accepted")}</span>
-                              </span>
-
-                              <span className="flex items-center gap-1.5 ml-auto text-muted-foreground" title={t("feather-contest-participants")}>
-                                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                                <strong className="text-foreground font-semibold tabular-nums text-xs">{n(sub.total_submitters)}</strong>
-                                <span className="text-xs">{t("feather-contest-participants")}</span>
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Actions Footer */}
-                          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-border/50">
-                            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                              <Link
-                                href={`/contests/${sub.code}`}
-                                className={buttonVariants({
-                                  variant: "default",
-                                  size: "sm",
-                                  className: "h-7 text-xs gap-1.5 font-medium cursor-pointer px-2.5 shadow-none shrink-0 rounded-md active:scale-[0.98] transition-transform",
-                                })}
-                              >
-                                <Eye className="h-3.5 w-3.5 shrink-0" />
-                                <span>{t("feather-action-view")}</span>
-                              </Link>
-
-                              <Link
-                                href={`/contests/${sub.code}/submit`}
-                                className={buttonVariants({
-                                  variant: "outline",
-                                  size: "sm",
-                                  className: "h-7 text-xs gap-1.5 font-medium cursor-pointer px-2.5 bg-background hover:bg-muted/60 border-border/70 shrink-0 rounded-md active:scale-[0.98] transition-all",
-                                })}
-                                title={t("feather-contest-action-submit")}
-                              >
-                                <Upload className="h-3.5 w-3.5 shrink-0" />
-                                <span>{t("feather-contest-action-submit")}</span>
-                              </Link>
-                            </div>
-
-                            <Link
-                              href={`/contests/${sub.code}#standings`}
-                              className={buttonVariants({
-                                variant: "outline",
-                                size: "icon-sm",
-                                className: "size-7 bg-background/50 hover:bg-muted text-muted-foreground hover:text-foreground border-border/60 hover:border-border rounded-md active:scale-[0.96] transition-all cursor-pointer shrink-0 flex items-center justify-center",
-                              })}
-                              title={t("feather-contest-action-standings")}
-                              aria-label={t("feather-contest-action-standings")}
-                            >
-                              <Trophy className="h-3.5 w-3.5 text-warning/80" />
-                            </Link>
-                          </div>
-                        </div>
+                                {isDetaching === sub.id ? <Clock className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
+                              </Button>
+                            )
+                          }
+                        />
                       );
                     })}
                   </div>

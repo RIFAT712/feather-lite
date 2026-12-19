@@ -2,6 +2,7 @@
 
 // Home page contest entries, one shape per phase: a large card for running
 // contests, a compact card for upcoming ones, and a one-line row for ended ones.
+import type * as React from "react";
 import Link from "next/link";
 import { CheckCircle2, FileText, Globe, Hourglass, Send, ShieldCheck, Trophy } from "lucide-react";
 import type { Contest } from "@/lib/api";
@@ -9,6 +10,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo } from "@/lib/wikis";
 import { buttonVariants } from "@/components/ui/button";
 import { MetaWikiLogoIcon } from "@/components/icons/CodexIcons";
+import { LiveDot } from "@/components/feather/ui";
 
 export type Phase = "running" | "upcoming" | "ended" | "pending";
 
@@ -99,13 +101,23 @@ export function RuleChips({ c }: { c: Contest }) {
   );
 }
 
-/** Large card: a contest people can take part in right now. */
-export function RunningCard({ c, username }: { c: Contest; username?: string }) {
+/** Large card: a contest people can take part in right now. Campaign pages also use it
+ *  for their community editions in every phase (AGENTS.md 5.H: one card, 1:1). */
+export function RunningCard({ c, username, now, extra }: { c: Contest; username?: string; now?: number; extra?: React.ReactNode }) {
   const { t, n, locale } = useI18n();
   const { range, short } = useDates(c);
-  const time = contestTimeline(c);
+  const time = contestTimeline(c, now);
   const isJury = !!username && (c.juries || []).includes(username);
-  const urgent = time.daysLeft <= 3;
+  const running = time.phase === "running";
+  const urgent = running && time.daysLeft <= 3;
+  const pill =
+    time.phase === "ended"
+      ? { text: t("feather-contest-status-ended"), tone: "bg-muted text-muted-foreground ring-border", live: false }
+      : time.phase === "pending"
+      ? { text: t(c.status === "draft" ? "feather-contest-status-draft" : "feather-contest-status-pending-approval"), tone: "bg-warning/10 text-warning ring-warning/25", live: false }
+      : time.phase === "upcoming"
+      ? { text: time.daysToStart <= 1 ? t("feather-contest-starts-in-today") : t("feather-contest-starts-in-days", n(time.daysToStart)), tone: "bg-info/10 text-info ring-info/25", live: false }
+      : { text: time.daysLeft <= 0 ? t("feather-contest-today-end") : t("feather-contest-days-left", n(time.daysLeft)), tone: urgent ? "bg-warning/10 text-warning ring-warning/25" : "bg-success/10 text-success ring-success/25", live: true };
 
   const total = c.total_articles || 0;
   const accepted = c.accepted_articles || 0;
@@ -172,16 +184,9 @@ export function RunningCard({ c, username }: { c: Contest; username?: string }) 
             {range}
           </span>
         </div>
-        <span
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${
-            urgent ? "bg-warning/10 text-warning ring-warning/25" : "bg-success/10 text-success ring-success/25"
-          }`}
-        >
-          <span className="relative flex h-1.5 w-1.5">
-            <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${urgent ? "bg-warning" : "bg-success"}`} />
-            <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${urgent ? "bg-warning" : "bg-success"}`} />
-          </span>
-          {time.daysLeft <= 0 ? t("feather-contest-today-end") : t("feather-contest-days-left", n(time.daysLeft))}
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${pill.tone}`}>
+          <LiveDot live={pill.live} />
+          {pill.text}
         </span>
       </div>
 
@@ -215,6 +220,7 @@ export function RunningCard({ c, username }: { c: Contest; username?: string }) 
           )}
         </div>
         <div className="relative z-10 flex items-center gap-1">
+          {extra}
           <Link
             href={`/contests/${c.code}#standings`}
             className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
@@ -223,10 +229,13 @@ export function RunningCard({ c, username }: { c: Contest; username?: string }) 
           >
             <Trophy className="h-4 w-4" />
           </Link>
-          <Link href={action.href} className={buttonVariants({ size: "sm", className: "gap-1.5" })}>
-            <action.Icon className="h-3.5 w-3.5" />
-            {action.label}
-          </Link>
+          {/* Submissions are closed once a contest ends; its standings stay. */}
+          {time.phase !== "ended" && (
+            <Link href={action.href} className={buttonVariants({ size: "sm", className: "gap-1.5" })}>
+              <action.Icon className="h-3.5 w-3.5" />
+              {action.label}
+            </Link>
+          )}
         </div>
       </div>
     </article>

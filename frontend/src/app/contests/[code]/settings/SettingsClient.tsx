@@ -36,7 +36,6 @@ import {
   Clock,
   Layers,
   Save,
-  Settings,
   Shield,
   Trash2,
   Users,
@@ -464,61 +463,6 @@ export default function SettingsClient({
     <div className="space-y-6">
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
-        {/* Top Header Card with Quick Save */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-card ring-1 ring-border/70 shadow-sm">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-10 items-center justify-center rounded-full bg-card text-muted-foreground ring-1 ring-border shadow-xs">
-                <Settings className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                    {t("feather-contest-settings-title")}
-                  </h1>
-                  <Badge variant="secondary" className="text-[10px] font-semibold text-primary bg-primary/10 px-2 py-0.5">
-                    {t("feather-contest-settings-admin-badge")}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {contest?.name ? `${contest.name} (${code})` : t("feather-contest-settings-desc")}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "h-8.5 px-3 text-xs cursor-pointer",
-              })}
-            >
-              {t("feather-submit-cancel")}
-            </Link>
-
-            <Button
-              type="submit"
-              disabled={isSavingSettings || !isOrganizer}
-              className="gap-2 cursor-pointer font-semibold shadow-xs h-8.5 px-4"
-            >
-              {isSavingSettings ? (
-                <>
-                  <Clock className="h-4 w-4 animate-spin" />
-                  <span>{t("feather-contest-settings-saving")}</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  <span>{t("feather-contest-settings-save")}</span>
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-
         {!isOrganizer && (
           <div className="p-4 rounded-xl ring-1 ring-warning/25 bg-warning/10 text-warning text-xs flex items-center gap-3">
             <AlertCircle className="h-5 w-5 shrink-0" />
@@ -994,8 +938,8 @@ export default function SettingsClient({
             </div>
 
             {/* Structural Wiki Criteria Matrix */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-border/60">
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+            <div className="divide-y divide-border/60 rounded-lg border border-border/70">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-creator")}
                 </span>
@@ -1006,7 +950,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-window")}
                 </span>
@@ -1017,7 +961,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-redirect")}
                 </span>
@@ -1028,7 +972,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-disambig")}
                 </span>
@@ -1039,7 +983,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none sm:col-span-2">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <div>
                   <div className="text-xs font-semibold text-foreground">
                     {t("feather-contest-settings-rule-mainspace")}

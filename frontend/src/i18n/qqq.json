@@ -645,6 +645,8 @@
     "feather-contest-settings-juries": "Section heading for jury panel and organizers management.",
     "feather-contest-settings-juries-hint": "Help text explaining how to enter jury usernames.",
     "feather-contest-settings-save": "Button text to submit and save contest configuration changes.",
+    "feather-contest-settings-reset": "Button in the contest settings save bar; puts back the saved values and discards unsaved changes.",
+    "feather-contest-settings-unsaved-confirm": "Confirmation shown when an organizer switches away from the contest settings tab with unsaved changes.",
     "feather-contest-settings-save-note": "Note in the bottom bar of the contest settings form, next to the Save button: saved settings apply at once to everyone in the contest.",
     "feather-contest-settings-saving": "Button text while configuration changes are saving.",
     "feather-contest-settings-success": "Toast notification message on successfully saving contest settings.",

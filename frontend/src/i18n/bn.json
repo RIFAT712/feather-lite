@@ -645,6 +645,8 @@
     "feather-contest-settings-juries": "বিচারকমণ্ডলী ও আয়োজকবৃন্দ",
     "feather-contest-settings-juries-hint": "কমা দিয়ে পৃথক করে উইকিমিডিয়া ব্যবহারকারী নাম লিখুন। বিচারকগণ নিবন্ধ পর্যালোচনা ও প্রতিযোগিতা পরিচালনা করতে পারবেন।",
     "feather-contest-settings-save": "পরিবর্তন সংরক্ষণ করুন",
+    "feather-contest-settings-reset": "আগের অবস্থায় ফেরান",
+    "feather-contest-settings-unsaved-confirm": "সেটিংসে কিছু পরিবর্তন এখনও সংরক্ষণ করা হয়নি। সংরক্ষণ না করেই চলে যাবেন?",
     "feather-contest-settings-save-note": "সব পরিবর্তন সঙ্গে সঙ্গে সকল অংশগ্রহণকারী ও বিচারকের জন্য কার্যকর হবে।",
     "feather-contest-settings-saving": "সংরক্ষণ করা হচ্ছে...",
     "feather-contest-settings-success": "প্রতিযোগিতার সেটিংস সফলভাবে হালনাগাদ হয়েছে!",

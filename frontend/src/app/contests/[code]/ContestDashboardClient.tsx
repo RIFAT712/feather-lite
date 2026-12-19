@@ -774,12 +774,17 @@ export default function ContestDashboardClient({
     setSeenTabParam(tabParam);
     if (contest && tabParam && tabParam !== activeTab) setActiveTab(defaultContestTab(contest, tabParam, nowMs));
   }
+  // Set by the settings tab while it holds unsaved changes.
+  const settingsDirty = useRef(false);
+  const onSettingsDirty = useCallback((dirty: boolean) => { settingsDirty.current = dirty; }, []);
   const changeTab = useCallback((tab: ContestTab) => {
+    if (settingsDirty.current && tab !== "settings" && !window.confirm(t("feather-contest-settings-unsaved-confirm"))) return;
+    settingsDirty.current = false;
     setActiveTab(tab);
     const q = new URLSearchParams(window.location.search);
     q.set("tab", tab);
     window.history.replaceState(null, "", `?${q.toString()}`);
-  }, []);
+  }, [t]);
 
   // Contest metric mode (word vs byte evaluation)
   const isWordBased = Boolean(
@@ -3097,7 +3102,7 @@ export default function ContestDashboardClient({
           </TabsContent>
         )}
         <TabsContent value="settings" className="outline-hidden">
-          <SettingsClient code={code} initialContest={contest} initialMe={me} />
+          <SettingsClient code={code} initialContest={contest} initialMe={me} onDirtyChange={onSettingsDirty} />
         </TabsContent>
       </Tabs>
 

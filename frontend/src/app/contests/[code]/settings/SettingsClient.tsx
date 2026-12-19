@@ -66,12 +66,15 @@ interface SettingsClientProps {
   code: string;
   initialContest?: Contest | null;
   initialMe?: UserSession | null;
+  /** Told whenever the form starts or stops differing from the saved settings. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function SettingsClient({
   code,
   initialContest,
   initialMe,
+  onDirtyChange,
 }: SettingsClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -185,9 +188,12 @@ export default function SettingsClient({
   // Fill the form once per contest. The query refetches on mount and focus (zero-stale rule), and
   // re-filling on every refetch overwrote what the organizer had already typed.
   const filledForContestId = useRef<number | null>(null);
-  useEffect(() => {
-    if (contest && filledForContestId.current !== contest.id) {
-      filledForContestId.current = contest.id;
+  // The form's snapshot when it was last filled: once the filled values render (the snapshot
+  // moves away from this), they become the saved baseline. Same-commit effects still see the old values.
+  const takeBaseline = useRef<string | null>(null);
+  const formSnapshotRef = useRef("");
+  const fillForm = (contest: Contest) => {
+      takeBaseline.current = formSnapshotRef.current;
       setEditName(contest.name || "");
       setEditDescription(contest.description || "");
       setEditOnwikiPageUrl(contest.onwiki_page_url || "");
@@ -242,8 +248,44 @@ export default function SettingsClient({
       setEditDistributeJuryQueue(contest.distribute_jury_queue ?? false);
       setEditJuries(contest.juries || []);
       setEditOrganizers(contest.organizers || []);
+  };
+
+  // Unsaved changes: the form compared with the values it was last filled with or saved as.
+  const formSnapshot = JSON.stringify([
+    editName, editDescription, editOnwikiPageUrl, editContestType, selectedExistingContests.map((c) => c.code),
+    editWikiDbName, editWikiURL, editWikiLang, editStatus, editStartDate, editEndDate, editTZ,
+    hasEditMinWords, editMinWords, hasEditMinBytes, editMinBytes, hasEditMinRefs, editMinRefs,
+    hasEditMaxSub, editMaxSub, editRuleCreator, editRuleWindow, editCustomCreationStart, editCustomCreationEnd,
+    editRuleNoRedirect, editRuleNoDisambig, editRuleMainspace, editRankByWords,
+    editAddTalkTemplate, editTalkTemplateName, editDistributeJuryQueue, editJuries, editOrganizers,
+  ]);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  useEffect(() => {
+    formSnapshotRef.current = formSnapshot;
+    if (takeBaseline.current !== null && takeBaseline.current !== formSnapshot) {
+      takeBaseline.current = null;
+      setSavedSnapshot(formSnapshot);
     }
+  }, [formSnapshot]);
+  // After the baseline effect on purpose: effects run in order, so on mount the snapshot ref already
+  // holds the defaults when the form is filled.
+  useEffect(() => {
+    if (contest && filledForContestId.current !== contest.id) {
+      filledForContestId.current = contest.id;
+      fillForm(contest);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fill once per contest id
   }, [contest]);
+  const isDirty = savedSnapshot !== null && formSnapshot !== savedSnapshot;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    if (!isDirty) return;
+    // Closing or reloading the page with unsaved settings asks first.
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -321,6 +363,7 @@ export default function SettingsClient({
       await updateContest(code, payload);
 
       toast.success(t("feather-contest-settings-success"));
+      setSavedSnapshot(formSnapshot);
       queryClient.setQueryData(["contest", code], (prev: any) => {
         if (!prev) return prev;
         return {
@@ -1179,21 +1222,21 @@ export default function SettingsClient({
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "h-9 px-3.5 text-xs cursor-pointer",
-              })}
+            {/* Reset puts back the saved values; the bar always stays, so nothing shifts while editing. */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => contest && fillForm(contest)}
+              disabled={!isDirty || isSavingSettings}
+              className="h-11 sm:h-9 px-3.5 cursor-pointer"
             >
-              {t("feather-submit-cancel")}
-            </Link>
+              {t("feather-contest-settings-reset")}
+            </Button>
 
             <Button
               type="submit"
-              disabled={isSavingSettings || !isOrganizer}
-              className="gap-2 cursor-pointer font-semibold shadow-xs min-w-[140px] h-9"
+              disabled={isSavingSettings || !isOrganizer || !isDirty}
+              className="gap-2 cursor-pointer font-semibold shadow-xs min-w-[140px] h-11 sm:h-9"
             >
               {isSavingSettings ? (
                 <>

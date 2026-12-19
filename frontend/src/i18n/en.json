@@ -645,6 +645,8 @@
     "feather-contest-settings-juries": "Jury panel & organizers",
     "feather-contest-settings-juries-hint": "Enter Wikimedia usernames separated by commas. Juries can review submissions and manage this competition.",
     "feather-contest-settings-save": "Save changes",
+    "feather-contest-settings-reset": "Reset",
+    "feather-contest-settings-unsaved-confirm": "You have unsaved changes in the settings. Leave them without saving?",
     "feather-contest-settings-save-note": "All changes take effect immediately across all participants and juries.",
     "feather-contest-settings-saving": "Saving changes...",
     "feather-contest-settings-success": "Contest configuration updated successfully!",

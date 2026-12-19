@@ -1,0 +1,43 @@
+# Board decision: contest tab pages (20 Dec 2026)
+
+**Question:** the founder asked to "redesign the pages under those tabs, those are odd looking": Statistics, Community Chat, Jury stats and Settings, moved from separate pages into `?tab=` tabs under the contest header in 3f271da.
+**Process:** round 1, ten members investigated independently, with screenshots at 390 and 1440; round 2, everyone saw all positions and voted per point (all committed to the majority); Hasan (chair) decided.
+
+## Root cause (agreed in round 1)
+The four bodies still behaved like standalone pages: they repeated the numbers the header already shows (Jury KPI cards, Stats KPI row, Stats standings preview), kept their own title cards (Settings rendered a second `<h1>` and a second save control), and used their own type scale (98 sizes under 12px, 7 faded muted texts), 31 cards and 6 shadow variants against the redesigned tabs' 0 / 0 / 6 / 3.
+
+## Facts checked by the facilitator
+- The standalone pages are gone, so every `embedded` branch is dead code.
+- The empty jury charts in the Playwright screenshots were an artefact: both charts draw bars in a real browser (Brave).
+- `CommunityChatPanel.tsx:138` used `scrollIntoView`, which drags the whole page on tab open and on every new message.
+- The noindex these pages had was lost in 3f271da.
+
+## Votes (yes / later / no) and decision
+| # | Item | Vote | Decision |
+|---|---|---|---|
+| A1 | Delete `embedded` and dead branches, first commit | 10/0/0 | Approved |
+| A2 | Remove header-duplicated numbers (Jury KPI + progress card; Stats KPI row, keeping the word breakdown as one line; donut total; standings preview, reviewer performance, judging progress become links) | 10/0/0 | Approved |
+| A3 | Settings: no title card / second h1, one save bar, no dotted rules or access badge, toggles in one divided list | 10/0/0 | Approved |
+| A3b | Save bar only when dirty | 7/1/2 | **Overruled by the chair:** bar always visible, Save disabled while clean, Cancel becomes Reset (a bar that mounts mid-edit shifts the layout at 390px) |
+| A4 | Talk-queue monitor always visible + section index | 2/8/0 | Later |
+| A5 | Warn about unsaved settings | 10/0/0 | Approved: confirm on tab change (incl. in-page `?tab=` links) + `beforeunload`; not `keepMounted` |
+| A6 | Chat: scroll the list not the page, fluid height, no one-item pill, guidelines once | 10/0/0 | Approved |
+| A7 | 12px floor, no faded muted text, mobile controls ≥40px | 10/0/0 | Approved |
+| A8 | One tab frame (h2 per section, fewer cards, xs/sm shadows, no tints, existing primitives) | 10/0/0 | Approved |
+| A9 | Hard-coded strings to `t()` | 10/0/0 | Approved |
+| A10 | Logical direction classes | 4/6/0 | Later (own RTL pass) |
+| A11 | noindex settings/jury/chat | 10/0/0 | Approved |
+| A12 | `next/dynamic` + stats skeleton | 3/7/0 | Later; revisit after A2 removes the KPI row |
+| A13 | Stats uses the dashboard's standings cache key | 10/0/0 | Approved |
+| A14 | Server-fetch jury stats only for `tab=jury` | 8/2/0 | Not built: the dashboard's judging progress reads it |
+| A15 | Charts behind `<details>` | 1/6/3 | Later |
+| A16 | Chart hover in a child component | 0/9/1 | Later |
+| A17 | Compact jury no-access state | 9/1/0 | Approved |
+
+Cap: at most one day, no Stats restyle beyond A2/A7/A8 (10/10).
+
+## Build order (one commit each; cut from the bottom if time runs out)
+A1 → A6 → A11 → A13 → A2a (Jury) → A2b (Stats) → A3 → A3b+A5 → A17 → A8 → A7 → A9.
+
+## Conditions for merge
+tsc and `pnpm check:colors` pass; grep counts for sub-12px and `muted-foreground/NN` are 0 in the four files; no new components, tokens or dependencies; exactly one h1 on every tab; Brave screenshots at 390 and 1440, light and dark, for all four tabs; chat never scrolls the page; i18n in en/bn/qqq together; `l10n` synced after the push.

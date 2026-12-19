@@ -51,7 +51,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   ArrowLeft,
-  ShieldCheck,
   CheckCircle2,
   XCircle,
   Clock,
@@ -77,8 +76,6 @@ interface JuryHubClientProps {
   initialContest: Contest | null;
   initialUser: UserSession | null;
   initialStats: JuryStatsResponse | null;
-  /** Rendered as a tab under the contest header: only the action buttons stay from the page header. */
-  embedded?: boolean;
 }
 
 export default function JuryHubClient({
@@ -86,7 +83,6 @@ export default function JuryHubClient({
   initialContest,
   initialUser,
   initialStats,
-  embedded = false,
 }: JuryHubClientProps) {
   const queryClient = useQueryClient();
   const { t, n } = useI18n();
@@ -284,39 +280,10 @@ export default function JuryHubClient({
   }
 
   return (
-    <div className={embedded ? "space-y-6" : "container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl space-y-6"}>
+    <div className="space-y-6">
       
       {/* 1. Executive Navigation & Header */}
-      <div className={embedded ? "flex flex-wrap justify-end gap-2.5" : "flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border/70"}>
-        {!embedded && (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Link
-              href={`/contests/${code}`}
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer group"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180 transition-transform group-hover:-translate-x-0.5" />
-              <span className="font-medium">{contest?.name || t("feather-nav-contests")}</span>
-            </Link>
-            <span className="text-border">•</span>
-            {contest?.wiki_dbname && (
-              <Badge variant="outline" className="tabular-nums text-[10px] px-1.5 py-0 uppercase">
-                {contest.wiki_dbname}
-              </Badge>
-            )}
-            <Badge variant="secondary" className="text-xs font-medium px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
-              {t("feather-jury-hub-badge")}
-            </Badge>
-          </div>
-
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-2xs">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span>{t("feather-jury-hub-title")}</span>
-          </h1>
-        </div>
-        )}
+      <div className="flex flex-wrap justify-end gap-2.5">
 
         {/* Action Toolbar */}
         <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center">

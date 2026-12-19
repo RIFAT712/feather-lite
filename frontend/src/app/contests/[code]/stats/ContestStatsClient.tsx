@@ -22,9 +22,6 @@ import MultiCommunityStatsPanel from "@/components/stats/MultiCommunityStatsPane
 import { StatusDonut, JuryActivityBars, WordHistogram, SubmissionHeatmap } from "@/components/charts/ContestStatsCharts";
 import { getProjectMeta, getOnwikiPageLink } from "@/lib/wikis";
 import {
-  ArrowLeft,
-  Calendar,
-  RotateCcw,
   TrendingUp,
   BarChart3,
   ExternalLink,
@@ -49,8 +46,6 @@ interface ContestStatsClientProps {
   code: string;
   initialContest: Contest;
   initialStats?: ContestStatsResponse | null;
-  /** Rendered as a tab under the contest header: no header or page padding of its own. */
-  embedded?: boolean;
 }
 
 const ACCENT_COLOR = "var(--chart-accepted)";
@@ -62,9 +57,8 @@ export default function ContestStatsClient({
   code,
   initialContest,
   initialStats,
-  embedded = false,
 }: ContestStatsClientProps) {
-  const { t, formatDate, n, convertDigits } = useI18n();
+  const { t, n, convertDigits } = useI18n();
 
   // Queries
   const { data: contest } = useQuery<Contest>({
@@ -77,7 +71,6 @@ export default function ContestStatsClient({
   const {
     data: stats,
     isError: isStatsError,
-    refetch: refetchStats,
   } = useQuery<ContestStatsResponse>({
     queryKey: ["contest-stats", code],
     queryFn: () => fetchContestStats(code),
@@ -360,136 +353,10 @@ export default function ContestStatsClient({
   const projectMeta = contest ? getProjectMeta(contest.wiki_dbname) : null;
 
   // Timing & Countdown
-  const now = new Date();
-  const startDate = contest?.start_date ? new Date(contest.start_date) : null;
-  const endDate = contest?.end_date ? new Date(contest.end_date) : null;
-
-  const isUpcoming = startDate ? now < startDate : false;
-  const isEnded = endDate ? now > endDate : false;
-  const isActive = !isUpcoming && !isEnded;
-
-  let countdownLabel = "";
-  if (isUpcoming && startDate) {
-    const diffDays = Math.ceil((startDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    countdownLabel = t("feather-stats-starts-in", diffDays);
-  } else if (isActive && endDate) {
-    const diffDays = Math.max(0, Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-    countdownLabel = t("feather-stats-days-remaining", diffDays);
-  } else if (isEnded) {
-    countdownLabel = t("feather-stats-concluded");
-  }
-
   return (
-    <div className={embedded ? "" : "min-h-screen bg-background text-foreground pb-16"}>
-      {/* 1. Header Banner (Widescreen 1600px) */}
-      {!embedded && (
-      <div className="border-b border-border/70 bg-card/85 shadow-xs backdrop-blur-md sticky top-14 z-20">
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "ghost",
-                size: "sm",
-                className: "gap-1.5 text-xs text-muted-foreground hover:text-foreground h-8 px-2.5 cursor-pointer",
-              })}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>{t("feather-contest-back-to-contest")}</span>
-            </Link>
+    <div>
 
-            <div className="h-4 w-px bg-border/80 hidden sm:block" />
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground break-words min-w-0">
-                  {contest?.name || code}
-                </h1>
-                <Badge variant="outline" className="text-xs tabular-nums">
-                  {code}
-                </Badge>
-                {projectMeta && (
-                  <Badge variant="secondary" className="text-[10px] gap-1">
-                    <span>{projectMeta.name}</span>
-                  </Badge>
-                )}
-                <Badge
-                  variant={isActive ? "default" : isUpcoming ? "outline" : "secondary"}
-                  className={`text-[10px] ${
-                    isActive
-                      ? "bg-success hover:bg-success/90 text-success-foreground"
-                      : isUpcoming
-                      ? "border-warning/40 text-warning bg-warning/10 font-semibold"
-                      : ""
-                  }`}
-                >
-                  {isActive
-                    ? t("feather-contest-status-active")
-                    : isUpcoming
-                    ? t("feather-contest-status-upcoming")
-                    : t("feather-contest-status-ended")}
-                </Badge>
-
-                {countdownLabel && (
-                  <Badge
-                    variant="outline"
-                    className={`text-[10px] font-medium gap-1 hidden sm:inline-flex ${
-                      isUpcoming
-                        ? "border-warning/30 text-warning bg-warning/5"
-                        : isActive
-                        ? "border-success/30 text-success bg-success/5"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {isUpcoming ? (
-                      <Clock className="h-3 w-3 text-warning" />
-                    ) : isActive ? (
-                      <Flame className="h-3 w-3 text-success" />
-                    ) : (
-                      <CheckCircle2 className="h-3 w-3 text-muted-foreground" />
-                    )}
-                    <span>{countdownLabel}</span>
-                  </Badge>
-                )}
-
-                {contest?.start_date && contest?.end_date && (
-                  <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-muted-foreground ml-1.5 tabular-nums">
-                    <Calendar className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span>
-                      {formatDate(contest.start_date, { timeZone: contest.wiki_tz || "UTC" })} – {formatDate(contest.end_date, { timeZone: contest.wiki_tz || "UTC" })}
-                    </span>
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => refetchStats()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/70 bg-card hover:bg-muted/50 text-xs text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-sm"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>{t("feather-stats-refresh")}</span>
-            </button>
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "text-xs h-8 cursor-pointer gap-1",
-              })}
-            >
-              <span>{t("feather-contest-tab-submissions")}</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
-      )}
-
-      <div className={embedded ? "space-y-6" : "w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"}>
+      <div className="space-y-6">
         {/* Error Alert */}
         {isStatsError && (
           <div className="p-4 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-semibold flex items-center gap-2">

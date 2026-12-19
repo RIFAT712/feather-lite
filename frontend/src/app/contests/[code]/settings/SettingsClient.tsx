@@ -15,7 +15,6 @@ import {
   UserSession,
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
-import { getProjectMeta } from "@/lib/wikis";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -30,7 +29,6 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   Calendar,
@@ -69,19 +67,16 @@ interface SettingsClientProps {
   code: string;
   initialContest?: Contest | null;
   initialMe?: UserSession | null;
-  /** Rendered as a tab under the contest header: no back link or page padding of its own. */
-  embedded?: boolean;
 }
 
 export default function SettingsClient({
   code,
   initialContest,
   initialMe,
-  embedded = false,
 }: SettingsClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   // Load contest & current user
   const { data: contest } = useQuery<Contest | null>({
@@ -365,8 +360,6 @@ export default function SettingsClient({
     }
   };
 
-  const pMeta = getProjectMeta(editWikiDbName || contest?.wiki_dbname || "bnwiki");
-  const pName = t(`feather-project-${pMeta.id}`) || (locale === "bn" ? pMeta.nativeName : pMeta.name);
 
   // Ranking metric (accepted articles vs total words). A multi-community
   // campaign has it too: it orders the "All communities" leaderboard, while
@@ -468,47 +461,7 @@ export default function SettingsClient({
   );
 
   return (
-    <div className={embedded ? "space-y-6" : "w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"}>
-      {/* Navigation Breadcrumb */}
-      {!embedded && (
-      <div className="flex items-center justify-between gap-4">
-        <Link
-          href={`/contests/${code}`}
-          className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors group"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
-          <span>{t("feather-contest-back-to-contest")}</span>
-        </Link>
-
-        {contest && (
-          <div className="flex items-center gap-2">
-            {editContestType === "umbrella" ? (
-              <span className="text-xs text-primary flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-primary/30 bg-primary/10 font-medium">
-                <Layers className="h-3.5 w-3.5 shrink-0" />
-                <span>{t("feather-contest-type-umbrella")}</span>
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-border/70 bg-muted/30">
-                <img
-                  src={pMeta.icon}
-                  alt=""
-                  className="h-3.5 w-3.5 object-contain shrink-0"
-                  onError={(e) => {
-                    e.currentTarget.src = "/icons/projects/wikipedia.svg";
-                  }}
-                />
-                <span className="font-medium text-foreground">{pName}</span>
-                {editWikiLang && (
-                  <span className="text-[10px] tabular-nums text-muted-foreground uppercase">
-                    ({editWikiLang})
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-      )}
+    <div className="space-y-6">
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
         {/* Top Header Card with Quick Save */}

@@ -3078,7 +3078,7 @@ export default function ContestDashboardClient({
 
         {/* Former separate pages, now tabs. Panels mount only while active, so their data loads on first open. */}
         <TabsContent value="stats" className="outline-hidden">
-          <ContestStatsClient code={code} initialContest={contest} initialStats={initialContestStats} embedded />
+          <ContestStatsClient code={code} initialContest={contest} initialStats={initialContestStats} />
         </TabsContent>
         <TabsContent value="chat" className="outline-hidden">
           <CommunityChatPanel
@@ -3093,11 +3093,11 @@ export default function ContestDashboardClient({
         </TabsContent>
         {!contest.is_umbrella && (
           <TabsContent value="jury" className="outline-hidden">
-            <JuryHubClient code={code} initialContest={contest} initialUser={me ?? null} initialStats={initialJuryStats ?? null} embedded />
+            <JuryHubClient code={code} initialContest={contest} initialUser={me ?? null} initialStats={initialJuryStats ?? null} />
           </TabsContent>
         )}
         <TabsContent value="settings" className="outline-hidden">
-          <SettingsClient code={code} initialContest={contest} initialMe={me} embedded />
+          <SettingsClient code={code} initialContest={contest} initialMe={me} />
         </TabsContent>
       </Tabs>
 

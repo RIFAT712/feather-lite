@@ -911,11 +911,16 @@ func (h *Handler) ListContests(w http.ResponseWriter, r *http.Request) {
 		       (SELECT COUNT(*) FROM articles a WHERE a.contest_id = c.id AND a.status = 'accepted')
 		         + CASE WHEN c.is_umbrella = 1 THEN (SELECT COUNT(*) FROM articles a JOIN contests s ON s.id = a.contest_id
 		                                             WHERE s.parent_contest_id = c.id AND s.status != 'deleted' AND a.status = 'accepted') ELSE 0 END as accepted_articles,
+		       (SELECT COUNT(*) FROM articles a WHERE a.contest_id = c.id AND a.status = 'pending')
+		         + CASE WHEN c.is_umbrella = 1 THEN (SELECT COUNT(*) FROM articles a JOIN contests s ON s.id = a.contest_id
+		                                             WHERE s.parent_contest_id = c.id AND s.status != 'deleted' AND a.status = 'pending') ELSE 0 END as pending_articles,
 		       (SELECT COUNT(DISTINCT cj.user_id) FROM contest_juries cj WHERE cj.contest_id = c.id) as total_juries,
 		       COALESCE((SELECT GROUP_CONCAT(DISTINCT u.wiki_username) FROM contest_juries cj JOIN users u ON u.id = cj.user_id
 		                 WHERE cj.contest_id = c.id), '') as jury_names,
 		       c.created_by_id,
-		       COALESCE(creator.wiki_username, '') as created_by_username
+		       COALESCE(creator.wiki_username, '') as created_by_username,
+		       c.min_words, c.min_bytes, c.min_refs, c.max_submissions_per_user,
+		       c.rule_must_be_creator, c.rule_created_in_window
 		FROM contests c
 		LEFT JOIN users creator ON c.created_by_id = creator.id
 		WHERE c.is_draft = 0 AND c.parent_contest_id IS NULL AND c.status != 'deleted'
@@ -942,8 +947,10 @@ func (h *Handler) ListContests(w http.ResponseWriter, r *http.Request) {
 			&c.ID, &c.Code, &c.Name, &c.Description, &c.WikiDbName, &c.WikiURL, &c.WikiLang, &c.WikiTZ, &c.OnwikiPageURL,
 			&c.StartDate, &c.EndDate, &c.Status, &c.IsDraft,
 			&isUmbrellaInt, &c.ParentContestID, &c.SubContestCount,
-			&c.TotalArticles, &c.AcceptedArticles, &c.TotalJuries, &juryNames,
+			&c.TotalArticles, &c.AcceptedArticles, &c.PendingArticles, &c.TotalJuries, &juryNames,
 			&c.CreatedByID, &c.CreatedByUsername,
+			&c.MinWords, &c.MinBytes, &c.MinRefs, &c.MaxSubmissionsPerUser,
+			&c.RuleMustBeCreator, &c.RuleCreatedInWindow,
 		)
 		if err != nil {
 			jsonError(w, http.StatusInternalServerError, "Failed to parse contest row")

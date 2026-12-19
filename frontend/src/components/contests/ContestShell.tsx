@@ -124,14 +124,16 @@ export default function ContestShell({
     { id: "settings", label: t("feather-contest-tab-settings"), href: `/contests/${code}/settings`, show: isOrganizer },
   ];
 
+  // Phones get 44px tap targets; desktop keeps its compact controls.
+  const tap = "flex-1 sm:flex-none max-sm:h-11";
   const submitButton = (primary: boolean) =>
     umbrella && onSubmitPicker ? (
-      <Button variant={primary ? "default" : "outline"} onClick={onSubmitPicker} className="flex-1 sm:flex-none">
+      <Button variant={primary ? "default" : "outline"} onClick={onSubmitPicker} className={tap}>
         <Upload />
         {t("feather-campaign-submit-cta")}
       </Button>
     ) : (
-      <Link href={`/contests/${code}/submit`} className={buttonVariants({ variant: primary ? "default" : "outline", className: "flex-1 sm:flex-none" })}>
+      <Link href={`/contests/${code}/submit`} className={buttonVariants({ variant: primary ? "default" : "outline", className: tap })}>
         <Upload />
         {t("feather-contest-action-submit")}
       </Link>
@@ -204,13 +206,13 @@ export default function ContestShell({
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {reviewing && (
-            <Link href={`/contests/${code}/review`} className={buttonVariants({ className: "flex-1 sm:flex-none" })}>
+            <Link href={`/contests/${code}/review`} className={buttonVariants({ className: tap })}>
               <ShieldCheck />
               {t("feather-contest-action-review")}
             </Link>
           )}
           {canSubmit && submitButton(!reviewing)}
-          <Button variant="outline" size="icon" onClick={() => setShareOpen(true)} title={t("feather-contest-share-btn")} aria-label={t("feather-contest-share-btn")}>
+          <Button variant="outline" size="icon" className="max-sm:size-11" onClick={() => setShareOpen(true)} title={t("feather-contest-share-btn")} aria-label={t("feather-contest-share-btn")}>
             <Share2 />
           </Button>
           {menu}
@@ -277,8 +279,12 @@ export default function ContestShell({
 
       {/* One row of tabs */}
       {showTabs && (
-        <nav aria-label={t("feather-contest-sections")} className="no-scrollbar mt-5 -mx-4 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
-          <ul className="flex min-w-max gap-1">
+        <nav
+          aria-label={t("feather-contest-sections")}
+          className="no-scrollbar mt-5 -mx-4 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]"
+        >
+          {/* pe-10: the last tab can scroll clear of the fade */}
+          <ul className="flex min-w-max gap-1 max-sm:pe-10">
             {tabs.filter((tab) => tab.show).map((tab) => {
               const inPage = IN_PAGE.includes(tab.id);
               const href = inPage ? `/contests/${code}?tab=${tab.id}` : tab.href;
@@ -296,7 +302,8 @@ export default function ContestShell({
                       }
                     }}
                     className={cn(
-                      "relative block px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+                      "relative flex items-center px-3 py-2.5 max-sm:min-h-11 text-sm font-medium whitespace-nowrap transition-colors rounded-t-md",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       "after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full",
                       isActive ? "text-foreground after:bg-primary" : "text-muted-foreground hover:text-foreground"
                     )}

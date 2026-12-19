@@ -76,7 +76,7 @@ export default function CommunityChatPanel({
 }: CommunityChatPanelProps) {
   const { t, formatDate, n } = useI18n();
   const queryClient = useQueryClient();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Active channel: "local" (contest chat) vs "campaign" (umbrella lounge)
   const [activeChannel, setActiveChannel] = useState<"local" | "campaign">("local");
@@ -132,11 +132,11 @@ export default function CommunityChatPanel({
 
   const messages: CommunityChatMessage[] = messagesData?.items || [];
 
-  // Scroll to bottom when messages update
+  // Keep the newest message in view by scrolling the list itself. scrollIntoView would also
+  // scroll the page, pulling the contest header and tabs out of sight.
   useEffect(() => {
-    if (messages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
+    const el = listRef.current;
+    if (el && messages.length > 0) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   // Mutation: Post Message
@@ -223,7 +223,8 @@ export default function CommunityChatPanel({
       {/* Header with Channel Switcher and Security Actions */}
       <CardHeader className="p-3.5 sm:p-4 border-b border-border/60 bg-muted/20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Channel Tabs */}
+          {/* Channel switcher: only when there is a second (campaign) channel to switch to */}
+          {(isUmbrella || parentContestId) ? (
           <div className="flex items-center gap-1.5 p-1 rounded-lg bg-muted/60 border border-border/40 w-fit">
             <button
               type="button"
@@ -253,6 +254,7 @@ export default function CommunityChatPanel({
               </button>
             )}
           </div>
+          ) : <span aria-hidden="true" />}
 
           {/* Right Status Actions & Admin Tools */}
           <div className="flex items-center gap-2">
@@ -325,7 +327,7 @@ export default function CommunityChatPanel({
         )}
 
         {/* Messages Stream Container */}
-        <div className="h-[55dvh] min-h-[260px] sm:h-[420px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3.5 bg-muted/5">
+        <div ref={listRef} className="h-[min(60dvh,520px)] min-h-[260px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3.5 bg-muted/5">
           {isLoadingMessages ? (
             <div className="h-full flex items-center justify-center text-xs text-muted-foreground gap-2">
               <RefreshCw className="h-4 w-4 animate-spin text-primary" />
@@ -338,9 +340,6 @@ export default function CommunityChatPanel({
               </div>
               <p className="text-xs font-medium text-foreground max-w-sm">
                 {t("feather-chat-empty")}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-1 max-w-xs">
-                {t("feather-chat-rules-hint")}
               </p>
             </div>
           ) : (
@@ -450,7 +449,6 @@ export default function CommunityChatPanel({
               );
             })
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Input Composer Section */}

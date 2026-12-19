@@ -81,7 +81,8 @@ export default function ContestStatsClient({
   });
 
   const { data: standings } = useQuery<StandingEntry[]>({
-    queryKey: ["standings", code],
+    // The dashboard's key for the unfiltered standings, so opening this tab reuses its data.
+    queryKey: ["standings", code, "all"],
     queryFn: () => fetchStandings(code),
     staleTime: 60 * 1000,
   });

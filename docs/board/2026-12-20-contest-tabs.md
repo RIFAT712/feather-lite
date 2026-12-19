@@ -41,3 +41,6 @@ A1 → A6 → A11 → A13 → A2a (Jury) → A2b (Stats) → A3 → A3b+A5 → A
 
 ## Conditions for merge
 tsc and `pnpm check:colors` pass; grep counts for sub-12px and `muted-foreground/NN` are 0 in the four files; no new components, tokens or dependencies; exactly one h1 on every tab; Brave screenshots at 390 and 1440, light and dark, for all four tabs; chat never scrolls the page; i18n in en/bn/qqq together; `l10n` synced after the push.
+
+## Amendment during the build: reviewer performance stays in Statistics
+A2 moved Stats' "Reviewer performance" and "Judging progress" to a link to the Jury stats tab. That tab is shown only to juries and organizers (`ContestShell` `show: isJuryOrOrganizer`), so the link would hide reviewer figures from the public, and AGENTS.md 5.L lists the reviewer table as part of the public statistics. That part of A2 was not built; the rest was (KPI row → one words line, donut centre total removed, standings preview → link).

@@ -344,6 +344,7 @@
     "feather-stats-words-accepted": "Label for words count of accepted articles.",
     "feather-stats-words-pending": "Label for words count of pending articles.",
     "feather-stats-words-rejected": "Label for words count of rejected articles.",
+    "feather-stats-full-standings": "Link at the end of the Statistics tab of a contest; opens the Standings tab with the full participant ranking.",
     "feather-stats-words-avg": "Label for average words per submitted article.",
     "feather-stats-participants": "Card heading for participant and reviewer metrics.",
     "feather-stats-accepted-participants": "Sub-label for number of participants who have at least one accepted article.",

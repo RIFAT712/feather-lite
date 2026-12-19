@@ -83,12 +83,7 @@ export function StatusDonut({ counts }: { counts: { accepted: number; pending: n
             offset += len;
             return seg;
           })}
-          <text x="70" y="68" textAnchor="middle" className="fill-foreground text-[22px] font-bold">
-            {n(total)}
-          </text>
-          <text x="70" y="86" textAnchor="middle" className="fill-muted-foreground text-[10px]">
-            {t("feather-stats-chart-articles")}
-          </text>
+
         </svg>
         <ul className="w-full space-y-2 text-sm">
           {STATUS.map(({ key, color, label, Icon }) => (

@@ -230,7 +230,7 @@ function ParticipantArticlesDrawer({
                       {art.title}
                     </a>
                     {art.validation_error && (
-                      <div className="text-[10px] text-destructive break-words mt-0.5">{art.validation_error}</div>
+                      <div className="text-xs text-destructive break-words mt-0.5">{art.validation_error}</div>
                     )}
                   </TableCell>
                   <TableCell className="text-xs align-top">
@@ -260,7 +260,7 @@ function ParticipantArticlesDrawer({
                       href={`${baseWiki}/wiki/${encodeURIComponent(art.title)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-muted-foreground/60 hover:text-primary p-1 inline-flex"
+                      className="text-muted-foreground hover:text-primary p-1 inline-flex"
                       title="Open on Wikipedia"
                     >
                       <ExternalLink className="h-3 w-3" />
@@ -1357,11 +1357,11 @@ export default function ContestDashboardClient({
                                 {wikiInfo?.nativeName || wikiInfo?.englishName || pMeta.name}
                               </span>
                               <span>•</span>
-                              <Badge variant="outline" className="text-[10px] tabular-nums px-1.5 py-0 h-4">
+                              <Badge variant="outline" className="text-xs tabular-nums px-1.5 py-0 h-4">
                                 {sub.wiki_dbname}
                               </Badge>
                               {sub.min_words > 0 && (
-                                <span className="text-[11px] tabular-nums">
+                                <span className="text-xs tabular-nums">
                                   {t("feather-campaign-min-words-pill", n(sub.min_words))}
                                 </span>
                               )}
@@ -1621,12 +1621,12 @@ export default function ContestDashboardClient({
                                             <h5 className="font-semibold text-xs text-foreground truncate">
                                               {cCandidate.name}
                                             </h5>
-                                            <Badge variant="outline" className="text-[10px] tabular-nums px-1 py-0">
+                                            <Badge variant="outline" className="text-xs tabular-nums px-1 py-0">
                                               {cCandidate.code}
                                             </Badge>
                                           </div>
 
-                                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             <span className="flex items-center gap-1">
                                               <img
                                                 src={pMeta.icon}
@@ -1637,7 +1637,7 @@ export default function ContestDashboardClient({
                                                 }}
                                               />
                                               <span>{wikiInfo?.nativeName || pMeta.name}</span>
-                                              <span className="tabular-nums uppercase text-[10px]">
+                                              <span className="tabular-nums uppercase text-xs">
                                                 ({cCandidate.wiki_lang})
                                               </span>
                                             </span>
@@ -1776,7 +1776,7 @@ export default function ContestDashboardClient({
 
                                   return (
                                     <div
-                                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 whitespace-nowrap h-5 ${badgeClass}`}
+                                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border shrink-0 whitespace-nowrap h-5 ${badgeClass}`}
                                     >
                                       {dotEl}
                                       <span>{label}</span>
@@ -1787,7 +1787,7 @@ export default function ContestDashboardClient({
                                 {/* Wiki Project Badge */}
                                 <Badge
                                   variant="outline"
-                                  className="text-[11px] font-medium gap-1.5 px-2 py-0.5 h-5 text-foreground/90 bg-muted/40 dark:bg-muted/30 border-border/70 shrink-0 whitespace-nowrap"
+                                  className="text-xs font-medium gap-1.5 px-2 py-0.5 h-5 text-foreground/90 bg-muted/40 dark:bg-muted/30 border-border/70 shrink-0 whitespace-nowrap"
                                   title={`${wikiInfo?.englishName || pMeta.name} (${sub.wiki_dbname})`}
                                 >
                                   <img
@@ -1804,7 +1804,7 @@ export default function ContestDashboardClient({
                                   />
                                   <span className="font-medium text-foreground">{wikiInfo?.nativeName || wikiInfo?.englishName || pMeta.name}</span>
                                   {sub.wiki_lang && (
-                                    <span className="text-[10px] tabular-nums text-muted-foreground uppercase">
+                                    <span className="text-xs tabular-nums text-muted-foreground uppercase">
                                       ({sub.wiki_lang})
                                     </span>
                                   )}
@@ -1812,10 +1812,10 @@ export default function ContestDashboardClient({
                               </div>
 
                               <span
-                                className="text-[11px] font-medium text-muted-foreground flex items-center gap-1 shrink-0 whitespace-nowrap ml-auto"
+                                className="text-xs font-medium text-muted-foreground flex items-center gap-1 shrink-0 whitespace-nowrap ml-auto"
                                 title={`${formatDate(sub.start_date || contest.start_date, { timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })} – ${formatDate(sub.end_date || contest.end_date, { timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })}`}
                               >
-                                <Calendar className="h-3 w-3 text-muted-foreground/70 shrink-0" />
+                                <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
                                 <span>
                                   {formatDate(sub.start_date || contest.start_date, { month: "short", day: "numeric", timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })} – {formatDate(sub.end_date || contest.end_date, { month: "short", day: "numeric", timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })}
                                 </span>
@@ -1854,17 +1854,17 @@ export default function ContestDashboardClient({
 
                               {/* Rule Requirement Pills */}
                               <div className="flex items-center gap-1.5 flex-wrap text-xs text-muted-foreground pt-0.5">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/60 border border-border/70 text-[11px] font-medium text-foreground/80">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/60 border border-border/70 text-xs font-medium text-foreground/80">
                                   <ShieldCheck className="h-3 w-3 text-primary shrink-0" />
                                   <span>{t("feather-campaign-local-rules-custom")}</span>
                                 </span>
                                 {showWords && sub.min_words > 0 && (
-                                  <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/60 text-[11px] tabular-nums">
+                                  <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/60 text-xs tabular-nums">
                                     {t("feather-campaign-min-words-pill", n(sub.min_words))}
                                   </span>
                                 )}
                                 {showBytes && sub.min_bytes > 0 && (
-                                  <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/60 text-[11px] tabular-nums">
+                                  <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/60 text-xs tabular-nums">
                                     {t("feather-campaign-min-bytes-pill", n(sub.min_bytes))}
                                   </span>
                                 )}
@@ -1873,9 +1873,9 @@ export default function ContestDashboardClient({
 
                             {/* Timeline Tracker */}
                             <div className="space-y-1.5 pt-0.5">
-                              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                                <span className="flex items-center gap-1.5 text-[10.5px] font-medium">
-                                  <Clock className={`h-3 w-3 shrink-0 ${isSubUpcoming ? "text-info" : isSubActive ? "text-success" : "text-muted-foreground/70"}`} />
+                              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                <span className="flex items-center gap-1.5 text-xs font-medium">
+                                  <Clock className={`h-3 w-3 shrink-0 ${isSubUpcoming ? "text-info" : isSubActive ? "text-success" : "text-muted-foreground"}`} />
                                   <span>
                                     {isSubEnded
                                       ? t("feather-contest-ended")
@@ -1888,7 +1888,7 @@ export default function ContestDashboardClient({
                                       : t("feather-contest-days-left", subTime.diffDays)}
                                   </span>
                                 </span>
-                                <span className="tabular-nums text-[10px] text-muted-foreground/80">
+                                <span className="tabular-nums text-xs text-muted-foreground">
                                   {isSubUpcoming
                                     ? formatDate(sub.start_date || contest.start_date, { month: "short", day: "numeric", timeZone: sub.wiki_tz || contest.wiki_tz || "UTC" })
                                     : t("feather-time-elapsed", isSubEnded ? 100 : subTime.percent)}
@@ -1913,21 +1913,21 @@ export default function ContestDashboardClient({
                             {/* Clean Metrics Row */}
                             <div className="flex items-center gap-3 text-xs text-muted-foreground pt-2 border-t border-border/50">
                               <span className="flex items-center gap-1.5" title={t("feather-contest-submitted")}>
-                                <FileText className="h-3.5 w-3.5 text-muted-foreground/70" />
+                                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                                 <strong className="text-foreground font-semibold tabular-nums text-xs">{n(sub.total_articles)}</strong>
-                                <span className="text-[11px] text-muted-foreground">{t("feather-contest-submitted")}</span>
+                                <span className="text-xs text-muted-foreground">{t("feather-contest-submitted")}</span>
                               </span>
 
                               <span className="flex items-center gap-1.5" title={t("feather-contest-accepted")}>
-                                <CheckCircle2 className={`h-3.5 w-3.5 ${sub.accepted_articles > 0 ? "text-success" : "text-muted-foreground/60"}`} />
+                                <CheckCircle2 className={`h-3.5 w-3.5 ${sub.accepted_articles > 0 ? "text-success" : "text-muted-foreground"}`} />
                                 <strong className="text-foreground font-semibold tabular-nums text-xs">{n(sub.accepted_articles)}</strong>
-                                <span className="text-[11px] text-muted-foreground">{t("feather-contest-accepted")}</span>
+                                <span className="text-xs text-muted-foreground">{t("feather-contest-accepted")}</span>
                               </span>
 
                               <span className="flex items-center gap-1.5 ml-auto text-muted-foreground" title={t("feather-contest-participants")}>
-                                <Users className="h-3.5 w-3.5 text-muted-foreground/70" />
+                                <Users className="h-3.5 w-3.5 text-muted-foreground" />
                                 <strong className="text-foreground font-semibold tabular-nums text-xs">{n(sub.total_submitters)}</strong>
-                                <span className="text-[11px]">{t("feather-contest-participants")}</span>
+                                <span className="text-xs">{t("feather-contest-participants")}</span>
                               </span>
                             </div>
                           </div>
@@ -2035,7 +2035,7 @@ export default function ContestDashboardClient({
                 <div className="mt-2 space-y-2">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>MediaWiki Wikitable Preview:</span>
-                    <span className="tabular-nums text-[10px] uppercase">
+                    <span className="tabular-nums text-xs uppercase">
                       {exportMode === "detailed" ? "Detailed Mode" : "Summary Mode"}
                     </span>
                   </div>
@@ -2284,7 +2284,7 @@ export default function ContestDashboardClient({
                               <TableCell className="text-xs">
                                 <div className="flex flex-wrap items-center gap-1">
                                   {(s.wikis_contributed || []).map((w) => (
-                                    <Badge key={w} variant="secondary" className="px-1.5 py-0 tabular-nums text-[10px]">
+                                    <Badge key={w} variant="secondary" className="px-1.5 py-0 tabular-nums text-xs">
                                       {w}
                                     </Badge>
                                   ))}
@@ -2559,32 +2559,32 @@ export default function ContestDashboardClient({
                                   </TableCell>
                                   <TableCell className="text-right text-xs">
                                     {sub.accepted > 0 ? (
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-success/10 text-success border border-success/20">
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-success/10 text-success border border-success/20">
                                         <CheckCircle2 className="h-3 w-3" />
                                         <span>{n(sub.accepted)}</span>
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/40 tabular-nums">{n(0)}</span>
+                                      <span className="text-muted-foreground tabular-nums">{n(0)}</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right text-xs">
                                     {sub.pending > 0 ? (
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-warning/10 text-warning border border-warning/20">
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-warning/10 text-warning border border-warning/20">
                                         <Clock className="h-3 w-3" />
                                         <span>{n(sub.pending)}</span>
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/40 tabular-nums">{n(0)}</span>
+                                      <span className="text-muted-foreground tabular-nums">{n(0)}</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right text-xs">
                                     {sub.rejected > 0 ? (
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-destructive/10 text-destructive border border-destructive/20">
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-destructive/10 text-destructive border border-destructive/20">
                                         <XCircle className="h-3 w-3" />
                                         <span>{n(sub.rejected)}</span>
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/40 tabular-nums">{n(0)}</span>
+                                      <span className="text-muted-foreground tabular-nums">{n(0)}</span>
                                     )}
                                   </TableCell>
                                   {showWords && (
@@ -2601,7 +2601,7 @@ export default function ContestDashboardClient({
                                     <Link
                                       href={`/contests/${code}/users/${encodeURIComponent(sub.username)}`}
                                       onClick={(e) => e.stopPropagation()}
-                                      className="text-muted-foreground/60 hover:text-primary transition-colors p-1 inline-flex"
+                                      className="text-muted-foreground hover:text-primary transition-colors p-1 inline-flex"
                                       title="View contest profile"
                                     >
                                       <ExternalLink className="h-3.5 w-3.5" />
@@ -2681,7 +2681,7 @@ export default function ContestDashboardClient({
                                   <ExternalLink className="h-2.5 w-2.5 opacity-40" />
                                 </a>
                                 {art.re_review_requested && (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-warning bg-warning/15 border border-warning/30 px-1.5 py-0.2 rounded-full shrink-0">
+                                  <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning bg-warning/15 border border-warning/30 px-1.5 py-0.2 rounded-full shrink-0">
                                     <RefreshCw className="h-2.5 w-2.5" />
                                     <span>{t("feather-rereview-badge")}</span>
                                   </span>
@@ -2727,7 +2727,7 @@ export default function ContestDashboardClient({
                                     title={t("feather-rereview-already-requested")}
                                   >
                                     <RefreshCw className="h-3 w-3 text-warning dark:text-warning" />
-                                    <span className="text-[11px] hidden md:inline">
+                                    <span className="text-xs hidden md:inline">
                                       {t("feather-rereview-badge")}
                                     </span>
                                   </Button>
@@ -2745,7 +2745,7 @@ export default function ContestDashboardClient({
                                     title={t("feather-rereview-btn")}
                                   >
                                     <RefreshCw className="h-3 w-3" />
-                                    <span className="text-[11px] hidden md:inline">
+                                    <span className="text-xs hidden md:inline">
                                       {t("feather-rereview-btn")}
                                     </span>
                                   </Button>
@@ -2758,7 +2758,7 @@ export default function ContestDashboardClient({
                                     title={t("feather-discussion-title")}
                                   >
                                     <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                                    <span className="text-[11px] hidden md:inline">
+                                    <span className="text-xs hidden md:inline">
                                       {t("feather-discussion-btn-empty")}
                                     </span>
                                   </Button>
@@ -2772,7 +2772,7 @@ export default function ContestDashboardClient({
                                   title={t("feather-discussion-title")}
                                 >
                                   <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                                  <span className="text-[11px] hidden md:inline">
+                                  <span className="text-xs hidden md:inline">
                                     {t("feather-discussion-btn-empty")}
                                   </span>
                                 </Button>
@@ -2801,7 +2801,7 @@ export default function ContestDashboardClient({
                               {art.title}
                               <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                             </a>
-                            <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
                               <span className="break-words">{t("feather-contest-by-user", art.submitter_username)}</span>
                               <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                             </div>
@@ -2818,7 +2818,7 @@ export default function ContestDashboardClient({
                                 ? "outline"
                                 : "secondary"
                             }
-                            className={`text-[10px] font-semibold uppercase px-2 py-0.5 shrink-0 ${
+                            className={`text-xs font-semibold uppercase px-2 py-0.5 shrink-0 ${
                               art.status === "accepted"
                                 ? "bg-success hover:bg-success/90 text-success-foreground"
                                 : ""
@@ -2834,7 +2834,7 @@ export default function ContestDashboardClient({
                           </Badge>
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/40">
                           {showWords && (
                             <span className="tabular-nums text-foreground font-medium">
                               {t("feather-review-preview-words", art.word_count)}
@@ -2847,14 +2847,14 @@ export default function ContestDashboardClient({
                             </span>
                           )}
                           <span>·</span>
-                          <span className="text-[10px]">
+                          <span className="text-xs">
                             {formatDate(art.submitted_at)}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between pt-1">
                           {art.re_review_requested ? (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-warning bg-warning/15 border border-warning/30 px-1.5 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning bg-warning/15 border border-warning/30 px-1.5 py-0.5 rounded-full">
                               <RefreshCw className="h-2.5 w-2.5" />
                               <span>{t("feather-rereview-badge")}</span>
                             </span>
@@ -2871,7 +2871,7 @@ export default function ContestDashboardClient({
                               variant="default"
                               size="sm"
                               onClick={() => setDiscussionArticle(art)}
-                              className="h-6 text-[10px] gap-1 px-2 cursor-pointer bg-warning hover:bg-warning/90 text-warning-foreground font-medium shadow-xs"
+                              className="h-6 text-xs gap-1 px-2 cursor-pointer bg-warning hover:bg-warning/90 text-warning-foreground font-medium shadow-xs"
                             >
                               <RefreshCw className="h-2.5 w-2.5" />
                               <span>{t("feather-rereview-btn")}</span>
@@ -2881,7 +2881,7 @@ export default function ContestDashboardClient({
                               variant="outline"
                               size="sm"
                               onClick={() => setDiscussionArticle(art)}
-                              className="h-6 text-[11px] gap-1 px-2 cursor-pointer"
+                              className="h-6 text-xs gap-1 px-2 cursor-pointer"
                             >
                               <MessageSquare className="h-3 w-3 text-primary" />
                               <span>{t("feather-discussion-btn-empty")}</span>
@@ -3119,7 +3119,7 @@ export default function ContestDashboardClient({
                           <TableRow key={j.username} className="hover:bg-muted/40 transition-colors">
                             <TableCell className="text-xs font-medium">
                               <div className="inline-flex items-center gap-2">
-                                <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px] uppercase">
+                                <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase">
                                   {j.username.charAt(0)}
                                 </div>
                                 <Link
@@ -3194,7 +3194,7 @@ export default function ContestDashboardClient({
                               </Link>
                               <UserBadge username={orgName} contestRoles={contestRoles} />
                             </div>
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-xs text-muted-foreground">
                               {t("feather-role-organizer")}
                             </div>
                           </div>
@@ -3237,7 +3237,7 @@ export default function ContestDashboardClient({
                             </Link>
                             <UserBadge username={juryName} contestRoles={contestRoles} />
                           </div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {contest.is_umbrella ? t("feather-contest-jury-role-organizer") : t("feather-contest-jury-role-member")}
                           </div>
                         </div>
@@ -3279,9 +3279,9 @@ export default function ContestDashboardClient({
                         <div key={sub.code} className="p-3 rounded-lg border border-border/60 bg-muted/20">
                           <div className="font-semibold text-xs text-foreground flex items-center justify-between">
                             <span>{subDisplayName}</span>
-                            <Badge variant="outline" className="text-[10px] tabular-nums">{sub.wiki_dbname}</Badge>
+                            <Badge variant="outline" className="text-xs tabular-nums">{sub.wiki_dbname}</Badge>
                           </div>
-                          <div className="text-[11px] text-muted-foreground mt-1">
+                          <div className="text-xs text-muted-foreground mt-1">
                             {t("feather-contest-jury-assigned-count", sub.total_juries)}
                           </div>
                         </div>

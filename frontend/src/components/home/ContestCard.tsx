@@ -91,7 +91,7 @@ export function RuleChips({ c }: { c: Contest }) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label={t("feather-contest-min-rules")}>
       {(rules.length ? rules : [t("feather-card-open-rules")]).map((r) => (
-        <li key={r} className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border/60">
+        <li key={r} className="rounded-md bg-muted/60 px-2 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border/60">
           {r}
         </li>
       ))}

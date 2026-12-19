@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useTransition } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,7 +15,6 @@ import {
 } from "@/lib/api";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { useI18n } from "@/i18n/I18nContext";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -23,7 +22,6 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  CardAction,
 } from "@/components/ui/card";
 import {
   Table,
@@ -51,9 +49,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   ArrowLeft,
-  CheckCircle2,
-  XCircle,
-  Clock,
   RotateCw,
   FileText,
   Download,
@@ -64,9 +59,7 @@ import {
   Copy,
   Check,
   Code2,
-  ExternalLink,
   ChevronRight,
-  TrendingUp,
 } from "lucide-react";
 import JuryAnalyticsCharts from "@/components/charts/JuryAnalyticsCharts";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
@@ -351,138 +344,6 @@ export default function JuryHubClient({
           </Link>
         </div>
       </div>
-
-      {/* 2. Bento KPI Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        
-        {/* Metric 1: Total Submitted */}
-        <Card className="border-border/70 shadow-sm bg-card/60">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-muted-foreground flex items-center justify-between">
-              <span>{t("feather-jury-stat-total-submitted")}</span>
-              <FileText className="h-3.5 w-3.5 text-muted-foreground/60" />
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold tabular-nums text-foreground">
-              {stats ? n(stats.total_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              {contest?.wiki_dbname ? `${contest.wiki_dbname} submissions` : "All submissions"}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Metric 2: Pending Triage (Needs review) */}
-        <Card className="border-warning/30 bg-warning/5 shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-warning flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                <span>{t("feather-jury-stat-pending")}</span>
-              </span>
-              <Badge variant="outline" className="text-[9px] px-1 py-0 border-warning/40 text-warning dark:text-warning">
-                Backlog
-              </Badge>
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold tabular-nums text-warning dark:text-warning">
-              {stats ? n(stats.pending_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <Link
-              href={`/contests/${code}/review`}
-              className="inline-flex items-center gap-1 text-[11px] text-warning hover:underline mt-0.5 font-medium cursor-pointer"
-            >
-              <span>{t("feather-jury-btn-start-review")}</span>
-              <ChevronRight className="h-3 w-3" />
-            </Link>
-          </CardContent>
-        </Card>
-
-        {/* Metric 3: Accepted Articles */}
-        <Card className="border-success/30 bg-success/5 shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-success flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" />
-                <span>{t("feather-jury-stat-accepted")}</span>
-              </span>
-              {stats && stats.reviewed_articles > 0 && (
-                <Badge variant="outline" className="text-[9px] px-1 py-0 border-success/40 text-success tabular-nums">
-                  {n(Math.round((stats.accepted_articles / stats.reviewed_articles) * 100))}% rate
-                </Badge>
-              )}
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold tabular-nums text-success dark:text-success">
-              {stats ? n(stats.accepted_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Verified & counted
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Metric 4: Rejected / Disqualified */}
-        <Card className="border-destructive/30 bg-destructive/5 shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-destructive flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <XCircle className="h-3 w-3" />
-                <span>{t("feather-jury-stat-rejected")}</span>
-              </span>
-              {stats && stats.reviewed_articles > 0 && (
-                <Badge variant="outline" className="text-[9px] px-1 py-0 border-destructive/40 text-destructive tabular-nums">
-                  {n(Math.round((stats.rejected_articles / stats.reviewed_articles) * 100))}%
-                </Badge>
-              )}
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold tabular-nums text-destructive">
-              {stats ? n(stats.rejected_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Did not meet criteria
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 3. Overall Judging Progress Card */}
-      {stats && (
-        <Card className="border-border/70 shadow-sm bg-card/60">
-          <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
-            <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              <span>{t("feather-jury-overall-progress")}</span>
-            </CardTitle>
-            <span className="tabular-nums text-xs font-bold text-primary">
-              {t(
-                "feather-jury-overall-judged",
-                stats.reviewed_articles,
-                stats.total_articles,
-                stats.progress_percent
-              )}
-            </span>
-          </CardHeader>
-          <CardContent className="p-4 space-y-2.5">
-            {/* Progress Track */}
-            <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden p-0.5 border border-border/40">
-              <div
-                className="h-full bg-primary rounded-full transition-all duration-500 shadow-2xs"
-                style={{ width: `${Math.min(100, Math.max(0, stats.progress_percent))}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium">
-              <span>{n(stats.reviewed_articles)} completed</span>
-              <span>{n(stats.pending_articles)} articles remaining</span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Jury Analytics Graphs */}
       {stats?.juries && stats.juries.length > 0 && (

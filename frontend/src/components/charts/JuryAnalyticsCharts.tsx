@@ -69,13 +69,13 @@ export default function JuryAnalyticsCharts({ juries }: JuryAnalyticsChartsProps
                 <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border/50" />
                 <XAxis
                   dataKey="shortName"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   tickFormatter={(v) => n(Number(v))}
                   axisLine={false}
                   tickLine={false}
@@ -85,7 +85,7 @@ export default function JuryAnalyticsCharts({ juries }: JuryAnalyticsChartsProps
                   cursor={{ fill: "var(--muted)", fillOpacity: 0.35 }}
                   content={<FeatherChartTooltip labelKey="username" />}
                 />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
                 <Bar
                   dataKey="judged"
                   stackId="queue"
@@ -131,13 +131,13 @@ export default function JuryAnalyticsCharts({ juries }: JuryAnalyticsChartsProps
                 <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border/50" />
                 <XAxis
                   dataKey="shortName"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   tickFormatter={(v) => n(Number(v))}
                   axisLine={false}
                   tickLine={false}
@@ -147,7 +147,7 @@ export default function JuryAnalyticsCharts({ juries }: JuryAnalyticsChartsProps
                   cursor={{ fill: "var(--muted)", fillOpacity: 0.35 }}
                   content={<FeatherChartTooltip labelKey="username" />}
                 />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
                 <Bar
                   dataKey="accepted"
                   stackId="verdicts"

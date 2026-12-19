@@ -411,11 +411,11 @@ export default function SettingsClient({
               <span>{t("feather-create-ranking-mode")}</span>
               <span className="text-destructive">*</span>
             </label>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               {t("feather-create-ranking-mode-desc")}
             </p>
           </div>
-          <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto tabular-nums text-muted-foreground border-border/80">
+          <Badge variant="outline" className="text-xs sm:text-xs self-start sm:self-auto tabular-nums text-muted-foreground border-border/80">
             {editRankByWords ? t("feather-create-rank-by-words") : t("feather-create-rank-by-articles")}
           </Badge>
         </div>
@@ -452,7 +452,7 @@ export default function SettingsClient({
                   <span className="h-4 w-4 rounded-full border border-border/80" />
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 {t("feather-create-rank-by-articles-desc")}
               </p>
             </div>
@@ -489,7 +489,7 @@ export default function SettingsClient({
                   <span className="h-4 w-4 rounded-full border border-border/80" />
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 {t("feather-create-rank-by-words-desc")}
               </p>
             </div>
@@ -543,7 +543,7 @@ export default function SettingsClient({
                   <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>{t("feather-create-onwiki-page-label")}</span>
                 </label>
-                <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground border-border/70">
+                <Badge variant="outline" className="text-xs font-normal text-muted-foreground border-border/70">
                   {t("feather-create-opt-no-limit")}
                 </Badge>
               </div>
@@ -560,7 +560,7 @@ export default function SettingsClient({
                   className="pl-9 h-10 text-xs sm:text-sm bg-background border-border/70"
                 />
               </div>
-              <p className="text-[11px] text-muted-foreground leading-normal">
+              <p className="text-xs text-muted-foreground leading-normal">
                 {t("feather-create-onwiki-page-hint")}
               </p>
             </div>
@@ -615,7 +615,7 @@ export default function SettingsClient({
                 <label className="text-xs font-semibold text-foreground">
                   {t("feather-contest-settings-status")}
                 </label>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Active competitions accept participant submissions and allow evaluation.
                 </p>
               </div>
@@ -703,7 +703,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(15)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
+                    className="h-6 text-xs px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +15d
                   </Button>
@@ -712,7 +712,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(30)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
+                    className="h-6 text-xs px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +30d
                   </Button>
@@ -721,7 +721,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(60)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
+                    className="h-6 text-xs px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +60d
                   </Button>
@@ -763,7 +763,7 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinWords ? (
-                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-xs px-1.5 py-0 h-5">
                       {editMinWords} words
                     </Badge>
                   ) : (
@@ -786,13 +786,13 @@ export default function SettingsClient({
                     />
                     {isOrganizer && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Quick:</span>
+                        <span className="text-xs text-muted-foreground font-medium">Quick:</span>
                         {[50, 150, 300, 500].map((val) => (
                           <button
                             key={val}
                             type="button"
                             onClick={() => setEditMinWords(val)}
-                            className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               Number(editMinWords) === val
                                 ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
@@ -805,7 +805,7 @@ export default function SettingsClient({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal">
                     {t("feather-create-no-words-hint")}
                   </p>
                 )}
@@ -832,7 +832,7 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinBytes ? (
-                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-xs px-1.5 py-0 h-5">
                       {t("feather-review-preview-bytes", Number(editMinBytes) || 0)}
                     </Badge>
                   ) : (
@@ -855,13 +855,13 @@ export default function SettingsClient({
                     />
                     {isOrganizer && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Quick:</span>
+                        <span className="text-xs text-muted-foreground font-medium">Quick:</span>
                         {[300, 1000, 3000, 5000].map((val) => (
                           <button
                             key={val}
                             type="button"
                             onClick={() => setEditMinBytes(val)}
-                            className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               Number(editMinBytes) === val
                                 ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
@@ -874,7 +874,7 @@ export default function SettingsClient({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal">
                     {t("feather-create-no-bytes-hint")}
                   </p>
                 )}
@@ -901,7 +901,7 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinRefs ? (
-                    <Badge variant="secondary" className="tabular-nums text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-xs px-1.5 py-0 h-5">
                       {editMinRefs} ref{Number(editMinRefs) > 1 ? "s" : ""}
                     </Badge>
                   ) : (
@@ -924,13 +924,13 @@ export default function SettingsClient({
                     />
                     {isOrganizer && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Quick:</span>
+                        <span className="text-xs text-muted-foreground font-medium">Quick:</span>
                         {[1, 2, 3, 5].map((val) => (
                           <button
                             key={val}
                             type="button"
                             onClick={() => setEditMinRefs(val)}
-                            className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               Number(editMinRefs) === val
                                 ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
@@ -943,7 +943,7 @@ export default function SettingsClient({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal">
                     {t("feather-create-no-refs-hint")}
                   </p>
                 )}
@@ -1027,7 +1027,7 @@ export default function SettingsClient({
                   <div className="text-xs font-semibold text-foreground">
                     {t("feather-contest-settings-rule-mainspace")}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {t("feather-contest-settings-rule-mainspace-hint")}
                   </div>
                 </div>
@@ -1124,11 +1124,11 @@ export default function SettingsClient({
                     <span className="text-xs font-bold text-foreground">
                       {t("feather-create-jury-distribution-shared")}
                     </span>
-                    <Badge variant={!editDistributeJuryQueue ? "default" : "outline"} className="text-[10px]">
+                    <Badge variant={!editDistributeJuryQueue ? "default" : "outline"} className="text-xs">
                       {t("feather-create-jury-distribution-recommended")}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-snug">
+                  <p className="text-xs text-muted-foreground leading-snug">
                     {t("feather-create-jury-distribution-shared-desc")}
                   </p>
                 </button>
@@ -1148,7 +1148,7 @@ export default function SettingsClient({
                       {t("feather-create-jury-distribution-divided")}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-snug">
+                  <p className="text-xs text-muted-foreground leading-snug">
                     {t("feather-create-jury-distribution-divided-desc")}
                   </p>
                 </button>
@@ -1163,7 +1163,7 @@ export default function SettingsClient({
                     <Layers className="h-3.5 w-3.5 text-primary" />
                     <span>{t("feather-create-add-template")}</span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {t("feather-create-add-template-hint")}
                   </div>
                 </div>
@@ -1262,7 +1262,7 @@ export default function SettingsClient({
                 {t("feather-contest-danger-zone")}
               </span>
             </div>
-            <Badge variant="outline" className="border-destructive/30 text-destructive bg-destructive/5 text-[10px] font-medium">
+            <Badge variant="outline" className="border-destructive/30 text-destructive bg-destructive/5 text-xs font-medium">
               {t("feather-contest-danger-irreversible")}
             </Badge>
           </div>
@@ -1318,9 +1318,9 @@ export default function SettingsClient({
               </div>
               <div className="font-semibold text-foreground flex items-center justify-between">
                 <span>{contest.name}</span>
-                <span className="tabular-nums text-[11px] text-muted-foreground">({contest.code})</span>
+                <span className="tabular-nums text-xs text-muted-foreground">({contest.code})</span>
               </div>
-              <div className="flex items-center gap-2 pt-1 border-t border-destructive/15 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-2 pt-1 border-t border-destructive/15 text-xs text-muted-foreground">
                 <span><strong>Wiki:</strong> {contest.wiki_dbname}</span>
                 <span>•</span>
                 <span><strong>Articles:</strong> {contest.total_articles ?? 0}</span>

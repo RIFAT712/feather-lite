@@ -277,7 +277,7 @@ export default function JuryHubClient({
               size="sm"
               onClick={handleRedistribute}
               disabled={isRedistributing}
-              className="h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
+              className="h-10 sm:h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
               title={t("feather-jury-btn-rebalance-hint")}
             >
               <RotateCw className={`h-3 w-3 ${isRedistributing ? "animate-spin" : ""}`} />
@@ -292,7 +292,7 @@ export default function JuryHubClient({
               className={buttonVariants({
                 variant: "outline",
                 size: "sm",
-                className: "h-8 text-xs gap-1.5 cursor-pointer shadow-xs",
+                className: "h-10 sm:h-8 text-xs gap-1.5 cursor-pointer shadow-xs",
               })}
             >
               <Download className="h-3.5 w-3.5 opacity-80" />
@@ -324,12 +324,12 @@ export default function JuryHubClient({
             className={buttonVariants({
               variant: "default",
               size: "sm",
-              className: "h-8 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs",
+              className: "h-10 sm:h-8 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs",
             })}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             <span>{t("feather-jury-open-queue")}</span>
-            <kbd className="hidden sm:inline-flex items-center text-[10px] font-mono font-semibold px-1 py-0.5 rounded bg-primary-foreground/20 text-primary-foreground ms-1">
+            <kbd className="hidden sm:inline-flex items-center text-xs font-mono font-semibold px-1 py-0.5 rounded bg-primary-foreground/20 text-primary-foreground ms-1">
               R
             </kbd>
           </Link>
@@ -397,7 +397,7 @@ export default function JuryHubClient({
                       <TableRow key={jury.username} className="transition-colors hover:bg-muted/40">
                         <TableCell className="font-semibold text-xs sm:text-sm text-foreground">
                           <div className="flex items-center gap-2">
-                            <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px] uppercase shrink-0 border border-primary/20">
+                            <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase shrink-0 border border-primary/20">
                               {jury.username.charAt(0)}
                             </div>
                             <Link
@@ -432,7 +432,7 @@ export default function JuryHubClient({
                                 style={{ width: `${jury.progress_percent}%` }}
                               />
                             </div>
-                            <span className="tabular-nums text-[11px] font-bold">{n(jury.progress_percent)}%</span>
+                            <span className="tabular-nums text-xs font-bold">{n(jury.progress_percent)}%</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
@@ -441,7 +441,7 @@ export default function JuryHubClient({
                             className={buttonVariants({
                               variant: "ghost",
                               size: "xs",
-                              className: "text-[11px] gap-1 cursor-pointer text-primary hover:text-primary",
+                              className: "text-xs gap-1 cursor-pointer text-primary hover:text-primary",
                             })}
                           >
                             <span>{t("feather-jury-action-review-assigned")}</span>
@@ -521,7 +521,7 @@ export default function JuryHubClient({
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-xs font-bold">
                           <span
-                            className={`inline-flex px-1.5 py-0.5 rounded text-[11px] ${
+                            className={`inline-flex px-1.5 py-0.5 rounded text-xs ${
                               jury.acceptance_rate >= 50
                                 ? "bg-success/10 text-success border border-success/20"
                                 : "bg-muted text-muted-foreground border border-border/50"
@@ -560,7 +560,7 @@ export default function JuryHubClient({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyWikitable}
-                className="h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
+                className="h-10 sm:h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
               >
                 {copiedWikitable ? (
                   <Check className="h-3.5 w-3.5 text-success" />

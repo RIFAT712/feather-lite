@@ -21,8 +21,9 @@ interface PageProps {
   searchParams: Promise<{ tab?: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { code } = await params;
+  const { tab } = await searchParams;
   const [contest, messages] = await Promise.all([
     getServerContest(code),
     getServerLocale().then(getServerMessages),
@@ -40,6 +41,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
+    // Settings, the jury hub and chat are for participants, not search results (they were noindex as pages).
+    ...(tab === "settings" || tab === "jury" || tab === "chat" ? { robots: { index: false, follow: true } } : {}),
     alternates: {
       canonical: contestPath,
     },

@@ -10,7 +10,7 @@ import {
   fetchAvailableContests, attachContestToCampaign, detachContestFromCampaign,
   fetchMe, approveContest, fetchJuryStats, fetchContestUserProfile,
   Contest, StandingEntry, Article, SubContestSummary, AvailableContestSummary,
-  UserSession, KeysetResponse, JuryStatsResponse, JuryMemberProgress
+  UserSession, KeysetResponse, JuryStatsResponse, JuryMemberProgress, ContestStatsResponse,
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo, getOnwikiPageLink } from "@/lib/wikis";
@@ -55,6 +55,9 @@ import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal
 import ArticleReviewNote, { ReviewJury, ReviewComment } from "@/components/contests/ArticleReviewNote";
 import StatusText from "@/components/contests/StatusText";
 import CommunityChatPanel from "@/components/chat/CommunityChatPanel";
+import ContestStatsClient from "./stats/ContestStatsClient";
+import JuryHubClient from "./jury/JuryHubClient";
+import SettingsClient from "./settings/SettingsClient";
 
 function ParticipantArticlesDrawer({
   code,
@@ -307,9 +310,10 @@ function ParticipantArticlesDrawer({
 // ?tab= when it names a tab this contest has; otherwise campaigns open on their
 // communities, contests that have not started on About, the rest on Standings.
 function defaultContestTab(contest: Contest, tabParam: string | null, nowMs: number): ContestTab {
+  // The jury hub and settings check rights themselves; the tab row hides them from others.
   const allowed: ContestTab[] = contest.is_umbrella
-    ? ["communities", "about", "submissions", "standings", "people"]
-    : ["about", "submissions", "standings", "people"];
+    ? ["communities", "about", "submissions", "standings", "people", "stats", "chat", "settings"]
+    : ["about", "submissions", "standings", "people", "stats", "chat", "jury", "settings"];
   if (tabParam && allowed.includes(tabParam as ContestTab)) return tabParam as ContestTab;
   if (contest.is_umbrella) return "communities";
   return new Date(contest.start_date).getTime() > nowMs ? "about" : "standings";
@@ -322,6 +326,7 @@ interface ContestDashboardClientProps {
   initialStandings?: StandingEntry[];
   initialArticles?: KeysetResponse | null;
   initialJuryStats?: JuryStatsResponse | null;
+  initialContestStats?: ContestStatsResponse | null;
   serverNow?: number;
 }
 
@@ -332,6 +337,7 @@ export default function ContestDashboardClient({
   initialStandings,
   initialArticles,
   initialJuryStats,
+  initialContestStats,
   serverNow,
 }: ContestDashboardClientProps) {
   const { t, n, formatDate, locale, isRtl } = useI18n();
@@ -762,6 +768,12 @@ export default function ContestDashboardClient({
     if (!contest || activeTab) return;
     setActiveTab(defaultContestTab(contest, tabParam, nowMs));
   }, [contest, activeTab, tabParam, nowMs]);
+  // A link to ?tab=… inside the page (e.g. "Jury stats" in People) switches the tab too.
+  const [seenTabParam, setSeenTabParam] = useState(tabParam);
+  if (tabParam !== seenTabParam) {
+    setSeenTabParam(tabParam);
+    if (contest && tabParam && tabParam !== activeTab) setActiveTab(defaultContestTab(contest, tabParam, nowMs));
+  }
   const changeTab = useCallback((tab: ContestTab) => {
     setActiveTab(tab);
     const q = new URLSearchParams(window.location.search);
@@ -2808,7 +2820,8 @@ export default function ContestDashboardClient({
                       <span>{t("feather-contest-action-review")}</span>
                     </Link>
                     <Link
-                      href={`/contests/${code}/jury`}
+                      href={`/contests/${code}?tab=jury`}
+                      scroll={false}
                       className={buttonVariants({
                         variant: "outline",
                         size: "sm",
@@ -3063,6 +3076,29 @@ export default function ContestDashboardClient({
           </Card>
         </TabsContent>
 
+        {/* Former separate pages, now tabs. Panels mount only while active, so their data loads on first open. */}
+        <TabsContent value="stats" className="outline-hidden">
+          <ContestStatsClient code={code} initialContest={contest} initialStats={initialContestStats} embedded />
+        </TabsContent>
+        <TabsContent value="chat" className="outline-hidden">
+          <CommunityChatPanel
+            contestCode={code}
+            contestName={contest.name}
+            isUmbrella={Boolean(contest.is_umbrella)}
+            parentContestId={contest.parent_contest_id}
+            isJuryOrAdmin={isJuryOrOrganizer}
+            currentUsername={me?.wiki_username}
+            contestRoles={contestRoles}
+          />
+        </TabsContent>
+        {!contest.is_umbrella && (
+          <TabsContent value="jury" className="outline-hidden">
+            <JuryHubClient code={code} initialContest={contest} initialUser={me ?? null} initialStats={initialJuryStats ?? null} embedded />
+          </TabsContent>
+        )}
+        <TabsContent value="settings" className="outline-hidden">
+          <SettingsClient code={code} initialContest={contest} initialMe={me} embedded />
+        </TabsContent>
       </Tabs>
 
       {/* Article Discussion & Re-Review Modal */}

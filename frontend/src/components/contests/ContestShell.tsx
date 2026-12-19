@@ -3,7 +3,7 @@
 // The top of every contest page (except the review console): breadcrumb, title, status and
 // dates, one main action, Share, a line of key facts with the entry rules and one row of tabs. See
 // docs/redesign/layouts.md §2. Tabs on /contests/[code] switch with ?tab= (onTabChange keeps
-// it client-side); Statistics, Chat, Jury hub and Settings are their own routes.
+// it client-side). Every tab, Statistics, Chat, Jury hub and Settings included, renders below this header.
 import * as React from "react";
 import { useState } from "react";
 import Link from "next/link";
@@ -24,7 +24,6 @@ export type ContestTab =
   | "communities" | "about" | "submissions" | "standings" | "people"
   | "stats" | "chat" | "jury" | "settings";
 
-const IN_PAGE: ContestTab[] = ["communities", "about", "submissions", "standings", "people"];
 
 /** Contest rights as the backend's isUserOrganizer / isUserJuryOrOrganizer see them. */
 export function contestRoles(contest?: Contest | null, me?: UserSession | null) {
@@ -112,16 +111,16 @@ export default function ContestShell({
     ? contest.onwiki_page_url ? getOnwikiPageLink(contest.onwiki_page_url, "https://meta.wikimedia.org") : ""
     : getOnwikiPageLink(contest.onwiki_page_url, contest.wiki_url || `https://${contest.wiki_dbname}.org`);
 
-  const tabs: { id: ContestTab; label: string; href: string; show: boolean }[] = [
-    { id: "communities", label: t("feather-campaign-tab-communities"), href: "", show: umbrella },
-    { id: "about", label: t("feather-contest-tab-about"), href: "", show: true },
-    { id: "submissions", label: t("feather-contest-tab-submissions"), href: "", show: true },
-    { id: "standings", label: umbrella ? t("feather-campaign-tab-leaderboard") : t("feather-contest-tab-standings"), href: "", show: true },
-    { id: "people", label: t("feather-contest-tab-people"), href: "", show: true },
-    { id: "stats", label: t("feather-contest-tab-stats"), href: `/contests/${code}/stats`, show: true },
-    { id: "chat", label: t("feather-chat-title"), href: `/contests/${code}/chat`, show: true },
-    { id: "jury", label: t("feather-contest-action-jury-stats"), href: `/contests/${code}/jury`, show: !umbrella && isJuryOrOrganizer },
-    { id: "settings", label: t("feather-contest-tab-settings"), href: `/contests/${code}/settings`, show: isOrganizer },
+  const tabs: { id: ContestTab; label: string; show: boolean }[] = [
+    { id: "communities", label: t("feather-campaign-tab-communities"), show: umbrella },
+    { id: "about", label: t("feather-contest-tab-about"), show: true },
+    { id: "submissions", label: t("feather-contest-tab-submissions"), show: true },
+    { id: "standings", label: umbrella ? t("feather-campaign-tab-leaderboard") : t("feather-contest-tab-standings"), show: true },
+    { id: "people", label: t("feather-contest-tab-people"), show: true },
+    { id: "stats", label: t("feather-contest-tab-stats"), show: true },
+    { id: "chat", label: t("feather-chat-title"), show: true },
+    { id: "jury", label: t("feather-contest-action-jury-stats"), show: !umbrella && isJuryOrOrganizer },
+    { id: "settings", label: t("feather-contest-tab-settings"), show: isOrganizer },
   ];
 
   // Phones get 44px tap targets; desktop keeps its compact controls.
@@ -286,8 +285,7 @@ export default function ContestShell({
           {/* pe-10: the last tab can scroll clear of the fade */}
           <ul className="flex min-w-max gap-1 max-sm:pe-10">
             {tabs.filter((tab) => tab.show).map((tab) => {
-              const inPage = IN_PAGE.includes(tab.id);
-              const href = inPage ? `/contests/${code}?tab=${tab.id}` : tab.href;
+              const href = `/contests/${code}?tab=${tab.id}`;
               const isActive = active === tab.id;
               return (
                 <li key={tab.id}>
@@ -296,7 +294,7 @@ export default function ContestShell({
                     scroll={false}
                     aria-current={isActive ? "page" : undefined}
                     onClick={(e) => {
-                      if (inPage && onTabChange) {
+                      if (onTabChange) {
                         e.preventDefault();
                         onTabChange(tab.id);
                       }

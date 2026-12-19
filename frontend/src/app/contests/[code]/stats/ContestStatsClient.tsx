@@ -49,6 +49,8 @@ interface ContestStatsClientProps {
   code: string;
   initialContest: Contest;
   initialStats?: ContestStatsResponse | null;
+  /** Rendered as a tab under the contest header: no header or page padding of its own. */
+  embedded?: boolean;
 }
 
 const ACCENT_COLOR = "var(--chart-accepted)";
@@ -60,6 +62,7 @@ export default function ContestStatsClient({
   code,
   initialContest,
   initialStats,
+  embedded = false,
 }: ContestStatsClientProps) {
   const { t, formatDate, n, convertDigits } = useI18n();
 
@@ -377,8 +380,9 @@ export default function ContestStatsClient({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-16">
+    <div className={embedded ? "" : "min-h-screen bg-background text-foreground pb-16"}>
       {/* 1. Header Banner (Widescreen 1600px) */}
+      {!embedded && (
       <div className="border-b border-border/70 bg-card/85 shadow-xs backdrop-blur-md sticky top-14 z-20">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -483,8 +487,9 @@ export default function ContestStatsClient({
           </div>
         </div>
       </div>
+      )}
 
-      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div className={embedded ? "space-y-6" : "w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"}>
         {/* Error Alert */}
         {isStatsError && (
           <div className="p-4 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-semibold flex items-center gap-2">
@@ -891,7 +896,7 @@ export default function ContestStatsClient({
                   </Link>
 
                   <Link
-                    href={`/contests/${code}/jury`}
+                    href={`/contests/${code}?tab=jury`}
                     className={buttonVariants({
                       variant: "outline",
                       size: "sm",

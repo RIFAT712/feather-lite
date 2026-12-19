@@ -21,6 +21,18 @@ const nextConfig: NextConfig = {
         destination: "https://feather.toolforge.org/:path*",
         permanent: true,
       },
+      // These contest pages became tabs of the contest page (?tab=).
+      ...[
+        ["stats", "stats"],
+        ["statistics", "stats"],
+        ["chat", "chat"],
+        ["jury", "jury"],
+        ["settings", "settings"],
+      ].map(([from, tab]) => ({
+        source: `/contests/:code/${from}`,
+        destination: `/contests/:code?tab=${tab}`,
+        permanent: true,
+      })),
     ];
   },
   async headers() {

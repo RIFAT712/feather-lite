@@ -77,6 +77,8 @@ interface JuryHubClientProps {
   initialContest: Contest | null;
   initialUser: UserSession | null;
   initialStats: JuryStatsResponse | null;
+  /** Rendered as a tab under the contest header: only the action buttons stay from the page header. */
+  embedded?: boolean;
 }
 
 export default function JuryHubClient({
@@ -84,6 +86,7 @@ export default function JuryHubClient({
   initialContest,
   initialUser,
   initialStats,
+  embedded = false,
 }: JuryHubClientProps) {
   const queryClient = useQueryClient();
   const { t, n } = useI18n();
@@ -281,10 +284,11 @@ export default function JuryHubClient({
   }
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl space-y-6">
+    <div className={embedded ? "space-y-6" : "container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl space-y-6"}>
       
       {/* 1. Executive Navigation & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border/70">
+      <div className={embedded ? "flex flex-wrap justify-end gap-2.5" : "flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border/70"}>
+        {!embedded && (
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <Link
@@ -312,6 +316,7 @@ export default function JuryHubClient({
             <span>{t("feather-jury-hub-title")}</span>
           </h1>
         </div>
+        )}
 
         {/* Action Toolbar */}
         <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center">

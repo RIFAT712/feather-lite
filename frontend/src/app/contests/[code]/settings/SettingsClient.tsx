@@ -69,12 +69,15 @@ interface SettingsClientProps {
   code: string;
   initialContest?: Contest | null;
   initialMe?: UserSession | null;
+  /** Rendered as a tab under the contest header: no back link or page padding of its own. */
+  embedded?: boolean;
 }
 
 export default function SettingsClient({
   code,
   initialContest,
   initialMe,
+  embedded = false,
 }: SettingsClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -465,8 +468,9 @@ export default function SettingsClient({
   );
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className={embedded ? "space-y-6" : "w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"}>
       {/* Navigation Breadcrumb */}
+      {!embedded && (
       <div className="flex items-center justify-between gap-4">
         <Link
           href={`/contests/${code}`}
@@ -504,6 +508,7 @@ export default function SettingsClient({
           </div>
         )}
       </div>
+      )}
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
         {/* Top Header Card with Quick Save */}

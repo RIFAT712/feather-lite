@@ -38,7 +38,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const path = `${baseUrl}/contests/${encodeURIComponent(c.code)}`;
     const freq = c.status === "ended" ? "monthly" : "daily";
     entries.push({ url: path, changeFrequency: freq, priority: c.status === "ended" ? 0.5 : 0.8 });
-    entries.push({ url: `${path}/stats`, changeFrequency: freq, priority: 0.4 });
   }
   return entries;
 }

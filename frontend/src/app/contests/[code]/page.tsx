@@ -6,13 +6,19 @@ import {
   getServerStandings,
   getServerContestArticles,
   getServerJuryStats,
+  getServerContestStats,
 } from "@/lib/server-api";
 import { getServerLocale, getServerMessages } from "@/i18n/server";
 import en from "@/i18n/en.json";
 import ContestDashboardClient from "./ContestDashboardClient";
 
+// Hosts the settings and statistics tabs: never serve a cached snapshot (AGENTS.md 5.H).
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 interface PageProps {
   params: Promise<{ code: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -80,16 +86,19 @@ function contestJsonLd(c: Contest) {
   };
 }
 
-export default async function ContestDashboardPage({ params }: PageProps) {
+export default async function ContestDashboardPage({ params, searchParams }: PageProps) {
   const { code } = await params;
+  const { tab } = await searchParams;
   const contestPromise = getServerContest(code);
-  const [contest, me, standings, articles, juryStats] = await Promise.all([
+  const [contest, me, standings, articles, juryStats, contestStats] = await Promise.all([
     contestPromise,
     getServerMe(),
     getServerStandings(code),
     getServerContestArticles(code, 50),
     // Campaigns have no central jury statistics (the API answers 400).
     contestPromise.then((c) => (c?.is_umbrella ? null : getServerJuryStats(code))),
+    // Statistics are heavy: fetched on the server only when that tab is opened directly.
+    tab === "stats" ? getServerContestStats(code) : null,
   ]);
 
   return (
@@ -109,6 +118,7 @@ export default async function ContestDashboardPage({ params }: PageProps) {
       initialStandings={standings}
       initialArticles={articles}
       initialJuryStats={juryStats}
+      initialContestStats={contestStats}
       serverNow={Date.now()}
     />
     </>

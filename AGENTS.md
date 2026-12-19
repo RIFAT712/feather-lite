@@ -246,14 +246,12 @@ All agents modifying code in this repository must uphold the following rules:
 * **Covered SSR Routes:**
   * `/` (`page.tsx` -> `HomeClient.tsx`): Pre-fetches `getServerContests()` and `getServerPlatformOverview()`, completely eliminating skeleton flash on Platform Pulse metrics and daily activity sparkline.
   * `/contests/[code]` (`page.tsx` -> `ContestDashboardClient.tsx`): Pre-renders contest metadata, description, wiki details, and generates OpenGraph tags via `getServerContest()`.
-  * `/contests/[code]/settings` (`page.tsx` -> `SettingsClient.tsx`): Pre-renders contest configuration and settings form.
-  * `/contests/[code]/stats` (`page.tsx` -> `ContestStatsClient.tsx`): Pre-renders contest metadata, status counts, daily submission and judgment curves, and submitter standings.
-  * `/contests/[code]/jury` (`page.tsx` -> `JuryHubClient.tsx`): Pre-fetches contest configuration and user auth session.
+  * Every contest section is a tab of `/contests/[code]` chosen with `?tab=` (`about`, `submissions`, `standings`, `people`, `stats`, `chat`, `jury`, `settings`, and `communities` for campaigns), rendered below the contest header (`ContestShell`). The tab is picked on the server, so the HTML already holds it. Statistics, the jury hub and settings are `ContestStatsClient`, `JuryHubClient` and `SettingsClient` with `embedded` (no header of their own); chat is `CommunityChatPanel`. `?tab=stats` fetches the statistics on the server. The old addresses `/contests/[code]/stats|statistics|chat|jury|settings` are permanent redirects in `next.config.ts`; never add separate pages for these sections again.
   * `/contests/[code]/review` (`page.tsx` -> `ReviewQueueClient.tsx`): Pre-fetches contest metadata and user auth session.
   * `/users/[username]` (`page.tsx` -> `UserGlobalProfileClient.tsx`): Pre-fetches user statistics via `getServerUserProfile()`.
   * `/contests/[code]/users/[username]` (`page.tsx` -> `ContestUserProfileClient.tsx`): Pre-fetches user contest contributions via `getServerContestUserProfile()`.
 * **Zero-Stale-Data Invariant on Dynamic Management & Portal Routes:**
-  * Dedicated settings and management pages (`/contests/[code]/settings`, `/`, `/contests/[code]/stats`) MUST declare `export const dynamic = "force-dynamic"` and `export const revalidate = 0`.
+  * The home and contest pages (`/`, `/contests/[code]`) MUST declare `export const dynamic = "force-dynamic"` and `export const revalidate = 0`.
   * Server fetchers for editable entities (`getServerContest`, `getServerContests`) MUST use `cache: "no-store"` to prevent Next.js from caching stale entity snapshots.
   * Interactive queries in React Query (`useQuery`) that track contest states or listings MUST specify `initialDataUpdatedAt: 0`, `staleTime: 0`, and `refetchOnMount: "always"` to guarantee zero-latency live updates upon navigation.
   * All mutation handlers (e.g. `handleSaveSettings`) must call `router.refresh()` alongside React Query cache invalidation (`queryClient.invalidateQueries`) to bust Next.js client-side router caches.
@@ -311,7 +309,7 @@ All agents modifying code in this repository must uphold the following rules:
   * `DELETE /api/contests/{code}` and `DELETE /api/admin/contests/{code}` perform a non-destructive soft delete: the current status is saved in `pre_delete_status`, then `status = 'deleted'` (for the contest and its sub-contests). Restore puts back `pre_delete_status`, so a contest awaiting approval or rejected can never come back as `active`. Contests deleted before that column existed fall back to `ended`/`active` by end date.
   * Allowed: platform owner, contest creator, and contest organizers (`isUserOrganizer`). Restore: platform admin/owner and the creator.
   * Soft-deleted contests are excluded from public discovery queries (`AND c.status != 'deleted'`), home page, and search, but are accessible to platform admins/owners in `/admin` with a "Restore" capability (`POST /api/contests/{code}/restore`).
-* **Zury-Grade Statistics & Analytics (`/contests/[code]/stats` & `/statistics`):**
+* **Zury-Grade Statistics & Analytics (`/contests/[code]?tab=stats` & `/statistics`):**
   * Provides a comprehensive Wikimedia contest analytics suite matching and exceeding Zury (`zury.toolforge.org`):
     * 4 Summary KPI cards: Submissions with word breakdown, Participants with active reviewers & reviews conducted, Judging Progress bar, and Article Survival rate (100% intact).
     * Submissions by Day Interactive SVG Chart with dual linear/log scale, series toggles, hover crosshair tooltips, drag-to-zoom, and 4-metric strip (Busiest day, Daily average, Active submission days, This week volume).

@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { loginHref, requestedLang } from "@/lib/langParam";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchChatMessages,
@@ -33,7 +32,6 @@ import {
   Info,
   Layers,
   MessageCircle,
-  ExternalLink,
 } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
@@ -78,8 +76,6 @@ export default function CommunityChatPanel({
 }: CommunityChatPanelProps) {
   const { t, formatDate, n } = useI18n();
   const queryClient = useQueryClient();
-  const pathname = usePathname();
-  const isStandaloneChatPage = pathname?.endsWith("/chat");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Active channel: "local" (contest chat) vs "campaign" (umbrella lounge)
@@ -271,19 +267,6 @@ export default function CommunityChatPanel({
               <RefreshCw className={`h-3 w-3 ${isFetchingMessages ? "animate-spin" : ""}`} />
             </Button>
 
-            {!isStandaloneChatPage && (
-              <Link href={`/contests/${contestCode}/chat`}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2.5 text-[11px] gap-1.5 font-medium cursor-pointer"
-                  title={t("feather-chat-open-full")}
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span className="hidden md:inline">{t("feather-chat-open-full")}</span>
-                </Button>
-              </Link>
-            )}
 
             {isJuryOrAdmin && (
               <Button

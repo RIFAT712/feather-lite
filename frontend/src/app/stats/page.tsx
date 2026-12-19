@@ -8,7 +8,7 @@ export default async function GlobalStatsPage() {
   const contests = await getServerContests();
   const activeOrLatest = contests?.find((c) => c.status === "active") || contests?.[0];
   if (activeOrLatest) {
-    redirect(`/contests/${encodeURIComponent(activeOrLatest.code)}/stats`);
+    redirect(`/contests/${encodeURIComponent(activeOrLatest.code)}?tab=stats`);
   }
   redirect("/");
 }

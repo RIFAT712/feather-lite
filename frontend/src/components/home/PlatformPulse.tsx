@@ -251,6 +251,8 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
     );
   }
 
+  const quietMonth = !data?.month?.entries;
+
   // Expanded Compact Hero Card (~135px height on desktop, ~160px on mobile)
   return (
     <aside
@@ -274,7 +276,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 divide-y lg:divide-y-0 lg:divide-x divide-border/40">
+      <div className={`grid grid-cols-1 gap-4 lg:gap-6 divide-y lg:divide-y-0 lg:divide-x divide-border/40 ${quietMonth ? "" : "lg:grid-cols-2"}`}>
         {/* Column 1: All Time (সব সময়) */}
         <div className="space-y-2 sm:space-y-2.5">
           <div className="flex items-center gap-1.5 text-primary font-bold text-xs tracking-tight select-none">
@@ -282,7 +284,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
             <span>{t("feather-pulse-all-time")}</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-2 sm:gap-2.5">
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 ${quietMonth ? "lg:grid-cols-5" : "lg:grid-cols-3"}`}>
             {/* 1. Words Accepted */}
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-info/12 text-info">
@@ -360,8 +362,8 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
           </div>
         </div>
 
-        {/* Column 2: This Month (এই মাসে) */}
-        <div className="pt-3 lg:pt-0 lg:pl-6 space-y-2 sm:space-y-2.5">
+        {/* Column 2: This Month (এই মাসে), left out between seasons rather than a row of zeros */}
+        {!quietMonth && <div className="pt-3 lg:pt-0 lg:pl-6 space-y-2 sm:space-y-2.5">
           <div className="flex items-center gap-1.5 text-primary font-bold text-xs tracking-tight select-none">
             <Calendar className="h-3.5 w-3.5" />
             <span>{t("feather-pulse-this-month")}</span>
@@ -446,7 +448,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
               {t("feather-pulse-sparkline-caption")}
             </div>
           </div>
-        </div>
+        </div>}
       </div>
     </aside>
   );

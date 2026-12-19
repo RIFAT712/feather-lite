@@ -181,12 +181,6 @@
 .theme-swatch { background: oklch(var(--pl) var(--pc) var(--ph)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent); }
 .dark .theme-swatch { background: oklch(var(--pld) var(--pc) var(--ph)); }
 
-/* Hero bands: faint ruled-notebook lines that fade out towards both ends. */
-.ruled-paper {
-  background-image: repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in oklch, var(--border) 75%, transparent) 27px 28px);
-  mask-image: linear-gradient(to right, transparent, black 30%, black 75%, transparent);
-}
-
 /* Headings use the heading face; numbers line up without monospace. */
 h1, h2, h3 {
   font-family: var(--font-heading);

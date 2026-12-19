@@ -3,9 +3,9 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, Compass, Layers, LayoutGrid, BookOpen, PlusCircle, Search, X } from "lucide-react";
+import { Check, ChevronDown, Compass, Feather, Layers, LayoutGrid, BookOpen, PlusCircle, Search, X } from "lucide-react";
 import { CodexLanguageIcon } from "@/components/icons/CodexIcons";
-import { fetchContests, Contest, PlatformOverview, UserSession } from "@/lib/api";
+import { fetchContests, Contest, GlobalUserProfile, PlatformOverview, UserSession } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getLanguageName } from "@/lib/wikis";
 import { loginHref } from "@/lib/langParam";
@@ -21,7 +21,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/feather/ui";
 import { EmptyScene } from "@/components/feather/illustrations";
-import { HeroDoodles } from "@/components/feather/doodles";
 import PlatformPulse from "@/components/home/PlatformPulse";
 import YourContests from "@/components/home/YourContests";
 import { RunningCard, UpcomingCard, EndedRow, contestTimeline } from "@/components/home/ContestCard";
@@ -33,11 +32,13 @@ interface HomeClientProps {
   initialQuery?: string;
   /** Signed-in user: hero greeting, their contests, jury-aware card actions. */
   initialMe?: UserSession | null;
+  /** The signed-in user's profile, for "Your contests" without a pop-in. */
+  initialProfile?: GlobalUserProfile | null;
 }
 
 const ENDED_PREVIEW = 5;
 
-export default function HomeClient({ initialContests, initialOverview, initialQuery = "", initialMe }: HomeClientProps) {
+export default function HomeClient({ initialContests, initialOverview, initialQuery = "", initialMe, initialProfile }: HomeClientProps) {
   const { t, n, locale } = useI18n();
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [statusFilter, setStatusFilter] = useState<"active" | "all" | "ended">(initialQuery ? "all" : "active");
@@ -102,26 +103,31 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
   };
 
 
-  // The status tabs pick which sections show: Active = running and upcoming.
+  // The status tabs pick which sections show. Active = running and upcoming,
+  // plus the most recent ended contests, so the page is never one lone card
+  // between seasons.
   const running = statusFilter === "ended" ? [] : groups.running;
   const upcoming = statusFilter === "ended" ? [] : groups.upcoming;
-  const ended = statusFilter === "active" ? [] : groups.ended;
+  const ended = groups.ended;
   const total = running.length + upcoming.length + ended.length;
-  const shownEnded = showAllEnded || filtering ? ended : ended.slice(0, ENDED_PREVIEW);
+  const canCapEnded = statusFilter === "active" || !filtering;
+  const shownEnded = canCapEnded && !showAllEnded ? ended.slice(0, ENDED_PREVIEW) : ended;
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 max-w-7xl">
-      {/* Hero: who you are here and what to do next, beside the doodle margin */}
-      <section className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-border/70 shadow-sm">
-        <div className="ruled-paper pointer-events-none absolute inset-0" aria-hidden="true" />
-        <HeroDoodles className="pointer-events-none absolute inset-y-0 end-0 hidden h-full w-[58%] max-w-[640px] xl:block" />
+      {/* Hero: who you are here and what to do next. A soft accent glow and the
+          feather mark give it depth without a pattern. */}
+      <section className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-border/70 shadow-sm inset-shadow-highlight">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-radial-[at_100%_0%] from-primary/14 via-primary/[0.04] via-45% to-transparent to-70%" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background/60 to-transparent" />
+        <Feather aria-hidden="true" strokeWidth={1.25} className="pointer-events-none absolute -end-8 -bottom-14 hidden size-72 rotate-12 text-primary/10 sm:block lg:end-10" />
         <div className="relative max-w-xl px-5 py-8 sm:px-8 sm:py-10">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
             {username ? t("feather-home-hero-greeting", username) : t("feather-home-hero-title")}
           </h1>
           <p className="mt-2 max-w-md text-sm sm:text-base text-muted-foreground text-pretty">{t("feather-contests-subheading")}</p>
 
-          {username && <YourContests username={username} />}
+          {username && <YourContests username={username} initialProfile={initialProfile} contests={contests} />}
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
             {username ? (
@@ -143,6 +149,8 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
           </div>
         </div>
       </section>
+
+      {!username && <HowItWorks />}
 
       <div className="mt-6">
         <PlatformPulse initialOverview={initialOverview} />
@@ -495,7 +503,10 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
               <SectionHeading id="home-running" title={t("feather-home-section-running")} count={n(running.length)} />
               <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {running.map((c) => (
-                  <RunningCard key={c.id} c={c} username={username} />
+                  // A lone running contest fills its row instead of leaving two thirds blank.
+                  <div key={c.id} className={running.length === 1 ? "md:col-span-2 lg:col-span-3" : "contents"}>
+                    <RunningCard c={c} username={username} />
+                  </div>
                 ))}
               </div>
             </section>
@@ -520,7 +531,7 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
                   <EndedRow key={c.id} c={c} />
                 ))}
               </ul>
-              {!filtering && ended.length > ENDED_PREVIEW && (
+              {canCapEnded && ended.length > ENDED_PREVIEW && (
                 <button
                   type="button"
                   onClick={() => setShowAllEnded((v) => !v)}
@@ -534,6 +545,29 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
         </div>
       )}
     </div>
+  );
+}
+
+// Three steps for visitors who are not logged in; one compact row on desktop.
+function HowItWorks() {
+  const { t, n } = useI18n();
+  return (
+    <section aria-labelledby="home-how" className="mt-4">
+      <h2 id="home-how" className="sr-only">{t("feather-home-how-title")}</h2>
+      <ol className="grid gap-2 sm:grid-cols-3">
+        {[1, 2, 3].map((i) => (
+          <li key={i} className="flex items-start gap-3 rounded-xl bg-card px-3.5 py-3 ring-1 ring-border/70 shadow-xs">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground shadow-xs inset-shadow-highlight tabular-nums">
+              {n(i)}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-foreground">{t(`feather-home-how-${i}-title`)}</span>
+              <span className="block text-xs text-muted-foreground text-pretty">{t(`feather-home-how-${i}-desc`)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

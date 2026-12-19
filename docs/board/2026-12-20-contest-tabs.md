@@ -46,13 +46,13 @@ tsc and `pnpm check:colors` pass; grep counts for sub-12px and `muted-foreground
 A2 moved Stats' "Reviewer performance" and "Judging progress" to a link to the Jury stats tab. That tab is shown only to juries and organizers (`ContestShell` `show: isJuryOrOrganizer`), so the link would hide reviewer figures from the public, and AGENTS.md 5.L lists the reviewer table as part of the public statistics. That part of A2 was not built; the rest was (KPI row → one words line, donut centre total removed, standings preview → link).
 
 ## Build record (20 Dec 2026, branch `redesign`, not pushed)
-All twelve items were built, one commit each (26c0a2e … 5464cee), plus 5e6d4ce (the chat rules hint was clipped at 390px).
+All twelve items were built, one commit each (A7 only in part, see Open) (26c0a2e … 5464cee), plus 5e6d4ce (the chat rules hint was clipped at 390px).
 
 Merge conditions checked:
 - tsc and `check:colors` pass. Sub-12px and `muted-foreground/NN` counts are 0 in all four files.
 - One h1 on every tab.
 - No horizontal overflow at 390px.
-- The chat tab leaves the page at y=0.
+- The unsaved-settings confirm fires from the tab ribbon. Checked with a stubbed `confirm`: declining stays on Settings and keeps the edits; accepting switches tabs.
 - Unsaved-settings flow checked in Brave:
   - Save and Reset are disabled while the form is clean.
   - Changing a toggle enables both.
@@ -61,5 +61,5 @@ Merge conditions checked:
 
 Open:
 - Screenshots were taken at 1280px only: the Brave window cannot be resized, so the 390px checks were done in a 390px same-origin iframe.
-- Controls under 40px remain at 390px (stats 15, jury 15, settings 23: tab pills, chart toggles, field adornments). A7 raised only the jury action row and the chat buttons.
-- Once, the settings tab scrolled itself to the bottom about 3 s after load in the 390px iframe. It did not happen in four reruns with scroll and focus calls instrumented, so it is unconfirmed.
+- Controls under 40px remain at 390px (stats 15, jury 15, settings 23: tab pills, chart toggles, field adornments). A7 raised only the jury action row and the chat buttons, so A7 is partial.
+- Once, the settings tab scrolled itself to the bottom about 3 s after load in the 390px iframe. It did not happen in four reruns with scroll and focus calls instrumented, so it is unconfirmed. Chat measured y=297 once in the same 390px iframe run, then 0 in two later runs. "Chat never scrolls the page" is therefore unconfirmed too.

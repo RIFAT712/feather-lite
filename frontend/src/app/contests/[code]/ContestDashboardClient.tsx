@@ -1985,19 +1985,9 @@ export default function ContestDashboardClient({
 
         {/* TAB 1: STANDINGS LEADERBOARD */}
         <TabsContent value="standings" className="space-y-4 outline-hidden">
-          {/* Standings Export Modal Suite (Wikitext, CSV, JSON, Summary/Detailed) */}
-          <div className="flex justify-end">
+          {/* Standings Export Modal Suite (Wikitext, CSV, JSON, Summary/Detailed); opened from the card header */}
+          <>
             <Dialog open={isExportDialogOpen} onOpenChange={setIsExportDialogOpen}>
-              <DialogTrigger
-                className={buttonVariants({
-                  variant: "outline",
-                  size: "sm",
-                  className: "gap-1.5 text-xs font-medium cursor-pointer h-8 shadow-2xs",
-                })}
-              >
-                <Download className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span>{t("feather-contest-export-results")}</span>
-              </DialogTrigger>
               <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
@@ -2106,18 +2096,12 @@ export default function ContestDashboardClient({
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-          </div>
+          </>
 
           <Card className="border-border shadow-2xs overflow-hidden">
             <CardHeader className="border-b border-border bg-muted/20 py-3 px-4">
+              {/* The tab already names this card: the header holds only its tools. */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Trophy className="h-4 w-4 text-warning" />
-                  <CardTitle className="text-sm sm:text-base font-bold">
-                    {t("feather-contest-standings-title")}
-                  </CardTitle>
-                </div>
-
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   {contest.is_umbrella && contest.sub_contests && contest.sub_contests.length > 0 && (
                     <div className="flex items-center gap-1.5">
@@ -2152,6 +2136,16 @@ export default function ContestDashboardClient({
                     />
                   </div>
                 </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsExportDialogOpen(true)}
+                  className="gap-1.5 text-xs font-medium cursor-pointer h-8 shrink-0 self-start sm:self-auto"
+                >
+                  <Download className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span>{t("feather-contest-export-results")}</span>
+                </Button>
               </div>
             </CardHeader>
 

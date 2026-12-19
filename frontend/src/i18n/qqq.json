@@ -311,7 +311,6 @@
     "feather-contest-no-desc": "Placeholder text shown when a contest card has no description provided.",
     "feather-contest-min-rules": "Heading for contest qualification rules.",
     "feather-contest-rule-creator-badge": "Badge indicating that page creator rule applies.",
-    "feather-contest-standings-title": "Heading for standings table.",
     "feather-contest-standings-sub": "Subtitle for standings table.",
     "feather-contest-standings-empty": "Empty state text for standings table.",
     "feather-contest-calculating-standings": "Loading state while standings are calculated.",

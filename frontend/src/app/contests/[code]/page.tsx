@@ -6,6 +6,8 @@ import {
   getServerContestArticles,
   getServerJuryStats,
 } from "@/lib/server-api";
+import { getServerLocale, getServerMessages } from "@/i18n/server";
+import en from "@/i18n/en.json";
 import ContestDashboardClient from "./ContestDashboardClient";
 
 interface PageProps {
@@ -14,10 +16,15 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { code } = await params;
-  const contest = await getServerContest(code);
+  const [contest, messages] = await Promise.all([
+    getServerContest(code),
+    getServerLocale().then(getServerMessages),
+  ]);
 
   const title = contest?.name || "Contest";
-  const description = contest?.description || `Wiki article contest ${contest?.name || code} on Feather.`;
+  // The visitor's language when the contest has no description of its own.
+  const fallback = messages?.["feather-contest-meta-fallback"] || (en as Record<string, unknown>)["feather-contest-meta-fallback"] as string;
+  const description = contest?.description?.trim() || fallback.replace("$1", contest?.name || code);
   const contestPath = `/contests/${encodeURIComponent(code)}`;
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://feather.toolforge.org";
   const contestUrl = `${siteUrl}${contestPath}`;

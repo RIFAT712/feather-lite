@@ -384,6 +384,7 @@
     "feather-contest-view-grouped": "Toggle button label to group submissions by submitter cards.",
     "feather-contest-progress-title": "Title for the contest judging progress card.",
     "feather-contest-description-more": "Link under the shortened contest description in the contest page header; opens the About tab with the full description and rules.",
+    "feather-contest-meta-fallback": "Description of a contest page for search engines and link previews, used when the contest has no description of its own.\n\nParameters:\n* $1 - contest name.",
     "feather-contest-progress-desc": "Description showing count of reviewed articles out of total judgeable articles and percentage. Parameters: $1 = reviewed count, $2 = total judgeable count, $3 = percentage.",
     "feather-contest-progress-reviewed": "Short label for reviewed articles metric.",
     "feather-contest-jury-tally-title": "Section title for jury member activity and decision statistics table.",

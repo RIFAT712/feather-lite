@@ -495,8 +495,8 @@ export default function CommunityChatPanel({
 
               {/* Guidelines Hint */}
               <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-                <span className="flex items-center gap-1 truncate">
-                  <Info className="h-2.5 w-2.5 shrink-0" />
+                <span className="flex min-w-0 items-start gap-1">
+                  <Info className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{t("feather-chat-rules-hint")}</span>
                 </span>
                 <span className="shrink-0 ml-2 tabular-nums">{n(messageText.length)}/{n(1000)}</span>

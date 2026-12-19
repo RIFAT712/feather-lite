@@ -2233,7 +2233,8 @@ export default function ContestDashboardClient({
                   // The bar under each name is the share of the leader's score.
                   const score = (s: (typeof filteredStandings)[number]) =>
                     contest.rank_by_words ? s.total_words || 0 : s.accepted_count || 0;
-                  const top = Math.max(1, ...filteredStandings.map(score));
+                  // reduce, not Math.max(...list): spreading a huge list overflows the call stack.
+                  const top = filteredStandings.reduce((m, s) => Math.max(m, score(s)), 1);
                   return (
                     <Table>
                       <TableHeader>

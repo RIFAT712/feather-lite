@@ -14,7 +14,6 @@ import {
 import { useI18n } from "@/i18n/I18nContext";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { SectionHeading } from "@/components/feather/ui";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
@@ -384,7 +383,7 @@ export default function ContestStatsClient({
           ))}
         </dl>
 
-        <SectionHeading id="stats-sub-h" icon={TrendingUp} title={t("feather-stats-submissions")} className="pt-2" />
+        <h2 id="stats-sub-h" className="text-lg font-semibold tracking-tight pt-2">{t("feather-stats-submissions")}</h2>
         {/* 3. Section 1: Submissions by Day Interactive Chart (with Side KPIs) */}
         <Card className="rounded-xl overflow-hidden">
           <CardHeader className="py-4 px-5 border-b border-border/60">
@@ -418,7 +417,7 @@ export default function ContestStatsClient({
                       onClick={() => setShownSeries((s) => ({ ...s, submitted: !s.submitted }))}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                         shownSeries.submitted
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground line-through opacity-50"
                       }`}
                     >
@@ -434,7 +433,7 @@ export default function ContestStatsClient({
                       onClick={() => setShownSeries((s) => ({ ...s, judged: !s.judged }))}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                         shownSeries.judged
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground line-through opacity-50"
                       }`}
                     >
@@ -453,7 +452,7 @@ export default function ContestStatsClient({
                       onClick={() => setScaleType("linear")}
                       className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
                         scaleType === "linear"
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -464,7 +463,7 @@ export default function ContestStatsClient({
                       onClick={() => setScaleType("logarithmic")}
                       className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
                         scaleType === "logarithmic"
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -924,7 +923,7 @@ export default function ContestStatsClient({
           </Card>
         )}
 
-        <SectionHeading id="stats-people-h" icon={Users} title={t("feather-stats-participants")} className="pt-2" />
+        <h2 id="stats-people-h" className="text-lg font-semibold tracking-tight pt-2">{t("feather-stats-participants")}</h2>
         {/* 4. Section 2: Two Columns Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* COLUMN 1: Top 10 Participants OR Jury Panel Preview */}
@@ -1246,7 +1245,7 @@ export default function ContestStatsClient({
           )}
         </div>
 
-        <SectionHeading id="stats-jury-h" icon={ShieldCheck} title={t("feather-stats-judging-progress")} className="pt-2" />
+        <h2 id="stats-jury-h" className="text-lg font-semibold tracking-tight pt-2">{t("feather-stats-judging-progress")}</h2>
         {(stats?.jury_performance?.length ?? 0) > 0 && (
           <Card className="rounded-xl">
             <CardHeader className="py-4 px-5 border-b border-border/60">

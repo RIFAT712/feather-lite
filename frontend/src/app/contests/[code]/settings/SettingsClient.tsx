@@ -30,13 +30,10 @@ import {
 import { toast } from "sonner";
 import {
   ArrowRight,
-  BookOpen,
-  Calendar,
   CheckCircle,
   Clock,
   Layers,
   Save,
-  Shield,
   Trash2,
   Users,
   AlertCircle,
@@ -50,7 +47,6 @@ import {
 } from "lucide-react";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { Switch } from "@/components/ui/switch";
-import { SectionHeading } from "@/components/feather/ui";
 import { UserTagInput } from "@/components/contests/UserTagInput";
 import WikiSelector from "@/components/contests/WikiSelector";
 import TimezoneSelector from "@/components/contests/TimezoneSelector";
@@ -516,7 +512,7 @@ export default function SettingsClient({
         {/* Section 1: Contest Setup & Basic Details */}
         <Card className="rounded-xl relative z-30 overflow-visible">
           <CardHeader className="px-4 sm:px-6">
-            <SectionHeading icon={BookOpen} title={t("feather-create-sec-setup")} />
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-create-sec-setup")}</h2>
           </CardHeader>
           <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Contest Name */}
@@ -631,7 +627,7 @@ export default function SettingsClient({
                   disabled={!isOrganizer}
                   className={`px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     editStatus === "active"
-                      ? "bg-background text-foreground shadow-2xs font-semibold"
+                      ? "bg-background text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -644,7 +640,7 @@ export default function SettingsClient({
                   disabled={!isOrganizer}
                   className={`px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     editStatus === "ended"
-                      ? "bg-background text-foreground shadow-2xs font-semibold"
+                      ? "bg-background text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -657,7 +653,7 @@ export default function SettingsClient({
                   disabled={!isOrganizer}
                   className={`px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     editStatus === "draft"
-                      ? "bg-background text-foreground shadow-2xs font-semibold"
+                      ? "bg-background text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -672,11 +668,11 @@ export default function SettingsClient({
         {/* Section 2: Timeline & Schedule */}
         <Card className="rounded-xl relative z-25 overflow-visible">
           <CardHeader className="px-4 sm:px-6">
-            <SectionHeading icon={Calendar} title={t("feather-contest-settings-dates")} />
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-contest-settings-dates")}</h2>
           </CardHeader>
           <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Unified Date Range Bar & Inline Duration Presets */}
-            <div className="rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors p-2.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors p-2.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
               <div className={`flex items-center gap-2 flex-wrap text-xs ${!isOrganizer ? "pointer-events-none opacity-60" : ""}`}>
                 {/* Start Date & Time */}
                 <DateTimePicker
@@ -707,7 +703,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(15)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-2xs"
+                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +15d
                   </Button>
@@ -716,7 +712,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(30)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-2xs"
+                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +30d
                   </Button>
@@ -725,7 +721,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(60)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-2xs"
+                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +60d
                   </Button>
@@ -739,7 +735,7 @@ export default function SettingsClient({
         {editContestType === "standard" ? (
         <Card className="rounded-xl relative z-20 overflow-visible">
           <CardHeader className="px-4 sm:px-6">
-            <SectionHeading icon={CheckCircle} title={t("feather-create-sec-rules")} />
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-create-sec-rules")}</h2>
           </CardHeader>
           <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {rankingSelector}
@@ -750,7 +746,7 @@ export default function SettingsClient({
               <div
                 className={`p-3 rounded-lg border transition-all duration-150 ${
                   hasEditMinWords
-                    ? "bg-card border-primary/40 shadow-2xs"
+                    ? "bg-card border-primary/40 shadow-xs"
                     : "bg-muted/15 border-border/70 hover:bg-muted/25"
                 }`}
               >
@@ -819,7 +815,7 @@ export default function SettingsClient({
               <div
                 className={`p-3 rounded-lg border transition-all duration-150 ${
                   hasEditMinBytes
-                    ? "bg-card border-primary/40 shadow-2xs"
+                    ? "bg-card border-primary/40 shadow-xs"
                     : "bg-muted/15 border-border/70 hover:bg-muted/25"
                 }`}
               >
@@ -888,7 +884,7 @@ export default function SettingsClient({
               <div
                 className={`p-3 rounded-lg border transition-all duration-150 ${
                   hasEditMinRefs
-                    ? "bg-card border-primary/40 shadow-2xs"
+                    ? "bg-card border-primary/40 shadow-xs"
                     : "bg-muted/15 border-border/70 hover:bg-muted/25"
                 }`}
               >
@@ -1084,7 +1080,7 @@ export default function SettingsClient({
         {editContestType === "standard" ? (
         <Card className="rounded-xl relative z-10">
           <CardHeader className="px-4 sm:px-6">
-            <SectionHeading icon={Shield} title={t("feather-create-sec-admin")} />
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-create-sec-admin")}</h2>
           </CardHeader>
           <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Part A: Jury & Organizer Usernames side-by-side */}
@@ -1200,7 +1196,7 @@ export default function SettingsClient({
         ) : (
         <Card className="rounded-xl relative z-10">
           <CardHeader className="px-4 sm:px-6">
-            <SectionHeading icon={Shield} title={t("feather-contest-organizers-label")} />
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-contest-organizers-label")}</h2>
           </CardHeader>
           <CardContent className="pt-1 px-4 sm:px-6 pb-5">
             <UserTagInput

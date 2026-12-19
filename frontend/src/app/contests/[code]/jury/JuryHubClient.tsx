@@ -277,7 +277,7 @@ export default function JuryHubClient({
               size="sm"
               onClick={handleRedistribute}
               disabled={isRedistributing}
-              className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
+              className="h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
               title={t("feather-jury-btn-rebalance-hint")}
             >
               <RotateCw className={`h-3 w-3 ${isRedistributing ? "animate-spin" : ""}`} />
@@ -292,7 +292,7 @@ export default function JuryHubClient({
               className={buttonVariants({
                 variant: "outline",
                 size: "sm",
-                className: "h-8 text-xs gap-1.5 cursor-pointer shadow-2xs",
+                className: "h-8 text-xs gap-1.5 cursor-pointer shadow-xs",
               })}
             >
               <Download className="h-3.5 w-3.5 opacity-80" />
@@ -360,12 +360,11 @@ export default function JuryHubClient({
 
         {/* Tab 1: Workload Distribution Table */}
         <TabsContent value="workload">
-          <Card className="border-border/70 shadow-sm overflow-hidden bg-card/60">
+          <Card className="border-border/70 shadow-sm overflow-hidden bg-card">
             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Users className="h-4 w-4 text-primary" />
-                  <span>{t("feather-jury-workload-title")}</span>
+                        <span>{t("feather-jury-workload-title")}</span>
                 </CardTitle>
                 <CardDescription className="text-xs mt-0.5">
                   {t("feather-jury-workload-desc")}
@@ -464,12 +463,11 @@ export default function JuryHubClient({
 
         {/* Tab 2: Decisions Breakdown Table */}
         <TabsContent value="decisions">
-          <Card className="border-border/70 shadow-sm overflow-hidden bg-card/60">
+          <Card className="border-border/70 shadow-sm overflow-hidden bg-card">
             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Award className="h-4 w-4 text-success dark:text-success" />
-                  <span>{t("feather-jury-decisions-title")}</span>
+                        <span>{t("feather-jury-decisions-title")}</span>
                 </CardTitle>
                 <CardDescription className="text-xs mt-0.5">
                   {t("feather-jury-decisions-desc")}
@@ -547,7 +545,7 @@ export default function JuryHubClient({
 
         {/* Tab 3: On-Wiki Wikitable Export */}
         <TabsContent value="wikitable">
-          <Card className="border-border/70 shadow-sm bg-card/60">
+          <Card className="border-border/70 shadow-sm bg-card">
             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -562,7 +560,7 @@ export default function JuryHubClient({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyWikitable}
-                className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
+                className="h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
               >
                 {copiedWikitable ? (
                   <Check className="h-3.5 w-3.5 text-success" />

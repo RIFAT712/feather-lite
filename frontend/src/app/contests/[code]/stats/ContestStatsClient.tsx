@@ -14,6 +14,7 @@ import {
 import { useI18n } from "@/i18n/I18nContext";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { SectionHeading } from "@/components/feather/ui";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
@@ -41,6 +42,7 @@ import {
   ChevronRight,
   Check,
   UserCheck,
+  Trophy,
 } from "lucide-react";
 
 interface ContestStatsClientProps {
@@ -200,9 +202,13 @@ export default function ContestStatsClient({
       const p3 = pts[Math.min(pts.length - 1, i + 2)];
 
       const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      // Clamp control points to the segment's own y-range: a Bézier stays inside
+      // its control hull, so the curve never overshoots below 0 or above a peak.
+      const lo = Math.min(p1.y, p2.y);
+      const hi = Math.max(p1.y, p2.y);
+      const cp1y = Math.min(hi, Math.max(lo, p1.y + (p2.y - p0.y) / 6));
       const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      const cp2y = Math.min(hi, Math.max(lo, p2.y - (p3.y - p1.y) / 6));
 
       d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
     }
@@ -373,7 +379,7 @@ export default function ContestStatsClient({
   return (
     <div className="min-h-screen bg-background text-foreground pb-16">
       {/* 1. Header Banner (Widescreen 1600px) */}
-      <div className="border-b border-border/70 bg-card/60 backdrop-blur-md sticky top-0 z-20">
+      <div className="border-b border-border/70 bg-card/85 shadow-xs backdrop-blur-md sticky top-14 z-20">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -503,7 +509,7 @@ export default function ContestStatsClient({
         {/* 2. Top Summary KPI Cards (Redesigned with shadcn blocks & icons) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* CARD 1: Submissions & Word Breakdown */}
-          <Card className="shadow-sm border-border/70 bg-card hover:border-border transition-colors">
+          <Card className="rounded-xl transition-shadow hover:shadow-md">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -568,7 +574,7 @@ export default function ContestStatsClient({
           </Card>
 
           {/* CARD 2: Participants & Reviewers */}
-          <Card className="shadow-sm border-border/70 bg-card hover:border-border transition-colors">
+          <Card className="rounded-xl transition-shadow hover:shadow-md">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -628,7 +634,7 @@ export default function ContestStatsClient({
           </Card>
 
           {/* CARD 3: Review Progress */}
-          <Card className="shadow-sm border-border/70 bg-card hover:border-border transition-colors">
+          <Card className="rounded-xl transition-shadow hover:shadow-md">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -693,7 +699,7 @@ export default function ContestStatsClient({
           </Card>
 
           {/* CARD 4: Article Retention / Survival */}
-          <Card className="shadow-sm border-border/70 bg-card hover:border-border transition-colors">
+          <Card className="rounded-xl transition-shadow hover:shadow-md">
             <CardHeader className="p-4 sm:p-5 pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -729,13 +735,14 @@ export default function ContestStatsClient({
           </Card>
         </div>
 
+        <SectionHeading id="stats-sub-h" icon={TrendingUp} title={t("feather-stats-submissions")} className="pt-2" />
         {/* 3. Section 1: Submissions by Day Interactive Chart (with Side KPIs) */}
-        <Card className="shadow-2xs border-border/80 overflow-hidden">
-          <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+        <Card className="rounded-xl overflow-hidden">
+          <CardHeader className="py-4 px-5 border-b border-border/60">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm sm:text-base font-bold text-foreground">
+                <CardTitle className="text-sm sm:text-base font-semibold text-foreground">
                   {t("feather-stats-daily-title")}
                 </CardTitle>
                 {zoomRange && (
@@ -1160,9 +1167,9 @@ export default function ContestStatsClient({
         {((stats?.word_histogram?.length ?? 0) > 0 || (stats?.submission_heatmap?.flat().some((v) => v > 0) ?? false)) && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {(stats?.word_histogram?.length ?? 0) > 0 && (
-              <Card className="shadow-2xs border-border/80">
+              <Card className="rounded-xl">
                 <CardHeader className="py-4 px-5 border-b border-border/60">
-                  <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-words-title")}</CardTitle>
+                  <CardTitle className="text-sm font-semibold text-foreground">{t("feather-stats-chart-words-title")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4">
                   <WordHistogram buckets={stats!.word_histogram!} minWords={stats?.min_words ?? 0} />
@@ -1170,9 +1177,9 @@ export default function ContestStatsClient({
               </Card>
             )}
             {stats?.submission_heatmap?.flat().some((v) => v > 0) && (
-              <Card className="shadow-2xs border-border/80">
+              <Card className="rounded-xl">
                 <CardHeader className="py-4 px-5 border-b border-border/60">
-                  <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-heatmap-title")}</CardTitle>
+                  <CardTitle className="text-sm font-semibold text-foreground">{t("feather-stats-chart-heatmap-title")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4">
                   <SubmissionHeatmap grid={stats.submission_heatmap} timeZone={stats.time_zone || "UTC"} />
@@ -1182,16 +1189,103 @@ export default function ContestStatsClient({
           </div>
         )}
 
+        {/* 5. Section 3: Cumulative Submissions & Words Growth Chart */}
+        {daily.length > 1 && (
+          <Card className="rounded-xl">
+            <CardHeader className="py-4 px-5 border-b border-border/60">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-success" />
+                  <CardTitle className="text-sm font-semibold text-foreground">
+                    {t("feather-stats-cumulative-title")}
+                  </CardTitle>
+                </div>
+                <div className="flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-success inline-block" />
+                    <span>{t("feather-stats-legend-words")} ({n(words.total_words)})</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
+                    <span>{t("feather-stats-legend-articles")} ({n(counts.total)})</span>
+                  </span>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              <div className="relative">
+                <svg viewBox="0 0 800 180" className="w-full h-auto overflow-visible select-none">
+                  {/* Gridlines */}
+                  <line x1="50" y1="20" x2="770" y2="20" stroke="currentColor" className="text-border/30" />
+                  <line x1="50" y1="75" x2="770" y2="75" stroke="currentColor" className="text-border/30" />
+                  <line x1="50" y1="130" x2="770" y2="130" stroke="currentColor" className="text-border/30" />
+
+                  {/* Cumulative Words Area & Line */}
+                  {(() => {
+                    const pts = daily.map((d, i) => {
+                      const x = 50 + (i / (daily.length - 1)) * 720;
+                      const y = 130 - (d.cumulative_words / maxCumWords) * 110;
+                      return { x, y };
+                    });
+                    const line = buildSmoothPath(pts);
+                    const area = `${line} L ${pts[pts.length - 1].x} 130 L ${pts[0].x} 130 Z`;
+                    return (
+                      <>
+                        <path d={area} fill="var(--chart-accepted)" fillOpacity={0.12} />
+                        <path d={line} fill="none" stroke="var(--chart-accepted)" strokeWidth="2.2" strokeLinecap="round" />
+                      </>
+                    );
+                  })()}
+
+                  {/* Cumulative Articles Line */}
+                  {(() => {
+                    const pts = daily.map((d, i) => {
+                      const x = 50 + (i / (daily.length - 1)) * 720;
+                      const y = 130 - (d.cumulative_count / maxCumCount) * 110;
+                      return { x, y };
+                    });
+                    const line = buildSmoothPath(pts);
+                    return (
+                      <path
+                        d={line}
+                        fill="none"
+                        stroke={ACCENT_COLOR}
+                        strokeWidth="2"
+                        strokeDasharray="4,4"
+                        strokeLinecap="round"
+                      />
+                    );
+                  })()}
+
+                  {/* X-axis labels */}
+                  {xTicks.map((tick, i) => (
+                    <text
+                      key={i}
+                      x={tick.x}
+                      y="152"
+                      textAnchor="middle"
+                      className="fill-muted-foreground text-[10px] tabular-nums select-none"
+                    >
+                      {tick.label}
+                    </text>
+                  ))}
+                </svg>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <SectionHeading id="stats-people-h" icon={Users} title={t("feather-stats-participants")} className="pt-2" />
         {/* 4. Section 2: Two Columns Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* COLUMN 1: Top 10 Participants OR Jury Panel Preview */}
           {counts.total === 0 ? (
-            <Card className="shadow-2xs border-border/80">
-              <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+            <Card className="rounded-xl">
+              <CardHeader className="py-4 px-5 border-b border-border/60">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-info" />
-                    <CardTitle className="text-sm font-bold text-foreground">
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {t("feather-contest-tab-juries")} ({n(contest?.juries?.length || summary.total_juries || 0)})
                     </CardTitle>
                   </div>
@@ -1243,12 +1337,12 @@ export default function ContestStatsClient({
               </CardContent>
             </Card>
           ) : (
-            <Card className="shadow-2xs border-border/80">
-              <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+            <Card className="rounded-xl">
+              <CardHeader className="py-4 px-5 border-b border-border/60">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Flame className="h-4 w-4 text-warning" />
-                    <CardTitle className="text-sm font-bold text-foreground">
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {t("feather-stats-top-participants")}
                     </CardTitle>
                   </div>
@@ -1336,12 +1430,12 @@ export default function ContestStatsClient({
 
           {/* COLUMN 2: Status Breakdown & Largest Articles OR Contest Rules Preview */}
           {counts.total === 0 ? (
-            <Card className="shadow-2xs border-border/80">
-              <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+            <Card className="rounded-xl">
+              <CardHeader className="py-4 px-5 border-b border-border/60">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Award className="h-4 w-4 text-primary" />
-                    <CardTitle className="text-sm font-bold text-foreground">
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {t("feather-stats-rules-title")}
                     </CardTitle>
                   </div>
@@ -1427,9 +1521,9 @@ export default function ContestStatsClient({
           ) : (
             <div className="space-y-6">
               {/* Status Breakdown & Avg Words */}
-              <Card className="shadow-2xs border-border/80">
-                <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
-                  <CardTitle className="text-sm font-bold text-foreground flex items-center justify-between">
+              <Card className="rounded-xl">
+                <CardHeader className="py-4 px-5 border-b border-border/60">
+                  <CardTitle className="text-sm font-semibold text-foreground flex items-center justify-between">
                     <span>{t("feather-stats-distribution-title")}</span>
                     <span className="text-xs tabular-nums font-normal text-muted-foreground">
                       {t("feather-stats-avg-per-article", Math.round(words.avg_words))}
@@ -1503,96 +1597,11 @@ export default function ContestStatsClient({
           )}
         </div>
 
-        {/* 5. Section 3: Cumulative Submissions & Words Growth Chart */}
-        {daily.length > 1 && (
-          <Card className="shadow-2xs border-border/80">
-            <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-success" />
-                  <CardTitle className="text-sm font-bold text-foreground">
-                    {t("feather-stats-cumulative-title")}
-                  </CardTitle>
-                </div>
-                <div className="flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-success inline-block" />
-                    <span>{t("feather-stats-legend-words")} ({n(words.total_words)})</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
-                    <span>{t("feather-stats-legend-articles")} ({n(counts.total)})</span>
-                  </span>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5">
-              <div className="relative">
-                <svg viewBox="0 0 800 180" className="w-full h-auto overflow-visible select-none">
-                  {/* Gridlines */}
-                  <line x1="50" y1="20" x2="770" y2="20" stroke="currentColor" className="text-border/30" />
-                  <line x1="50" y1="75" x2="770" y2="75" stroke="currentColor" className="text-border/30" />
-                  <line x1="50" y1="130" x2="770" y2="130" stroke="currentColor" className="text-border/30" />
-
-                  {/* Cumulative Words Area & Line */}
-                  {(() => {
-                    const pts = daily.map((d, i) => {
-                      const x = 50 + (i / (daily.length - 1)) * 720;
-                      const y = 130 - (d.cumulative_words / maxCumWords) * 110;
-                      return { x, y };
-                    });
-                    const line = buildSmoothPath(pts);
-                    const area = `${line} L ${pts[pts.length - 1].x} 130 L ${pts[0].x} 130 Z`;
-                    return (
-                      <>
-                        <path d={area} fill="var(--chart-accepted)" fillOpacity={0.12} />
-                        <path d={line} fill="none" stroke="var(--chart-accepted)" strokeWidth="2.2" strokeLinecap="round" />
-                      </>
-                    );
-                  })()}
-
-                  {/* Cumulative Articles Line */}
-                  {(() => {
-                    const pts = daily.map((d, i) => {
-                      const x = 50 + (i / (daily.length - 1)) * 720;
-                      const y = 130 - (d.cumulative_count / maxCumCount) * 110;
-                      return { x, y };
-                    });
-                    const line = buildSmoothPath(pts);
-                    return (
-                      <path
-                        d={line}
-                        fill="none"
-                        stroke={ACCENT_COLOR}
-                        strokeWidth="2"
-                        strokeDasharray="4,4"
-                        strokeLinecap="round"
-                      />
-                    );
-                  })()}
-
-                  {/* X-axis labels */}
-                  {xTicks.map((tick, i) => (
-                    <text
-                      key={i}
-                      x={tick.x}
-                      y="152"
-                      textAnchor="middle"
-                      className="fill-muted-foreground text-[10px] tabular-nums select-none"
-                    >
-                      {tick.label}
-                    </text>
-                  ))}
-                </svg>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
+        <SectionHeading id="stats-jury-h" icon={ShieldCheck} title={t("feather-stats-judging-progress")} className="pt-2" />
         {(stats?.jury_performance?.length ?? 0) > 0 && (
-          <Card className="shadow-2xs border-border/80">
+          <Card className="rounded-xl">
             <CardHeader className="py-4 px-5 border-b border-border/60">
-              <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-jury-title")}</CardTitle>
+              <CardTitle className="text-sm font-semibold text-foreground">{t("feather-stats-chart-jury-title")}</CardTitle>
             </CardHeader>
             <CardContent className="p-4">
               <JuryActivityBars jury={stats!.jury_performance} />
@@ -1601,12 +1610,12 @@ export default function ContestStatsClient({
         )}
 
         {/* 6. Section 4: Reviewer / Jury Performance Table */}
-        <Card className="shadow-2xs border-border/80 overflow-hidden">
-          <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+        <Card className="rounded-xl overflow-hidden">
+          <CardHeader className="py-4 px-5 border-b border-border/60">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-bold text-foreground">
+                <CardTitle className="text-sm font-semibold text-foreground">
                   {t("feather-stats-jury-table-title")}
                 </CardTitle>
               </div>
@@ -1753,13 +1762,14 @@ export default function ContestStatsClient({
           </CardContent>
         </Card>
 
+        <SectionHeading id="stats-standings-h" icon={Trophy} title={t("feather-contest-tab-standings")} className="pt-2" />
         {/* 7. Section 5: Submitter Standings Preview */}
-        <Card className="shadow-2xs border-border/80 overflow-hidden">
-          <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+        <Card className="rounded-xl overflow-hidden">
+          <CardHeader className="py-4 px-5 border-b border-border/60">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-bold text-foreground">
+                <CardTitle className="text-sm font-semibold text-foreground">
                   {t("feather-stats-results-title")}
                 </CardTitle>
               </div>

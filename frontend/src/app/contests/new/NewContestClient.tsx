@@ -9,10 +9,11 @@ import {
   createContest, fetchMe, CreateContestPayload, AvailableContest, type UserSession
 } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { Switch } from "@/components/ui/switch";
+import { SectionHeading } from "@/components/feather/ui";
 import { Badge } from "@/components/ui/badge";
 import WikiSelector from "@/components/contests/WikiSelector";
 import TimezoneSelector from "@/components/contests/TimezoneSelector";
@@ -601,7 +602,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
         </Link>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-balance">
               {t("feather-create-heading")}
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -612,16 +613,16 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
       </div>
 
       {error && (
-        <div className="mb-6 p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-xs sm:text-sm text-destructive font-medium">
+        <div className="mb-6 p-4 rounded-xl bg-destructive/10 ring-1 ring-destructive/20 text-xs sm:text-sm text-destructive font-medium">
           {error}
         </div>
       )}
 
       {!isOwner && (
-        <div className="mb-6 p-4 rounded-lg bg-warning/10 border border-warning/30 flex items-start gap-3 text-xs sm:text-sm text-warning dark:text-warning">
+        <div className="mb-6 p-4 rounded-xl bg-warning/10 ring-1 ring-warning/25 flex items-start gap-3 text-xs sm:text-sm text-warning">
           <ShieldAlert className="h-5 w-5 text-warning shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            <strong className="font-semibold block mb-0.5">Admin Review Notice:</strong>
+            <strong className="font-semibold block mb-0.5">{t("feather-contest-create-pending-title")}</strong>
             {t("feather-contest-create-pending-notice")}
           </div>
         </div>
@@ -629,7 +630,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
 
       {/* Autosaved Draft Status Banner (Mobile Compatible) */}
       {hasDraft && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 p-2.5 sm:px-3.5 sm:py-2 rounded-lg bg-muted/40 border border-border/70 text-xs shadow-2xs">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-card ring-1 ring-border/70 text-xs shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
             <span className="relative flex h-2 w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
@@ -657,14 +658,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
 
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* Section 1: Contest Details & Schedule */}
-        <Card className="border-border shadow-2xs relative z-30 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-setup")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-30 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={BookOpen} title={t("feather-create-sec-setup")} />
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Contest Name */}
             <FloatingInput
               id="contest-name-input"
@@ -821,15 +819,12 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
 
         {/* Section 2: Qualification & Eligibility Rules (Standard only; Multi-Community uses autonomous local rules) */}
         {contestType === "standard" ? (
-          <Card className="border-border shadow-2xs relative z-20 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-rules")}</span>
-            </CardTitle>
+          <Card className="rounded-xl relative z-20 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={CheckCircle} title={t("feather-create-sec-rules")} />
           </CardHeader>
 
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {rankingSelector}
 
             {/* 3 Optional Threshold Cards with Checkbox Pop-ups */}
@@ -1153,12 +1148,12 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
         </Card>
       ) : (
         <>
-        <Card className="border-border shadow-2xs relative z-20 overflow-visible">
+        <Card className="rounded-xl relative z-20 overflow-visible">
           <CardContent className="pt-4 px-4 sm:px-6 pb-1">
             {rankingSelector}
           </CardContent>
         </Card>
-        <Card className="border-border/70 bg-muted/20 shadow-2xs">
+        <Card className="rounded-xl bg-muted/30 shadow-xs">
           <CardContent className="p-4 sm:p-5 flex items-start gap-3.5">
             <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
               <CheckCircle className="h-5 w-5" />
@@ -1178,14 +1173,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
 
       {/* Section 3: Jury & Organizer Administration & Automation */}
       {contestType === "standard" ? (
-        <Card className="border-border shadow-2xs relative z-10">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-admin")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-10">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={Shield} title={t("feather-create-sec-admin")} />
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Part A: Jury & Organizer Usernames side-by-side */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <UserTagInput
@@ -1296,14 +1288,11 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
           </CardContent>
         </Card>
       ) : (
-        <Card className="border-border shadow-2xs relative z-10">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-contest-organizers-label")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-10">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={Shield} title={t("feather-contest-organizers-label")} />
           </CardHeader>
-          <CardContent className="pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="pt-1 px-4 sm:px-6 pb-5">
             <UserTagInput
               id="organizers-tag-input"
               label={t("feather-create-organizers-label")}
@@ -1322,7 +1311,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
       )}
 
         {/* Form Action Controls (Mobile Compatible) */}
-        <div className="pt-4 border-t border-border">
+        <div className="sticky bottom-3 z-40 p-3 sm:p-4 rounded-xl bg-card/90 backdrop-blur-md ring-1 ring-border/70 shadow-md">
           {error && (
             <p className="text-xs text-destructive font-medium mb-3 text-right animate-in fade-in-0">
               {error}
@@ -1345,7 +1334,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
             <div className="flex items-center gap-3 justify-end">
               <Link
                 href="/"
-                className="flex-1 sm:flex-initial text-center px-4 py-2 text-xs font-medium rounded-md border border-border hover:bg-muted transition-colors cursor-pointer"
+                className={buttonVariants({ variant: "outline", className: "flex-1 sm:flex-initial text-xs" })}
               >
                 {t("feather-create-cancel")}
               </Link>

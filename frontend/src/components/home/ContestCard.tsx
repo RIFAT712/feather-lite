@@ -3,7 +3,7 @@
 // Home page contest entries, one shape per phase: a large card for running
 // contests, a compact card for upcoming ones, and a one-line row for ended ones.
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, FileText, Globe, Send, ShieldCheck, Trophy } from "lucide-react";
+import { CheckCircle2, FileText, Globe, Hourglass, Send, ShieldCheck, Trophy } from "lucide-react";
 import type { Contest } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo } from "@/lib/wikis";
@@ -76,13 +76,48 @@ function useDates(c: Contest) {
   return { short, range: `${short(c.start_date)} – ${short(c.end_date)}` };
 }
 
+/** The contest's entry rules as short chips; only the rules that are set. */
+function RuleChips({ c }: { c: Contest }) {
+  const { t, n } = useI18n();
+  const rules = [
+    (c.min_words || 0) > 0 && t("feather-contest-min-words", n(c.min_words!)),
+    (c.min_bytes || 0) > 0 && t("feather-contest-min-bytes", n(c.min_bytes!)),
+    (c.min_refs || 0) > 0 && t("feather-card-min-refs", n(c.min_refs!)),
+    (c.max_submissions_per_user || 0) > 0 && t("feather-card-max-per-user", n(c.max_submissions_per_user!)),
+    c.rule_must_be_creator && t("feather-contest-rule-creator-badge"),
+    c.rule_created_in_window && t("feather-create-rule-window"),
+  ].filter(Boolean) as string[];
+  if (c.is_umbrella) rules.push(t("feather-campaign-local-rules-custom"));
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label={t("feather-contest-min-rules")}>
+      {(rules.length ? rules : [t("feather-card-open-rules")]).map((r) => (
+        <li key={r} className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border/60">
+          {r}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Large card: a contest people can take part in right now. */
 export function RunningCard({ c, username }: { c: Contest; username?: string }) {
-  const { t, n } = useI18n();
-  const { range } = useDates(c);
+  const { t, n, locale } = useI18n();
+  const { range, short } = useDates(c);
   const time = contestTimeline(c);
   const isJury = !!username && (c.juries || []).includes(username);
   const urgent = time.daysLeft <= 3;
+
+  const total = c.total_articles || 0;
+  const accepted = c.accepted_articles || 0;
+  const pending = c.pending_articles || 0;
+  const rejected = Math.max(0, total - accepted - pending);
+  const pct = (x: number) => (total ? (x / total) * 100 : 0);
+  const judged = total ? Math.round(((total - pending) / total) * 100) : 0;
+
+  const meta = getProjectMeta(c.wiki_dbname);
+  const wikiName = c.is_umbrella
+    ? t("feather-campaign-badge")
+    : t(`feather-project-${meta.id}`) || (locale === "bn" ? meta.nativeName : meta.name);
 
   const action = c.is_umbrella
     ? { href: `/contests/${c.code}#communities`, label: t("feather-campaign-view-campaign"), Icon: Globe }
@@ -90,54 +125,96 @@ export function RunningCard({ c, username }: { c: Contest; username?: string }) 
     ? { href: `/contests/${c.code}/review`, label: t("feather-contest-action-review"), Icon: ShieldCheck }
     : { href: `/contests/${c.code}/submit`, label: t("feather-contest-action-submit"), Icon: Send };
 
+  const stats = [
+    { label: t("feather-contest-submitted"), value: total, Icon: FileText, tone: "text-muted-foreground" },
+    { label: t("feather-contest-accepted"), value: accepted, Icon: CheckCircle2, tone: accepted ? "text-success" : "text-muted-foreground" },
+    { label: t("feather-contest-pending"), value: pending, Icon: Hourglass, tone: pending ? "text-warning" : "text-muted-foreground" },
+  ];
+
   return (
-    <article className="group relative flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-border/70 shadow-sm transition-shadow hover:shadow-md [content-visibility:auto] [contain-intrinsic-size:auto_240px]">
+    <article className="group relative flex flex-col gap-3 overflow-hidden rounded-xl bg-card bg-gradient-to-b from-foreground/[0.045] via-transparent to-background/50 p-4 ring-1 ring-border/70 shadow-sm inset-shadow-highlight transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-border [content-visibility:auto] [contain-intrinsic-size:auto_190px]">
+      {/* Time used, as a hairline along the top edge. */}
+      <div
+        className="absolute inset-x-0 top-0 h-0.5 bg-muted"
+        role="progressbar"
+        aria-valuenow={time.percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={t("feather-time-elapsed", n(time.percent))}
+      >
+        <div className={`h-full ${urgent ? "bg-warning" : "bg-primary"}`} style={{ width: `${time.percent}%` }} />
+      </div>
+
       <div className="flex items-center justify-between gap-3">
-        <WikiTag c={c} />
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-          <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {range}
+        <div className="flex min-w-0 items-center gap-2" title={`${getWikiInfo(c.wiki_dbname)?.englishName || meta.name} (${c.wiki_dbname})`}>
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-background ring-1 ring-border/70 shadow-xs inset-shadow-highlight">
+            {c.is_umbrella ? (
+              <MetaWikiLogoIcon className="h-4 w-4" />
+            ) : (
+              <img
+                src={meta.icon}
+                alt=""
+                width={16}
+                height={16}
+                loading="lazy"
+                decoding="async"
+                className="h-4 w-4 object-contain"
+                onError={(e) => {
+                  e.currentTarget.src = "/icons/projects/wikipedia.svg";
+                }}
+              />
+            )}
+          </span>
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">{wikiName}</span>
+            {!c.is_umbrella && c.wiki_lang && <span className="ml-1 uppercase text-[11px]">{c.wiki_lang}</span>}
+            <span className="mx-1.5 text-border" aria-hidden="true">·</span>
+            {range}
+          </span>
+        </div>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${
+            urgent ? "bg-warning/10 text-warning ring-warning/25" : "bg-success/10 text-success ring-success/25"
+          }`}
+        >
+          <span className="relative flex h-1.5 w-1.5">
+            <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${urgent ? "bg-warning" : "bg-success"}`} />
+            <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${urgent ? "bg-warning" : "bg-success"}`} />
+          </span>
+          {time.daysLeft <= 0 ? t("feather-contest-today-end") : t("feather-contest-days-left", n(time.daysLeft))}
         </span>
       </div>
 
-      <div className="space-y-1.5">
-        <h3 className="text-base font-semibold leading-snug tracking-tight text-foreground line-clamp-2 break-words">
+      <div className="min-w-0 space-y-2">
+        <h3 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-foreground" title={c.name}>
           {/* The title link covers the card; the action buttons sit above it. */}
           <Link href={`/contests/${c.code}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
             {c.name}
           </Link>
         </h3>
-        <p className="text-sm text-muted-foreground line-clamp-2 break-words min-h-[2.5rem]">
-          {c.description || t("feather-contest-no-desc")}
-        </p>
+        <RuleChips c={c} />
       </div>
 
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className={urgent ? "font-medium text-warning" : "font-medium text-foreground"}>
-            {time.daysLeft <= 0 ? t("feather-contest-today-end") : t("feather-contest-days-left", n(time.daysLeft))}
-          </span>
-          <span className="tabular-nums text-muted-foreground">{t("feather-time-elapsed", n(time.percent))}</span>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 pt-3">
+        <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+          {stats.map((s) => (
+            <span key={s.label} className="inline-flex items-center gap-1" title={s.label}>
+              <s.Icon className={`h-3.5 w-3.5 shrink-0 ${s.tone}`} aria-hidden="true" />
+              <strong className="font-semibold tabular-nums text-foreground">{n(s.value)}</strong>
+              <span className="sr-only">{s.label}</span>
+            </span>
+          ))}
+          {total > 0 && (
+            <span className="inline-flex items-center gap-1.5" title={t("feather-card-judged", n(judged))}>
+              <span className="flex h-1.5 w-12 overflow-hidden rounded-full bg-muted inset-shadow-well" aria-hidden="true">
+                <span className="h-full bg-success" style={{ width: `${pct(accepted)}%` }} />
+                <span className="h-full bg-destructive/70" style={{ width: `${pct(rejected)}%` }} />
+              </span>
+              <span className="tabular-nums">{n(judged)}%</span>
+            </span>
+          )}
         </div>
-        <div className="h-1.5 w-full rounded-full bg-muted inset-shadow-well overflow-hidden">
-          <div className={`h-full rounded-full ${urgent ? "bg-warning" : "bg-primary"}`} style={{ width: `${time.percent}%` }} />
-        </div>
-      </div>
-
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5" title={t("feather-contest-submitted")}>
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            <strong className="font-semibold text-foreground tabular-nums">{n(c.total_articles || 0)}</strong>
-            {t("feather-contest-submitted")}
-          </span>
-          <span className="inline-flex items-center gap-1.5" title={t("feather-contest-accepted")}>
-            <CheckCircle2 className={`h-3.5 w-3.5 ${(c.accepted_articles || 0) > 0 ? "text-success" : ""}`} aria-hidden="true" />
-            <strong className="font-semibold text-foreground tabular-nums">{n(c.accepted_articles || 0)}</strong>
-            {t("feather-contest-accepted")}
-          </span>
-        </div>
-        <div className="relative z-10 flex items-center gap-1.5">
+        <div className="relative z-10 flex items-center gap-1">
           <Link
             href={`/contests/${c.code}#standings`}
             className={buttonVariants({ variant: "ghost", size: "icon-sm" })}

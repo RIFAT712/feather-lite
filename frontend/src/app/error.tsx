@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useI18n } from "@/i18n/I18nContext";
 
 export default function ErrorBoundary({
   error,
@@ -12,53 +13,34 @@ export default function ErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     console.error("[Feather ErrorBoundary]:", error);
   }, [error]);
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md p-6 rounded-xl border border-border bg-card shadow-lg text-center space-y-5">
-        <div className="mx-auto size-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center ring-1 ring-destructive/20">
-          <AlertTriangle className="size-6" />
-        </div>
-
-        <div className="space-y-2">
-          <h2 className="text-lg font-bold tracking-tight text-foreground">
-            Something went wrong
-          </h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            An unexpected error occurred while loading this page. You can try reloading or return to the contest portal.
-          </p>
+    <div className="flex min-h-[60vh] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md overflow-hidden rounded-xl bg-card text-center ring-1 ring-border/70 shadow-md">
+        <div className="space-y-4 px-6 pb-6 pt-8">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive ring-1 ring-destructive/20">
+            <AlertTriangle className="size-6" aria-hidden="true" />
+          </span>
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">{t("feather-error-title")}</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{t("feather-error-desc")}</p>
           {error?.digest && (
-            <p className="text-[10px] tabular-nums text-muted-foreground/70 bg-muted/50 px-2 py-1 rounded inline-block">
-              Digest: {error.digest}
+            <p className="inline-block rounded-md bg-muted px-2 py-1 text-xs tabular-nums text-muted-foreground inset-shadow-well">
+              {t("feather-error-digest", error.digest)}
             </p>
           )}
         </div>
-
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={() => reset()}
-            className="gap-2 cursor-pointer font-semibold shadow-xs"
-          >
-            <RefreshCw className="size-3.5" />
-            <span>Try again</span>
+        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/70 bg-muted/30 px-6 py-4">
+          <Button type="button" size="sm" onClick={() => reset()} className="gap-2">
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            {t("feather-home-retry")}
           </Button>
-
-          <Link
-            href="/"
-            className={buttonVariants({
-              variant: "outline",
-              size: "sm",
-              className: "gap-2 cursor-pointer",
-            })}
-          >
-            <Home className="size-3.5" />
-            <span>Home</span>
+          <Link href="/" className={buttonVariants({ variant: "outline", size: "sm", className: "gap-2" })}>
+            <Home className="size-3.5" aria-hidden="true" />
+            {t("feather-nav-home")}
           </Link>
         </div>
       </div>

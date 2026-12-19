@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { Switch } from "@/components/ui/switch";
+import { SectionHeading } from "@/components/feather/ui";
 import { UserTagInput } from "@/components/contests/UserTagInput";
 import WikiSelector from "@/components/contests/WikiSelector";
 import TimezoneSelector from "@/components/contests/TimezoneSelector";
@@ -506,10 +507,10 @@ export default function SettingsClient({
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
         {/* Top Header Card with Quick Save */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-card ring-1 ring-border/70 shadow-sm">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-primary/10 rounded-lg text-primary">
+              <div className="flex size-10 items-center justify-center rounded-full bg-card text-muted-foreground ring-1 ring-border shadow-xs">
                 <Settings className="h-5 w-5" />
               </div>
               <div>
@@ -561,21 +562,18 @@ export default function SettingsClient({
         </div>
 
         {!isOrganizer && (
-          <div className="p-4 rounded-xl border border-warning/30 bg-warning/10 text-warning text-xs flex items-center gap-3">
+          <div className="p-4 rounded-xl ring-1 ring-warning/25 bg-warning/10 text-warning text-xs flex items-center gap-3">
             <AlertCircle className="h-5 w-5 shrink-0" />
-            <span>You are currently viewing contest settings in read-only mode. Only assigned organizers, juries, or platform administrators can modify settings.</span>
+            <span>{t("feather-contest-settings-readonly")}</span>
           </div>
         )}
 
         {/* Section 1: Contest Setup & Basic Details */}
-        <Card className="border-border shadow-2xs relative z-30 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-setup")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-30 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={BookOpen} title={t("feather-create-sec-setup")} />
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Contest Name */}
             <FloatingInput
               label={t("feather-create-name-label")}
@@ -727,14 +725,11 @@ export default function SettingsClient({
         </Card>
 
         {/* Section 2: Timeline & Schedule */}
-        <Card className="border-border shadow-2xs relative z-25 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-contest-settings-dates")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-25 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={Calendar} title={t("feather-contest-settings-dates")} />
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Unified Date Range Bar & Inline Duration Presets */}
             <div className="rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors p-2.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className={`flex items-center gap-2 flex-wrap text-xs ${!isOrganizer ? "pointer-events-none opacity-60" : ""}`}>
@@ -797,16 +792,11 @@ export default function SettingsClient({
 
         {/* Section 3: Qualification & Eligibility Rules (Standard only; Multi-Community uses autonomous local rules) */}
         {editContestType === "standard" ? (
-        <Card className="border-border shadow-2xs relative z-20 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-primary shrink-0" />
-                <span>{t("feather-create-sec-rules")}</span>
-              </CardTitle>
-            </div>
+        <Card className="rounded-xl relative z-20 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={CheckCircle} title={t("feather-create-sec-rules")} />
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {rankingSelector}
 
             {/* Quantitative Thresholds: Words, Bytes, References */}
@@ -1122,12 +1112,12 @@ export default function SettingsClient({
         </Card>
         ) : (
         <>
-        <Card className="border-border shadow-2xs relative z-20 overflow-visible">
+        <Card className="rounded-xl relative z-20 overflow-visible">
           <CardContent className="pt-4 px-4 sm:px-6 pb-1">
             {rankingSelector}
           </CardContent>
         </Card>
-        <Card className="border-border/70 bg-muted/20 shadow-2xs">
+        <Card className="rounded-xl bg-muted/30 shadow-xs">
           <CardContent className="p-4 sm:p-5 flex items-start gap-3.5">
             <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
               <CheckCircle className="h-5 w-5" />
@@ -1147,14 +1137,11 @@ export default function SettingsClient({
 
         {/* Section 4: Jury & Organizer Administration & Automation */}
         {editContestType === "standard" ? (
-        <Card className="border-border shadow-2xs relative z-10">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-admin")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-10">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={Shield} title={t("feather-create-sec-admin")} />
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Part A: Jury & Organizer Usernames side-by-side */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <UserTagInput
@@ -1266,14 +1253,11 @@ export default function SettingsClient({
           </CardContent>
         </Card>
         ) : (
-        <Card className="border-border shadow-2xs relative z-10">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-contest-organizers-label")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-10">
+          <CardHeader className="px-4 sm:px-6">
+            <SectionHeading icon={Shield} title={t("feather-contest-organizers-label")} />
           </CardHeader>
-          <CardContent className="pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="pt-1 px-4 sm:px-6 pb-5">
             <UserTagInput
               label={t("feather-create-organizers-label")}
               value={editOrganizers}
@@ -1287,9 +1271,9 @@ export default function SettingsClient({
         )}
 
         {/* Bottom Form Action Controls */}
-        <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card shadow-sm">
+        <div className="sticky bottom-3 z-40 flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 rounded-xl bg-card/90 backdrop-blur-md ring-1 ring-border/70 shadow-md">
           <div className="text-xs text-muted-foreground">
-            All changes take effect immediately across all participants and juries.
+            {t("feather-contest-settings-save-note")}
           </div>
 
           <div className="flex items-center gap-3">
@@ -1327,7 +1311,7 @@ export default function SettingsClient({
 
       {/* Danger Zone: Delete Contest (Owner or Organizers only) */}
       {(isOwner || isContestOrganizer) && (
-        <div className="rounded-xl border border-destructive/25 dark:border-destructive/35 bg-card overflow-hidden shadow-sm mt-8">
+        <div className="rounded-xl ring-1 ring-destructive/30 bg-card overflow-hidden shadow-sm mt-8">
           <div className="px-4 sm:px-6 py-3 border-b border-destructive/15 bg-destructive/[0.03] dark:bg-destructive/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex items-center justify-center size-6 rounded-md bg-destructive/10 text-destructive ring-1 ring-destructive/20">

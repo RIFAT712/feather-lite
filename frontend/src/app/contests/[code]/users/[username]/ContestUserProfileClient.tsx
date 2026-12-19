@@ -14,7 +14,25 @@ import {
 import { useI18n } from "@/i18n/I18nContext";
 import { ReviewJury, ReviewComment } from "@/components/contests/ArticleReviewNote";
 import StatusText from "@/components/contests/StatusText";
-import { ArrowLeft, ExternalLink, MessageSquare, RefreshCw, Search } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  Gavel,
+  HardDrive,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  Trophy,
+  Type,
+  User,
+  XCircle,
+} from "lucide-react";
+import { SectionHeading } from "@/components/feather/ui";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import UserBadge from "@/components/users/UserBadge";
@@ -63,7 +81,7 @@ function WindowRows({
   const top = items.length ? items[0].start - margin : 0;
   const bottom = last ? v.getTotalSize() - (last.end - margin) : 0;
   return (
-    <tbody ref={ref} className="divide-y divide-border">
+    <tbody ref={ref} className="divide-y divide-border/60">
       {top > 0 && (
         <tr aria-hidden="true" style={{ height: top }}>
           <td colSpan={colSpan} className="p-0" />
@@ -83,8 +101,8 @@ function WindowRows({
   );
 }
 
-const th = "py-2 pe-4 text-xs font-medium text-muted-foreground whitespace-nowrap";
-const td = "py-3 pe-4";
+const th = "px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap";
+const td = "px-4 py-3";
 
 export default function ContestUserProfileClient({ code, username, initialProfile }: ContestUserProfileClientProps) {
   const { t, n, formatDate } = useI18n();
@@ -172,10 +190,9 @@ export default function ContestUserProfileClient({ code, username, initialProfil
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-8" aria-busy="true">
-        <div className="h-4 w-40 animate-pulse rounded bg-muted" />
-        <div className="h-8 w-56 animate-pulse rounded bg-muted" />
-        <div className="h-14 w-full max-w-lg animate-pulse rounded bg-muted" />
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[18rem_1fr] lg:px-8" aria-busy="true">
+        <div className="h-80 animate-pulse rounded-xl bg-muted" />
+        <div className="h-80 animate-pulse rounded-xl bg-muted" />
       </div>
     );
   }
@@ -216,11 +233,13 @@ export default function ContestUserProfileClient({ code, username, initialProfil
   const wiki = profile.wiki_url || "https://bn.wikipedia.org";
   const date = (iso: string) => (iso ? formatDate(iso, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }) : "—");
 
-  const stats: [string, string][] = [
-    [t("feather-profile-rank"), profile.standing ? `#${n(profile.standing.rank)}` : "—"],
-    [t("feather-profile-stat-submitted"), n(totalSubmissions)],
-    [t("feather-profile-stat-accepted"), n(accepted)],
-    showWords ? [t("feather-profile-stat-words"), n(words)] : [t("feather-profile-th-bytes"), n(bytes)],
+  const stats: [LucideIcon, string, string][] = [
+    [Trophy, t("feather-profile-rank"), profile.standing ? `#${n(profile.standing.rank)}` : "—"],
+    [FileText, t("feather-profile-stat-submitted"), n(totalSubmissions)],
+    [CheckCircle2, t("feather-profile-stat-accepted"), n(accepted)],
+    [Clock, t("feather-profile-stat-pending"), n(pending)],
+    [XCircle, t("feather-profile-stat-rejected"), n(rejected)],
+    showWords ? [Type, t("feather-profile-stat-words"), n(words)] : [HardDrive, t("feather-profile-th-bytes"), n(bytes)],
   ];
   const tabs: [StatusFilter, string, number][] = [
     ["all", t("feather-profile-tab-all"), totalSubmissions],
@@ -244,53 +263,68 @@ export default function ContestUserProfileClient({ code, username, initialProfil
     });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
-      <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
-        <Link href={`/contests/${code}`} className="inline-flex items-center gap-1.5 hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
-          {profile.contest_name}
-        </Link>
-        <Link href={`/users/${encodeURIComponent(profile.username)}`} className="hover:text-foreground">
-          {t("feather-profile-all-contests")}
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+        <Link href={`/contests/${code}`} className="inline-flex min-w-0 items-center gap-1.5 hover:text-foreground">
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          <span className="break-words">{profile.contest_name}</span>
         </Link>
       </nav>
 
-      <header className="mt-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl break-words">{profile.username}</h1>
-          <UserBadge
-            username={profile.username}
-            role={profile.role}
-            isContestOrganizer={Boolean(profile.is_contest_organizer)}
-            isContestJury={Boolean(profile.is_contest_jury)}
-          />
-        </div>
-        <a
-          href={`${wiki}/wiki/Special:Contributions/${encodeURIComponent(profile.username)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
-        >
-          {t("feather-profile-contributions")}
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-        </a>
-
-        <dl className="mt-6 grid grid-cols-2 gap-y-4 border-y border-border py-4 sm:grid-cols-4 sm:divide-x sm:divide-border">
-          {stats.map(([label, value]) => (
-            <div key={label} className="sm:px-5 sm:first:ps-0">
-              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-              <dt className="text-sm text-muted-foreground">{label}</dt>
+      <div className="mt-5 grid items-start gap-6 lg:grid-cols-[18rem_1fr] lg:gap-8">
+        {/* Who: identity card and this contest's numbers */}
+        <aside className="overflow-hidden rounded-xl bg-card ring-1 ring-border/70 shadow-sm lg:sticky lg:top-20">
+          <div className="flex flex-col items-center px-5 pb-5 pt-7 text-center">
+            <span
+              className="flex size-20 items-center justify-center rounded-full bg-accent text-3xl font-semibold text-accent-foreground ring-4 ring-background shadow-sm"
+              aria-hidden="true"
+            >
+              {profile.username.charAt(0).toUpperCase()}
+            </span>
+            <h1 className="mt-4 text-xl font-semibold tracking-tight break-all">{profile.username}</h1>
+            <div className="mt-2">
+              <UserBadge
+                username={profile.username}
+                role={profile.role}
+                isContestOrganizer={Boolean(profile.is_contest_organizer)}
+                isContestJury={Boolean(profile.is_contest_jury)}
+              />
             </div>
-          ))}
-        </dl>
-      </header>
+            <div className="mt-3 flex flex-col items-center gap-1.5 text-sm">
+              <a
+                href={`${wiki}/wiki/Special:Contributions/${encodeURIComponent(profile.username)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("feather-profile-contributions")}
+              </a>
+              <Link
+                href={`/users/${encodeURIComponent(profile.username)}`}
+                className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+              >
+                <User className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("feather-profile-all-contests")}
+              </Link>
+            </div>
+          </div>
+          <dl className="divide-y divide-border/60 border-t border-border/70">
+            {stats.map(([Icon, label, value]) => (
+              <div key={label} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <dt className="flex-1 text-muted-foreground">{label}</dt>
+                <dd className="font-semibold tabular-nums text-foreground">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
 
-      <section className="mt-10" aria-labelledby="subs-h">
-        <h2 id="subs-h" className="text-lg font-semibold">
-          {t("feather-profile-submissions-heading")}
-        </h2>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-border">
-          <div className="-mb-px flex gap-5 overflow-x-auto text-sm" role="tablist" aria-label={t("feather-contest-filter-status")}>
+        <div className="min-w-0 space-y-10">
+      <section aria-labelledby="subs-h">
+        <SectionHeading id="subs-h" icon={FileText} title={t("feather-profile-submissions-heading")} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("feather-contest-filter-status")}>
             {tabs.map(([key, label, c]) => (
               <button
                 key={key}
@@ -298,16 +332,27 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                 role="tab"
                 aria-selected={status === key}
                 onClick={() => setStatus(key)}
-                className={`whitespace-nowrap border-b-2 pb-2.5 transition-colors ${
-                  status === key ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
+                className={cn(
+                  "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium ring-1 transition-colors",
+                  status === key
+                    ? "bg-primary text-primary-foreground ring-primary shadow-xs inset-shadow-highlight"
+                    : "bg-card text-foreground ring-border hover:bg-accent"
+                )}
               >
-                {label} <span className="tabular-nums text-muted-foreground">{n(c)}</span>
+                {label}
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 text-[11px] tabular-nums",
+                    status === key ? "bg-primary-foreground/15" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {n(c)}
+                </span>
               </button>
             ))}
           </div>
           {firstBatch.length > 5 && (
-            <div className="relative mb-2 w-full sm:w-60">
+            <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <Input
                 value={submissionSearch}
@@ -321,14 +366,14 @@ export default function ContestUserProfileClient({ code, username, initialProfil
         </div>
 
         {submissions.length === 0 && !loadingMore ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
+          <p className="mt-4 rounded-xl bg-card px-4 py-12 text-center text-sm text-muted-foreground ring-1 ring-border/70 shadow-sm">
             {firstBatch.length === 0 ? t("feather-profile-no-participated") : t("feather-profile-no-submissions-match")}
           </p>
         ) : (
-          <div className="relative overflow-x-auto">
+          <div className="relative mt-4 overflow-x-auto rounded-xl bg-card ring-1 ring-border/70 shadow-sm">
             <table className="w-full min-w-[900px] text-sm">
-              <thead>
-                <tr className="border-b border-border">
+              <thead className="bg-muted/40">
+                <tr className="border-b border-border/70">
                   <th className={`${th} text-start`}>{t("feather-profile-th-article")}</th>
                   <th className={`${th} text-start`}>{t("feather-profile-th-status")}</th>
                   <th className={`${th} text-start`}>{t("feather-profile-th-jury")}</th>
@@ -374,7 +419,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                       {showWords && <td className={`${td} text-end tabular-nums`}>{n(s.word_count)}</td>}
                       {showBytes && <td className={`${td} text-end tabular-nums`}>{n(s.byte_count)}</td>}
                       <td className={`${td} whitespace-nowrap text-muted-foreground`}>{date(s.submitted_at)}</td>
-                      <td className="py-2 text-end whitespace-nowrap">
+                      <td className="py-2 pe-3 text-end whitespace-nowrap">
                         {s.status === "rejected" && s.re_review_requested ? (
                           <Button variant="ghost" size="sm" onClick={() => openDiscussion(s)} className="h-7 gap-1.5 text-xs text-warning">
                             <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -410,12 +455,10 @@ export default function ContestUserProfileClient({ code, username, initialProfil
       </section>
 
       {profile.reviews && profile.reviews.length > 0 && (
-        <section className="mt-12" aria-labelledby="revs-h">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
-            <h2 id="revs-h" className="text-lg font-semibold">
-              {t("feather-profile-reviews-heading")}{" "}
-              <span className="text-base font-normal tabular-nums text-muted-foreground">{n(profile.reviews.length)}</span>
-            </h2>
+        <section aria-labelledby="revs-h">
+          <SectionHeading id="revs-h" icon={Gavel} title={t("feather-profile-reviews-heading")} />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">{t("feather-profile-count-reviews", n(profile.reviews.length))}</span>
             {profile.reviews.length > 5 && (
               <div className="relative w-full sm:w-60">
                 <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
@@ -430,12 +473,14 @@ export default function ContestUserProfileClient({ code, username, initialProfil
             )}
           </div>
           {reviews.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">{t("feather-profile-no-reviews-match")}</p>
+            <p className="mt-4 rounded-xl bg-card px-4 py-12 text-center text-sm text-muted-foreground ring-1 ring-border/70 shadow-sm">
+              {t("feather-profile-no-reviews-match")}
+            </p>
           ) : (
-            <div className="relative overflow-x-auto">
+            <div className="relative mt-4 overflow-x-auto rounded-xl bg-card ring-1 ring-border/70 shadow-sm">
               <table className="w-full min-w-[640px] text-sm">
-                <thead>
-                  <tr className="border-b border-border">
+                <thead className="bg-muted/40">
+                  <tr className="border-b border-border/70">
                     <th className={`${th} text-start`}>{t("feather-profile-th-article")}</th>
                     <th className={`${th} text-start`}>{t("feather-profile-th-submitter")}</th>
                     <th className={`${th} text-start`}>{t("feather-profile-th-decision")}</th>
@@ -478,6 +523,8 @@ export default function ContestUserProfileClient({ code, username, initialProfil
           )}
         </section>
       )}
+        </div>
+      </div>
 
       <ArticleDiscussionModal
         isOpen={!!discussionArticle}

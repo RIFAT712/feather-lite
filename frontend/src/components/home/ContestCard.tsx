@@ -77,7 +77,7 @@ function useDates(c: Contest) {
 }
 
 /** The contest's entry rules as short chips; only the rules that are set. */
-function RuleChips({ c }: { c: Contest }) {
+export function RuleChips({ c }: { c: Contest }) {
   const { t, n } = useI18n();
   const rules = [
     (c.min_words || 0) > 0 && t("feather-contest-min-words", n(c.min_words!)),

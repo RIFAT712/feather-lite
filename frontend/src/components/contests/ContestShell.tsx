@@ -1,7 +1,7 @@
 "use client";
 
 // The top of every contest page (except the review console): breadcrumb, title, status and
-// dates, one main action, Share, a judging progress line and one row of tabs. See
+// dates, one main action, Share, a line of key facts with the entry rules and one row of tabs. See
 // docs/redesign/layouts.md §2. Tabs on /contests/[code] switch with ?tab= (onTabChange keeps
 // it client-side); Statistics, Chat, Jury hub and Settings are their own routes.
 import * as React from "react";
@@ -16,7 +16,8 @@ import { approveContest, type Contest, type UserSession } from "@/lib/api";
 import { getProjectMeta, getWikiInfo, getOnwikiPageLink } from "@/lib/wikis";
 import { getTimeRemaining } from "@/lib/time";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { StatusBadge, DateRange, ProgressBar, contestPhase } from "@/components/feather/ui";
+import { StatusBadge, DateRange, contestPhase } from "@/components/feather/ui";
+import { RuleChips } from "@/components/home/ContestCard";
 import ShareContestDialog from "@/components/contests/ShareContestDialog";
 
 export type ContestTab =
@@ -48,6 +49,7 @@ export default function ContestShell({
   onTabChange,
   showTabs = true,
   progress,
+  participants,
   now,
   onSubmitPicker,
   menu,
@@ -59,6 +61,7 @@ export default function ContestShell({
   onTabChange?: (tab: ContestTab) => void;
   showTabs?: boolean;
   progress?: { reviewed: number; total: number } | null;
+  participants?: number; // standings length, already loaded by the page
   now?: number; // shared clock (server render time on first paint) to avoid hydration mismatches
   onSubmitPicker?: () => void; // campaigns: open the community picker instead of /submit
   menu?: React.ReactNode; // extra actions after Share (e.g. Export on the dashboard)
@@ -134,6 +137,15 @@ export default function ContestShell({
       </Link>
     );
 
+  const pending = contest.pending_articles || 0;
+  const accepted = contest.accepted_articles || 0;
+  const facts = [
+    { label: t("feather-contest-submitted"), value: n(contest.total_articles || 0), tone: "text-foreground" },
+    { label: t("feather-contest-accepted"), value: n(accepted), tone: accepted ? "text-success" : "text-foreground" },
+    { label: t("feather-contest-pending"), value: n(pending), tone: pending ? "text-warning" : "text-foreground" },
+    ...(participants != null ? [{ label: t("feather-contest-participants"), value: n(participants), tone: "text-foreground" }] : []),
+  ];
+
   const reviewing = !umbrella && isJuryOrOrganizer && phase !== "pending" && phase !== "deleted";
   const canSubmit = open;
 
@@ -205,15 +217,26 @@ export default function ContestShell({
         </div>
       </div>
 
-      {/* Judging progress: one line instead of a KPI strip + progress card */}
-      {progress && progress.total > 0 && (
-        <div className="mt-4 max-w-xl space-y-1.5">
-          <p className="text-sm text-muted-foreground">
-            {t("feather-contest-progress-desc", n(progress.reviewed), n(progress.total), n(Math.round((progress.reviewed / progress.total) * 100)))}
-          </p>
-          <ProgressBar value={(progress.reviewed / progress.total) * 100} label={t("feather-contest-progress-title")} />
-        </div>
-      )}
+      {/* Key facts and entry rules: one wrapping line each, from data the page already has. */}
+      <div className="mt-4 space-y-2.5">
+        <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-sm">
+          {facts.map(({ label, value, tone }) => (
+            <div key={label} className="flex items-baseline gap-1.5">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className={cn("font-semibold tabular-nums", tone)}>{value}</dd>
+            </div>
+          ))}
+          {progress && progress.total > 0 && (
+            <div className="flex items-baseline">
+              <dt className="sr-only">{t("feather-contest-progress-title")}</dt>
+              <dd className="text-muted-foreground tabular-nums">
+                {t("feather-card-judged", n(Math.round((progress.reviewed / progress.total) * 100)))}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <RuleChips c={contest} />
+      </div>
 
       {/* Pending approval */}
       {phase === "pending" && (

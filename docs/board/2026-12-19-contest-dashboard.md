@@ -25,5 +25,8 @@
 ## Build order (one concern per commit)
 P1 → P12 → P6a reduce → P6b one layout → P6c virtualize submissions → P6d virtualize standings → P2 → P4 → P7 → P8 → P11a → P11b; then P9 as a separate PR.
 
+## Amendment: P6b–d deferred (chair, same day)
+Measured on the local 50K benchmark (`scale50k`, 48,976 articles): standings is 50 rows (one per participant, 13.8 KB) and already one table on every screen; submissions server-render 50 rows and grow 50 per "load more" (keyset); the table/card duplication exists only in list mode (the default view is grouped). Virtualizing would drop P1's server-rendered rows unless given `initialRect`, and a `matchMedia` layout switch would flash table→cards on phones. **P6b–d are deferred** until list mode holds over 1,000 loaded rows or INP exceeds 200 ms at 390px; then the fix is CSS only (breakpoints + `content-visibility: auto` on rows), never `matchMedia`. P6a (`reduce`) shipped.
+
 ## Conditions
 No reformatting or splitting of the 3.3k-line file; theme tokens only (`pnpm check:colors`); strings in en/bn/qqq; no new endpoints or `/stats` calls; tsc clean per commit; light and dark screenshots at 390 and 1440 before merge; view-source check that the tab content is in the server HTML after P1.

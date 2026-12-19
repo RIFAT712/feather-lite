@@ -1301,6 +1301,7 @@ export default function ContestDashboardClient({
       onTabChange={changeTab}
       now={nowMs}
       progress={!contest.is_umbrella ? { reviewed: judgingProgress.reviewed, total: judgingProgress.totalJudgeable } : null}
+      participants={standings?.length}
       onSubmitPicker={contest.is_umbrella ? () => setIsSubmitPickerOpen(true) : undefined}
     >
       {/* 3. Multi-Tab Workspace */}

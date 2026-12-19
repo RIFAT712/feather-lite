@@ -48,7 +48,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   RotateCw,
   FileText,
   Download,
@@ -235,39 +234,31 @@ export default function JuryHubClient({
   // Restrict View if not Jury or Owner
   if (!isJuryOrOwner) {
     return (
-      <div className="container mx-auto px-4 py-20 max-w-lg text-center space-y-5">
-        <div className="h-16 w-16 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto shadow-2xs border border-destructive/20">
-          <Lock className="h-8 w-8" />
-        </div>
+      <div className="mx-auto max-w-lg rounded-xl bg-card p-6 text-center ring-1 ring-border/70 shadow-sm space-y-4">
+        <Lock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
         <div className="space-y-2">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             {t("feather-jury-access-restricted-title")}
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             {t("feather-jury-access-restricted-desc")}
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-          <Link href={`/contests/${code}`} className="w-full sm:w-auto">
-            <Button variant="outline" size="sm" className="w-full sm:w-auto text-xs gap-1.5 cursor-pointer">
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-              <span>{t("feather-jury-back-dashboard")}</span>
-            </Button>
-          </Link>
-          {!me?.is_authenticated && (
+        {!me?.is_authenticated && (
+          <div className="flex justify-center pt-1">
             <a
               href={`${AUTH_BASE}/login`}
               className={buttonVariants({
                 variant: "default",
                 size: "sm",
-                className: "w-full sm:w-auto text-xs gap-1.5 font-semibold cursor-pointer shadow-xs",
+                className: "h-11 sm:h-8 gap-1.5 font-semibold cursor-pointer shadow-xs",
               })}
             >
               <WikimediaLogoIcon className="h-4 w-4" />
               <span>{t("feather-nav-login")}</span>
             </a>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     );
   }

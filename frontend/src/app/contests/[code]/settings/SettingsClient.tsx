@@ -298,15 +298,15 @@ export default function SettingsClient({
       return;
     }
     if (!editStartDate || isNaN(new Date(editStartDate).getTime())) {
-      toast.error("Please provide a valid start date");
+      toast.error(t("feather-contest-settings-start-invalid"));
       return;
     }
     if (!editEndDate || isNaN(new Date(editEndDate).getTime())) {
-      toast.error("Please provide a valid end date");
+      toast.error(t("feather-contest-settings-end-invalid"));
       return;
     }
     if (new Date(editEndDate) < new Date(editStartDate)) {
-      toast.error("End date cannot be earlier than start date");
+      toast.error(t("feather-contest-settings-end-before-start"));
       return;
     }
     setIsSavingSettings(true);
@@ -378,7 +378,7 @@ export default function SettingsClient({
       await queryClient.invalidateQueries({ queryKey: ["standings", code] });
       router.refresh();
     } catch (err: any) {
-      toast.error(err.message || "Failed to save configuration");
+      toast.error(err.message || t("feather-contest-settings-save-failed"));
     } finally {
       setIsSavingSettings(false);
     }
@@ -393,7 +393,7 @@ export default function SettingsClient({
       queryClient.invalidateQueries({ queryKey: ["adminOverview"] });
       router.push("/");
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete contest");
+      toast.error(err.message || t("feather-contest-settings-delete-failed"));
       setIsDeletingContest(false);
     }
   };

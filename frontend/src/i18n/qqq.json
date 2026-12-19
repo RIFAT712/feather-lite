@@ -1223,5 +1223,13 @@
     "feather-error-desc": "Explanation on the error page, under its title.",
     "feather-error-digest": "Error reference shown on the error page, for bug reports. $1 is an error code.",
     "feather-contest-settings-readonly": "Warning on the contest settings page for users who may view but not change the settings.",
-    "feather-contest-create-pending-title": "Bold heading before the notice that a new contest needs administrator approval (feather-contest-create-pending-notice)."
+    "feather-contest-create-pending-title": "Bold heading before the notice that a new contest needs administrator approval (feather-contest-create-pending-notice).",
+    "feather-jury-col-action": "Column header in the jury workload table for the per-judge action button.",
+    "feather-jury-redistribute-failed": "Error toast when rebalancing the jury review queues fails.",
+    "feather-jury-downloaded": "Toast after a jury report file is downloaded.\n\nParameters:\n* $1 - file name, such as jury_stats.csv.",
+    "feather-contest-settings-start-invalid": "Error toast in contest settings when the start date is missing or invalid.",
+    "feather-contest-settings-end-invalid": "Error toast in contest settings when the end date is missing or invalid.",
+    "feather-contest-settings-end-before-start": "Error toast in contest settings when the end date is before the start date.",
+    "feather-contest-settings-save-failed": "Error toast when saving contest settings fails and the server gave no message.",
+    "feather-contest-settings-delete-failed": "Error toast when deleting a contest fails and the server gave no message."
 }

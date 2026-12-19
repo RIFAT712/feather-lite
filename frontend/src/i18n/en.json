@@ -1223,5 +1223,13 @@
     "feather-error-desc": "An unexpected error occurred while loading this page. You can try reloading or return to the contest portal.",
     "feather-error-digest": "Digest: $1",
     "feather-contest-settings-readonly": "You are currently viewing contest settings in read-only mode. Only assigned organizers, juries, or platform administrators can modify settings.",
-    "feather-contest-create-pending-title": "Admin Review Notice:"
+    "feather-contest-create-pending-title": "Admin Review Notice:",
+    "feather-jury-col-action": "Action",
+    "feather-jury-redistribute-failed": "Could not rebalance the queues.",
+    "feather-jury-downloaded": "Downloaded $1",
+    "feather-contest-settings-start-invalid": "Please give a valid start date.",
+    "feather-contest-settings-end-invalid": "Please give a valid end date.",
+    "feather-contest-settings-end-before-start": "The end date cannot be earlier than the start date.",
+    "feather-contest-settings-save-failed": "Could not save the settings.",
+    "feather-contest-settings-delete-failed": "Could not delete the contest."
 }

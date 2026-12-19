@@ -138,7 +138,7 @@ export default function JuryHubClient({
       queryClient.invalidateQueries({ queryKey: ["articles", code] });
       queryClient.invalidateQueries({ queryKey: ["contest", code] });
     } catch (err: any) {
-      toast.error(err.message || "Failed to redistribute queues.");
+      toast.error(err.message || t("feather-jury-redistribute-failed"));
     } finally {
       setIsRedistributing(false);
     }
@@ -172,7 +172,7 @@ export default function JuryHubClient({
     a.href = url;
     a.download = `feather_jury_stats_${code}.csv`;
     a.click();
-    toast.success("Downloaded jury_stats.csv");
+    toast.success(t("feather-jury-downloaded", "jury_stats.csv"));
   };
 
   // JSON Export Generator
@@ -184,7 +184,7 @@ export default function JuryHubClient({
     a.href = url;
     a.download = `feather_jury_stats_${code}.json`;
     a.click();
-    toast.success("Downloaded jury_stats.json");
+    toast.success(t("feather-jury-downloaded", "jury_stats.json"));
   };
 
   // Wikitable Generator
@@ -216,7 +216,7 @@ export default function JuryHubClient({
       toast.success(t("feather-jury-wikitable-copied"));
       setTimeout(() => setCopiedWikitable(false), 2000);
     } catch {
-      toast.error("Failed to copy wikitable to clipboard.");
+      toast.error(t("feather-copy-failed"));
     }
   };
 
@@ -228,7 +228,7 @@ export default function JuryHubClient({
     a.href = url;
     a.download = `feather_jury_report_${code}.txt`;
     a.click();
-    toast.success("Downloaded jury_report.txt");
+    toast.success(t("feather-jury-downloaded", "jury_report.txt"));
   };
 
   // Restrict View if not Jury or Owner
@@ -305,15 +305,15 @@ export default function JuryHubClient({
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleExportCSV} className="text-xs cursor-pointer gap-2">
                 <FileText className="h-3.5 w-3.5 text-info" />
-                <span>{t("feather-jury-export-csv")} (CSV)</span>
+                <span>{t("feather-jury-export-csv")}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportJSON} className="text-xs cursor-pointer gap-2">
                 <Code2 className="h-3.5 w-3.5 text-warning" />
-                <span>{t("feather-jury-export-json")} (JSON)</span>
+                <span>{t("feather-jury-export-json")}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportWikitableFile} className="text-xs cursor-pointer gap-2">
                 <Download className="h-3.5 w-3.5 text-success" />
-                <span>{t("feather-jury-export-wikitable")} (.txt)</span>
+                <span>{t("feather-jury-export-wikitable")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -389,7 +389,7 @@ export default function JuryHubClient({
                       <TableHead className="text-right text-xs">{t("feather-jury-col-accepted")}</TableHead>
                       <TableHead className="text-right text-xs">{t("feather-jury-col-rejected")}</TableHead>
                       <TableHead className="w-36 text-right text-xs">{t("feather-jury-col-progress")}</TableHead>
-                      <TableHead className="text-right text-xs">Action</TableHead>
+                      <TableHead className="text-right text-xs">{t("feather-jury-col-action")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

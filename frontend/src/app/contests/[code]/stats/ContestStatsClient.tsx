@@ -499,7 +499,7 @@ export default function ContestStatsClient({
                       <span>{t("feather-stats-step1-title")}</span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-normal">
-                      {t("feather-stats-step1-desc", projectMeta?.name || contest?.wiki_dbname || "Wikipedia", contest?.min_words || 0, contest?.min_bytes || 0)}
+                      {t("feather-stats-step1-desc", projectMeta?.name || contest?.wiki_dbname || t("feather-project-wikipedia"), contest?.min_words || 0, contest?.min_bytes || 0)}
                     </p>
                   </div>
 
@@ -1088,7 +1088,7 @@ export default function ContestStatsClient({
                     </CardTitle>
                   </div>
                   <Badge variant="secondary" className="text-xs">
-                    {projectMeta?.name || contest?.wiki_dbname || "Wikipedia"}
+                    {projectMeta?.name || contest?.wiki_dbname || t("feather-project-wikipedia")}
                   </Badge>
                 </div>
               </CardHeader>

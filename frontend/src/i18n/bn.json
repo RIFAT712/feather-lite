@@ -1223,5 +1223,13 @@
     "feather-error-desc": "পাতাটি লোড করার সময় একটি অপ্রত্যাশিত ত্রুটি ঘটেছে। আবার লোড করে দেখুন, অথবা প্রতিযোগিতার মূল পাতায় ফিরে যান।",
     "feather-error-digest": "ডাইজেস্ট: $1",
     "feather-contest-settings-readonly": "আপনি প্রতিযোগিতার সেটিংস শুধু দেখতে পারছেন। কেবল নির্ধারিত আয়োজক, বিচারক বা প্ল্যাটফর্ম প্রশাসকেরা সেটিংস পরিবর্তন করতে পারেন।",
-    "feather-contest-create-pending-title": "প্রশাসকের পর্যালোচনা সংক্রান্ত বিজ্ঞপ্তি:"
+    "feather-contest-create-pending-title": "প্রশাসকের পর্যালোচনা সংক্রান্ত বিজ্ঞপ্তি:",
+    "feather-jury-col-action": "পদক্ষেপ",
+    "feather-jury-redistribute-failed": "সারিগুলো পুনর্বণ্টন করা যায়নি।",
+    "feather-jury-downloaded": "$1 ডাউনলোড হয়েছে",
+    "feather-contest-settings-start-invalid": "একটি সঠিক শুরুর তারিখ দিন।",
+    "feather-contest-settings-end-invalid": "একটি সঠিক শেষের তারিখ দিন।",
+    "feather-contest-settings-end-before-start": "শেষের তারিখ শুরুর তারিখের আগে হতে পারে না।",
+    "feather-contest-settings-save-failed": "সেটিংস সংরক্ষণ করা যায়নি।",
+    "feather-contest-settings-delete-failed": "প্রতিযোগিতাটি মুছে ফেলা যায়নি।"
 }

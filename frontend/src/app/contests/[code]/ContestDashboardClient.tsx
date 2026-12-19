@@ -303,6 +303,17 @@ function ParticipantArticlesDrawer({
   );
 }
 
+// ?tab= when it names a tab this contest has; otherwise campaigns open on their
+// communities, contests that have not started on About, the rest on Standings.
+function defaultContestTab(contest: Contest, tabParam: string | null, nowMs: number): ContestTab {
+  const allowed: ContestTab[] = contest.is_umbrella
+    ? ["communities", "about", "submissions", "standings", "people"]
+    : ["about", "submissions", "standings", "people"];
+  if (tabParam && allowed.includes(tabParam as ContestTab)) return tabParam as ContestTab;
+  if (contest.is_umbrella) return "communities";
+  return new Date(contest.start_date).getTime() > nowMs ? "about" : "standings";
+}
+
 interface ContestDashboardClientProps {
   code: string;
   initialContest?: Contest | null;
@@ -382,8 +393,11 @@ export default function ContestDashboardClient({
   const [attachingContestId, setAttachingContestId] = useState<number | null>(null);
   const [isDetaching, setIsDetaching] = useState<number | null>(null);
 
-  // Active Tab State
-  const [activeTab, setActiveTab] = useState<string>("");
+  // Active tab, picked at first render so the server HTML already holds it
+  // (nowMs starts at serverNow, so server and client agree).
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    initialContest ? defaultContestTab(initialContest, searchParams.get("tab"), nowMs) : ""
+  );
 
 
   // User session
@@ -742,20 +756,10 @@ export default function ContestDashboardClient({
 
   // Tabs live in ?tab= so they can be shared; switching uses replaceState (no server round trip).
   const tabParam = searchParams.get("tab") as ContestTab | null;
+  // Only when the contest was not server-rendered (initialContest missing).
   useEffect(() => {
     if (!contest || activeTab) return;
-    const allowed: ContestTab[] = contest.is_umbrella
-      ? ["communities", "about", "submissions", "standings", "people"]
-      : ["about", "submissions", "standings", "people"];
-    setActiveTab(
-      tabParam && allowed.includes(tabParam)
-        ? tabParam
-        : contest.is_umbrella
-        ? "communities"
-        : new Date(contest.start_date).getTime() > nowMs
-        ? "about"
-        : "standings"
-    );
+    setActiveTab(defaultContestTab(contest, tabParam, nowMs));
   }, [contest, activeTab, tabParam, nowMs]);
   const changeTab = useCallback((tab: ContestTab) => {
     setActiveTab(tab);

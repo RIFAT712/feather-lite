@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Pin,
   PinOff,
+  PanelLeftClose,
   ChevronLeft,
   Copy,
   Eye,
@@ -75,7 +76,6 @@ import {
   cdxIconCopy,
   cdxIconLinkExternal,
   cdxIconLock,
-  cdxIconListBullet,
   cdxIconSearch,
   cdxIconNext,
   cdxIconTrash,
@@ -2143,7 +2143,8 @@ export default function ReviewQueueClient({
                       if (currentArticle) setMobileTab("review");
                     }}
                   >
-                    <X className="h-4 w-4" />
+                    <PanelLeftClose className="h-4 w-4 rq-desktop-only" />
+                    <X className="h-4 w-4 rq-mobile-only" />
                   </button>
                 </div>
               </div>
@@ -2532,7 +2533,7 @@ export default function ReviewQueueClient({
                         title={`${t("feather-review-tab-queue")}: ${n(contest?.pending_articles ?? newArticles.length)} (${shortcutKeyLabel(shortcuts.queue)})`}
                         aria-label={`${t("feather-review-queue-open")}: ${n(contest?.pending_articles ?? newArticles.length)}`}
                       >
-                        <CdxIcon icon={cdxIconListBullet} />
+                        <PanelLeftOpen className="h-4 w-4" />
                       </button>
                     )}
 

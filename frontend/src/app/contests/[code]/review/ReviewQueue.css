@@ -1204,6 +1204,17 @@
   @starting-style {
     .rq-queue-panel.is-overlay { translate: -12px 0; opacity: 0; }
   }
+  /* Pinned rail: slides in and out from the left edge while the article
+     widens, keeping its width so the list never reflows mid-motion. */
+  .rq-queue-panel.is-pinned {
+    transition: margin-left 220ms var(--ease-out), opacity 220ms var(--ease-out), display 220ms allow-discrete;
+  }
+  .rq-queue-panel.is-pinned.is-collapsed,
+  .rq-queue-panel.is-pinned.is-collapsed.is-resizing { margin-left: calc(-1 * var(--rq-panel-w, 340px)); opacity: 0; }
+  @starting-style {
+    .rq-queue-panel.is-pinned { margin-left: calc(-1 * var(--rq-panel-w, 340px)); opacity: 0; }
+  }
+  .rq-queue-panel.is-pinned.is-resizing { transition: none; }
   /* Closing mirrors opening: slide and fade out, then display:none. */
   .rq-queue-panel.is-overlay.is-collapsed { translate: -12px 0; opacity: 0; }
   .rq-scrim { transition: opacity 200ms var(--ease-out); }

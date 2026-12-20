@@ -133,7 +133,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center", className)}>
-      {illustration && <div className="mb-2 w-48">{illustration}</div>}
+      {illustration && <div className="mb-2 flex justify-center">{illustration}</div>}
       {!illustration && Icon && <Icon className="size-8 text-muted-foreground" aria-hidden="true" />}
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}

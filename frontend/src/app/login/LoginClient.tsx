@@ -1,6 +1,6 @@
 "use client";
 
-import { WritingScene } from "@/components/feather/illustrations";
+import { WritingDrawing } from "@/components/feather/illustrations";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,7 +55,7 @@ export default function LoginClient({ returnTo }: LoginClientProps) {
       {/* Illustration beside the sign-in card on wide screens */}
       <div className="w-full max-w-5xl my-auto grid items-center gap-10 lg:grid-cols-[1fr_420px]">
         <div className="hidden lg:flex flex-col gap-4">
-          <WritingScene className="max-w-xl" />
+          <WritingDrawing />
           <p className="font-heading text-2xl text-foreground max-w-md">{t("feather-subtitle")}</p>
         </div>
       <div className="w-full max-w-[420px] mx-auto">

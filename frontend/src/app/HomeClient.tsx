@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/feather/ui";
-import { EmptyScene } from "@/components/feather/illustrations";
+import { EmptyNotebookDrawing } from "@/components/feather/illustrations";
 import PlatformPulse from "@/components/home/PlatformPulse";
 import YourContests from "@/components/home/YourContests";
 import { RunningCard, UpcomingCard, EndedRow, contestTimeline } from "@/components/home/ContestCard";
@@ -484,7 +484,7 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
       ) : total === 0 ? (
         <EmptyState
           className="mt-6"
-          illustration={<EmptyScene />}
+          illustration={<EmptyNotebookDrawing />}
           title={t("feather-home-search-empty-title")}
           description={t("feather-home-search-empty-desc", searchQuery)}
           action={

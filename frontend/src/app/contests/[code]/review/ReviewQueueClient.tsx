@@ -34,6 +34,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
+import { QueueDoneDrawing } from "@/components/feather/illustrations";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -2489,9 +2490,13 @@ export default function ReviewQueueClient({
             {!currentArticle ? (
               <div className="rq-center-state rq-center-full rq-panel">
                 <div className="rq-card-done">
-                  <div className="rq-done-icon">
-                    <CdxIcon icon={cdxIconArticleCheck} />
-                  </div>
+                  {availableNewArticles.length ? (
+                    <div className="rq-done-icon">
+                      <CdxIcon icon={cdxIconArticleCheck} />
+                    </div>
+                  ) : (
+                    <QueueDoneDrawing className="mx-auto mb-2" />
+                  )}
                   {availableNewArticles.length ? (
                     <>
                       <h3>{t("feather-review-empty-open-title")}</h3>

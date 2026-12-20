@@ -226,6 +226,28 @@ func TestAuditFixes(t *testing.T) {
 		}
 	})
 
+	t.Run("rejected and pending contests are listed only to their creator and the owner", func(t *testing.T) {
+		for _, st := range []string{"rejected", "pending_approval"} {
+			code := "hid-" + st
+			mustExec(`INSERT INTO contests (code, name, wiki_dbname, wiki_url, status, start_date, end_date, created_by_id)
+				VALUES (?, ?, 'bnwiki', 'https://bn.wikipedia.org', ?, '2026-01-01 00:00:00', '2027-01-01 00:00:00', ?)`, code, code, st, org.UserID)
+			for who, c := range map[string]struct {
+				claims *auth.Claims
+				sees   bool
+			}{
+				"anonymous": {nil, false},
+				"another user": {part, false},
+				"its creator": {org, true},
+				"the owner": {&auth.Claims{UserID: 999, WikiUsername: "Owner", Role: "owner"}, true},
+			} {
+				rec := call(h.ListContests, c.claims, nil, "")
+				if got := strings.Contains(rec.Body.String(), `"code":"`+code+`"`); got != c.sees {
+					t.Errorf("%s contest listed to %s = %v, want %v", st, who, got, c.sees)
+				}
+			}
+		}
+	})
+
 	t.Run("approving or rejecting a campaign moves only its pending editions", func(t *testing.T) {
 		owner := &auth.Claims{UserID: 999, WikiUsername: "Owner", Role: "owner"}
 		for _, decision := range []struct {

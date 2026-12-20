@@ -924,7 +924,7 @@ func (h *Handler) ListContests(w http.ResponseWriter, r *http.Request) {
 		FROM contests c
 		LEFT JOIN users creator ON c.created_by_id = creator.id
 		WHERE c.is_draft = 0 AND c.parent_contest_id IS NULL AND c.status != 'deleted'
-		  AND (c.status != 'pending_approval' OR (c.created_by_id = ? AND ? > 0) OR ? = 1)
+		  AND (c.status NOT IN ('pending_approval', 'rejected') OR (c.created_by_id = ? AND ? > 0) OR ? = 1)
 		ORDER BY c.id DESC
 	`
 	ownerFlag := 0
@@ -5203,8 +5203,8 @@ func (h *Handler) GetOverview(w http.ResponseWriter, r *http.Request) {
 		FROM articles
 	`).Scan(&totals.Words, &totals.Articles, &totals.Submissions, &totals.People)
 
-	_ = h.db.QueryRow("SELECT COUNT(DISTINCT wiki_dbname) FROM contests WHERE is_draft = 0 AND status != 'deleted'").Scan(&totals.Wikis)
-	_ = h.db.QueryRow("SELECT COUNT(*) FROM contests WHERE parent_contest_id IS NULL AND is_draft = 0 AND status != 'deleted'").Scan(&totals.Contests)
+	_ = h.db.QueryRow("SELECT COUNT(DISTINCT wiki_dbname) FROM contests WHERE is_draft = 0 AND status NOT IN ('deleted', 'pending_approval', 'rejected')").Scan(&totals.Wikis)
+	_ = h.db.QueryRow("SELECT COUNT(*) FROM contests WHERE parent_contest_id IS NULL AND is_draft = 0 AND status NOT IN ('deleted', 'pending_approval', 'rejected')").Scan(&totals.Contests)
 
 	now := time.Now().UTC()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)

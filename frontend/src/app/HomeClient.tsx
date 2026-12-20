@@ -81,7 +81,8 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
     };
     const groups = { running: [] as Contest[], upcoming: [] as Contest[], ended: [] as Contest[] };
     for (const c of contests || []) {
-      if (!matches(c)) continue;
+      // Rejected contests never belong on the portal; admins see them on /admin.
+      if (c.status === "rejected" || !matches(c)) continue;
       const phase = contestTimeline(c).phase;
       groups[phase === "pending" ? "upcoming" : phase].push(c);
     }

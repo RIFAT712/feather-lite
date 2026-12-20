@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, Compass, Feather, Layers, LayoutGrid, BookOpen, PlusCircle, Search, X } from "lucide-react";
+import { Check, ChevronDown, Compass, Layers, LayoutGrid, BookOpen, PlusCircle, Search, X } from "lucide-react";
 import { CodexLanguageIcon } from "@/components/icons/CodexIcons";
 import { fetchContests, Contest, GlobalUserProfile, PlatformOverview, UserSession } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
@@ -120,7 +120,6 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
       <section className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-border/70 shadow-sm inset-shadow-highlight">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-radial-[at_100%_0%] from-primary/14 via-primary/[0.04] via-45% to-transparent to-70%" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background/60 to-transparent" />
-        <Feather aria-hidden="true" strokeWidth={1.25} className="pointer-events-none absolute -end-8 -bottom-14 hidden size-72 rotate-12 text-primary/10 sm:block lg:end-10" />
         <div className="relative max-w-xl px-5 py-8 sm:px-8 sm:py-10">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
             {username ? t("feather-home-hero-greeting", username) : t("feather-home-hero-title")}

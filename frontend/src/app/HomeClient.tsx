@@ -125,7 +125,7 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
         {/* The logo's quill in full colour behind a veil: solid card colour on
             the text side, thinning to the right so the quill shows at the edge. Wide
             screens only: on phones it would sit under the text. */}
-        <BrandMark className="pointer-events-none absolute -top-[18%] right-[4%] hidden aspect-[574/715] h-[150%] w-auto rotate-[10deg] md:block" />
+        <BrandMark className="pointer-events-none absolute -top-12 right-[4%] hidden aspect-[574/715] h-[150%] max-h-[22rem] w-auto rotate-[10deg] md:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-linear-to-r from-card via-card/90 via-45% to-card/45 md:block" />
         <div className="relative max-w-xl px-5 py-8 sm:px-8 sm:py-10">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">

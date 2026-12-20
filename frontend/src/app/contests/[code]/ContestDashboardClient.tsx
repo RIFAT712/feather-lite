@@ -14,7 +14,6 @@ import {
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo, getOnwikiPageLink } from "@/lib/wikis";
-import { formatDateDDMMYYYYTz } from "@/lib/time";
 import { MetaWikiLogoIcon } from "@/components/icons/CodexIcons";
 import WikiSelector from "@/components/contests/WikiSelector";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -717,10 +716,6 @@ export default function ContestDashboardClient({
     };
   }, [contest, nowMs, t, n, locale]);
 
-  const formatDateDDMMYYYY = useCallback((dateStr: string) => {
-    if (!dateStr) return "";
-    return formatDateDDMMYYYYTz(dateStr, contest?.wiki_tz || "UTC", locale);
-  }, [contest?.wiki_tz, locale]);
 
   const contestRoles = useMemo<ContestRoleScope>(() => ({
     organizers: contest?.organizers,
@@ -2704,90 +2699,110 @@ export default function ContestDashboardClient({
 
         {/* ABOUT: description, timeline, how to take part; rules in a sidebar */}
         <TabsContent value="about" className="outline-hidden">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="space-y-8">
-              <section className="space-y-3">
-                <p className="max-w-prose whitespace-pre-line break-words leading-relaxed">
-                  {contest.description || t("feather-contest-no-desc")}
-                </p>
-                {contest.onwiki_page_url && (
-                  <a
-                    href={getOnwikiPageLink(contest.onwiki_page_url, contest.is_umbrella ? "https://meta.wikimedia.org" : contest.wiki_url || `https://${contest.wiki_dbname}.org`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                  >
-                    {t("feather-contest-onwiki-link")}
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </a>
+          {(() => {
+            const wikiHost = contest.wiki_url?.replace(/^https?:\/\//, "") || contest.wiki_dbname;
+            const ended = new Date(contest.end_date).getTime() <= nowMs;
+            const day = (d: string) => formatDate(d, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" });
+            const tabLink = (tab: string, label: string) => (
+              <Link
+                href={`/contests/${code}?tab=${tab}`}
+                scroll={false}
+                onClick={(e) => {
+                  e.preventDefault();
+                  changeTab(tab as ContestTab);
+                }}
+                className="font-medium text-primary hover:underline underline-offset-2"
+              >
+                {label}
+              </Link>
+            );
+            const steps = [
+              contest.is_umbrella
+                ? t("feather-contest-howto-choose-community")
+                : contest.rule_must_be_creator
+                  ? t("feather-contest-howto-create", wikiHost)
+                  : t("feather-contest-howto-edit", wikiHost),
+              t("feather-contest-howto-submit", day(contest.end_date)),
+              t("feather-contest-howto-review"),
+            ];
+            const rules = [
+              showWords && (contest.min_words ?? 0) > 0 && t("feather-contest-rule-min-words-desc", n(contest.min_words ?? 0)),
+              showBytes && (contest.min_bytes ?? 0) > 0 && t("feather-contest-rule-min-bytes-desc", n(contest.min_bytes ?? 0)),
+              (contest.min_refs ?? 0) > 0 && t("feather-contest-rule-min-refs-desc", n(contest.min_refs ?? 0)),
+              contest.rule_must_be_creator ? t("feather-contest-rule-creator-desc") : t("feather-contest-rule-any-editor-desc"),
+              contest.rule_created_in_window !== false &&
+                t(
+                  "feather-contest-rule-window-desc",
+                  day(contest.custom_creation_start_date || contest.start_date),
+                  day(contest.custom_creation_end_date || contest.end_date)
+                ),
+              contest.rule_mainspace_only !== false && t("feather-contest-rule-namespace-desc"),
+              (contest.rule_no_redirect !== false || contest.rule_no_disambig !== false) && t("feather-contest-rule-redirect-desc"),
+              (contest.max_submissions_per_user ?? 0) > 0 && t("feather-contest-rule-max-per-user-desc", n(contest.max_submissions_per_user ?? 0)),
+              contest.add_talk_template && contest.talk_template_name && t("feather-contest-rule-talk-template-desc", `{{${contest.talk_template_name}}}`),
+            ].filter(Boolean) as string[];
+            return (
+              <div className="max-w-prose space-y-8">
+                <section className="space-y-3">
+                  <p className="whitespace-pre-line break-words leading-relaxed">
+                    {contest.description || t("feather-contest-no-desc")}
+                  </p>
+                  {contest.onwiki_page_url && (
+                    <a
+                      href={getOnwikiPageLink(contest.onwiki_page_url, contest.is_umbrella ? "https://meta.wikimedia.org" : contest.wiki_url || `https://${contest.wiki_dbname}.org`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                    >
+                      {t("feather-contest-onwiki-link")}
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </section>
+
+                {!ended && (
+                  <section className="space-y-3">
+                    <h2 className="text-lg font-semibold">{t("feather-contest-howto-title")}</h2>
+                    <ol className="space-y-3">
+                      {steps.map((step, idx) => (
+                        <li key={idx} className="flex gap-3">
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
+                            {n(idx + 1)}
+                          </span>
+                          <span className="pt-0.5">
+                            {step}
+                            {idx === 0 && contest.is_umbrella && <> {tabLink("communities", t("feather-contest-about-see-communities"))}</>}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
                 )}
-              </section>
 
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">{t("feather-contest-timeline-title")}</h2>
-                <ProgressBar value={countdownInfo.percent} label={t("feather-contest-timeline-progress", n(countdownInfo.percent))} />
-                <div className="flex justify-between gap-4 text-sm">
-                  <div>
-                    <div className="font-medium">{formatDate(contest.start_date, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" })}</div>
-                    <div className="text-muted-foreground">{t("feather-contest-timeline-start")}</div>
-                  </div>
-                  <div className="text-end">
-                    <div className="font-medium">{formatDate(contest.end_date, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" })}</div>
-                    <div className="text-muted-foreground">{t("feather-contest-timeline-end")}</div>
-                  </div>
-                </div>
-              </section>
+                <section className="space-y-3">
+                  <h2 className="text-lg font-semibold">{t("feather-contest-rules-title")}</h2>
+                  {contest.is_umbrella ? (
+                    <p>
+                      {t("feather-contest-about-community-rules")} {tabLink("communities", t("feather-contest-about-see-communities"))}
+                    </p>
+                  ) : (
+                    <ul className="list-disc space-y-2 ps-5 marker:text-muted-foreground">
+                      {rules.map((rule, idx) => (
+                        <li key={idx}>{rule}</li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
 
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">{t("feather-contest-howto-title")}</h2>
-                <ol className="space-y-3">
-                  {[
-                    contest.rule_must_be_creator
-                      ? t("feather-contest-howto-create", contest.wiki_url?.replace(/^https?:\/\//, "") || contest.wiki_dbname)
-                      : t("feather-contest-howto-edit", contest.wiki_url?.replace(/^https?:\/\//, "") || contest.wiki_dbname),
-                    t("feather-contest-howto-submit", formatDate(contest.end_date, { timeZone: contest.wiki_tz || "UTC", dateStyle: "medium" })),
-                    t("feather-contest-howto-review"),
-                  ].map((step, idx) => (
-                    <li key={idx} className="flex gap-3">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
-                        {n(idx + 1)}
-                      </span>
-                      <span className="pt-0.5">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            </div>
-
-            <aside className="h-fit rounded-lg border border-border bg-card p-4">
-              <h2 className="mb-3 text-lg font-semibold">{t("feather-contest-rules-title")}</h2>
-              <ul className="space-y-2.5 text-sm">
-                {[
-                  showWords && (contest.min_words ?? 0) > 0 && t("feather-contest-rule-min-words-desc", n(contest.min_words ?? 0)),
-                  showBytes && (contest.min_bytes ?? 0) > 0 && t("feather-contest-rule-min-bytes-desc", n(contest.min_bytes ?? 0)),
-                  (contest.min_refs ?? 0) > 0 && t("feather-contest-rule-min-refs-desc", n(contest.min_refs ?? 0)),
-                  contest.rule_must_be_creator ? t("feather-contest-rule-creator-desc") : t("feather-contest-rule-any-editor-desc"),
-                  contest.rule_created_in_window !== false &&
-                    t(
-                      "feather-contest-rule-window-desc",
-                      formatDateDDMMYYYY(contest.custom_creation_start_date || contest.start_date),
-                      formatDateDDMMYYYY(contest.custom_creation_end_date || contest.end_date)
-                    ),
-                  contest.rule_mainspace_only !== false && t("feather-contest-rule-namespace-desc"),
-                  (contest.rule_no_redirect !== false || contest.rule_no_disambig !== false) && t("feather-contest-rule-redirect-desc"),
-                  (contest.max_submissions_per_user ?? 0) > 0 && t("feather-contest-rule-max-per-user-desc", n(contest.max_submissions_per_user ?? 0)),
-                  contest.add_talk_template && contest.talk_template_name && t("feather-contest-rule-talk-template-desc", `{{${contest.talk_template_name}}}`),
-                ]
-                  .filter(Boolean)
-                  .map((rule, idx) => (
-                    <li key={idx} className="flex gap-2">
-                      <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-                      <span>{rule}</span>
-                    </li>
-                  ))}
-              </ul>
-            </aside>
-          </div>
+                {ended && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("feather-contest-about-ended", day(contest.end_date))}{" "}
+                    {tabLink("standings", t("feather-contest-about-see-standings"))}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </TabsContent>
 
         {/* TAB 4: JURY PANEL */}

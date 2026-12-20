@@ -63,3 +63,9 @@ Open:
 - Screenshots were taken at 1280px only: the Brave window cannot be resized, so the 390px checks were done in a 390px same-origin iframe.
 - Controls under 40px remain at 390px (stats 15, jury 15, settings 23: tab pills, chart toggles, field adornments). A7 raised only the jury action row and the chat buttons, so A7 is partial.
 - Once, the settings tab scrolled itself to the bottom about 3 s after load in the 390px iframe. It did not happen in four reruns with scroll and focus calls instrumented, so it is unconfirmed. Chat measured y=297 once in the same 390px iframe run, then 0 in two later runs. "Chat never scrolls the page" is therefore unconfirmed too.
+
+## About tab (20 Dec 2026)
+
+User: "this about is weird". Maya, Leo and Priya agreed: no cards, no Timeline bar, no green ticks, no sidebar, no how-to after the end. Priya measured the description, on-wiki link and dates already in the header, the end date shown four times in two formats, and campaign steps naming one wiki. Hasan decided (Leo's version with Priya's fixes): one max-w-prose column; the header hides its description on About, which shows it in full once (still server-rendered); order before the end: description, on-wiki link, How to take part, Rules; after the end: description, link, Rules, "Ended <date>. See the standings". Rules are a plain muted list with locale dates. Campaigns: step 1 "Choose your community", and "Each community sets its own rules" with a link to Communities. Maya's countdown meter was rejected (the header already shows days left).
+
+Same day, campaign statistics: the old campaign block (survival strip, five KPI cards, bar chart, three overlapping tables) became one Participating communities table, following the contest-tabs decision.

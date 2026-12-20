@@ -218,27 +218,26 @@ export default function ContestShell({
         </div>
       </div>
 
-      {/* The description, two lines at most; the full text stays in the DOM for search engines. */}
-      {contest.description?.trim() && (
+      {/* The description, two lines at most; the full text stays in the DOM for search engines.
+          On About the tab shows it in full, so the header leaves it out. */}
+      {contest.description?.trim() && active !== "about" && (
         <div className="mt-3 max-w-3xl">
           <p className="line-clamp-2 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
             {contest.description}
           </p>
-          {active !== "about" && (
-            <Link
-              href={`/contests/${code}?tab=about`}
-              scroll={false}
-              onClick={(e) => {
-                if (onTabChange) {
-                  e.preventDefault();
-                  onTabChange("about");
-                }
-              }}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline underline-offset-2 sm:min-h-0 sm:mt-1"
-            >
-              {t("feather-contest-description-more")}
-            </Link>
-          )}
+          <Link
+            href={`/contests/${code}?tab=about`}
+            scroll={false}
+            onClick={(e) => {
+              if (onTabChange) {
+                e.preventDefault();
+                onTabChange("about");
+              }
+            }}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline underline-offset-2 sm:min-h-0 sm:mt-1"
+          >
+            {t("feather-contest-description-more")}
+          </Link>
         </div>
       )}
 

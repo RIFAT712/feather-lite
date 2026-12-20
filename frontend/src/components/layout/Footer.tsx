@@ -46,44 +46,21 @@ export default function Footer() {
 
   return (
     // A raised band lit from the top, like the cards, so the page ends on a surface.
+    // Compact: brand and credits on one row, every link on one wrapping row below.
     <footer className="mt-auto w-full border-t border-border/70 bg-card bg-gradient-to-b from-foreground/[0.035] to-background/40 text-muted-foreground inset-shadow-highlight">
-      <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-6 sm:px-6 lg:px-8">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
-          <div className="space-y-3 sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 text-foreground hover:text-primary transition-colors">
-              <BrandMark className="size-7 shrink-0" />
-              <span className="font-heading text-lg font-semibold tracking-tight">{t("feather-title")}</span>
+      <div className="mx-auto w-full max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/" className="inline-flex shrink-0 items-center gap-2 text-foreground hover:text-primary transition-colors">
+              <BrandMark className="size-6 shrink-0" />
+              <span className="font-heading text-base font-semibold tracking-tight">{t("feather-title")}</span>
             </Link>
-            <p className="max-w-xs text-sm leading-relaxed text-pretty">{t("feather-footer-tagline")}</p>
+            <p className="hidden text-sm text-pretty md:block">{t("feather-footer-tagline")}</p>
           </div>
-
-          {groups.map(([heading, items]) => (
-            <nav key={heading} aria-label={t(heading)} className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t(heading)}</h2>
-              <ul className="space-y-2 text-sm">
-                {items.map(([href, key, internal]) => (
-                  <li key={key}>
-                    {internal ? (
-                      <Link href={href} className={linkClass}>{t(key)}</Link>
-                    ) : (
-                      <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>{t(key)}</a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
-
-          <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:flex-wrap lg:col-span-1 lg:flex-col">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {credits.map(([href, icon, sub, name]) => (
-              <a
-                key={name}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 rounded-lg bg-background px-3 py-2 ring-1 ring-border/70 shadow-xs inset-shadow-highlight transition-all hover:-translate-y-px hover:shadow-sm hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <img src={icon} alt="" width={22} height={22} loading="lazy" decoding="async" className="h-5 w-auto shrink-0" />
+              <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 ${linkClass}`}>
+                <img src={icon} alt="" width={20} height={20} loading="lazy" decoding="async" className="h-5 w-auto shrink-0" />
                 <span className="flex flex-col leading-tight">
                   <span className="text-[11px]">{t(sub)}</span>
                   <span className="text-xs font-semibold text-foreground">{t(name)}</span>
@@ -93,13 +70,28 @@ export default function Footer() {
           </div>
         </div>
 
-        <p className="mt-8 border-t border-border/60 pt-4 text-xs leading-relaxed">
-          {t("feather-footer-license-prefix")}{" "}
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-            {t("feather-footer-license-name")}
-          </a>
-          {t("feather-footer-license-suffix")}
-        </p>
+        <div className="flex flex-col gap-3 border-t border-border/60 pt-3 text-xs lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {groups.map(([heading, items]) => (
+            <nav key={heading} aria-label={t(heading)} className="contents">
+              {items.map(([href, key, internal]) => (
+                internal ? (
+                  <Link key={key} href={href} className={linkClass}>{t(key)}</Link>
+                ) : (
+                  <a key={key} href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>{t(key)}</a>
+                )
+              ))}
+            </nav>
+          ))}
+          </div>
+          <p className="leading-relaxed">
+            {t("feather-footer-license-prefix")}{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              {t("feather-footer-license-name")}
+            </a>
+            {t("feather-footer-license-suffix")}
+          </p>
+        </div>
       </div>
     </footer>
   );

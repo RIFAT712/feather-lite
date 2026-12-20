@@ -1479,3 +1479,11 @@ button { cursor: pointer; }
 @media (max-width: 768px) {
   .rq-reason-chip { min-height: 32px; }
 }
+
+/* A contest rule the open article breaks now (passing rules are not shown). */
+.rq-tag.rq-tag-violation {
+  color: var(--destructive);
+  border-color: color-mix(in oklab, var(--destructive) 45%, transparent);
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+  font-weight: 600;
+}

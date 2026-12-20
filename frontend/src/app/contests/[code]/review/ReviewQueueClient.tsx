@@ -239,18 +239,6 @@ export default function ReviewQueueClient({
 
   const [contest, setContest] = useState<Contest | null>(initialContest || null);
 
-  // Contest metric mode (word vs byte evaluation)
-  const isWordBased = Boolean(
-    contest?.rank_by_words ||
-    ((contest?.min_words ?? 0) > 0 && (contest?.min_bytes ?? 0) === 0)
-  );
-  const isByteBased = Boolean(
-    !contest?.rank_by_words &&
-    (contest?.min_bytes ?? 0) > 0 &&
-    (contest?.min_words ?? 0) === 0
-  );
-  const showBytes = !isWordBased;
-  const showWords = !isByteBased;
   const [user, setUser] = useState<UserSession | null>(initialUser || null);
   const [userLoaded, setUserLoaded] = useState<boolean>(() => Boolean(initialUser));
 
@@ -959,6 +947,43 @@ export default function ReviewQueueClient({
       }
     }
   }, [availableNewArticles, currentArticle, selectArticle]);
+
+  // Contest rules the open article breaks now. Counts follow edits made after submission
+  // (live word counts), and organizers can tighten rules later. References are not
+  // stored per article, so min_refs can't be checked here.
+  const ruleViolations = useMemo(() => {
+    const a = currentArticle;
+    const c = contest;
+    if (!a || !c) return [] as string[];
+    const out: string[] = [];
+    const minWords = c.min_words ?? 0;
+    const minBytes = c.min_bytes ?? 0;
+    if (minWords > 0 && a.word_count > 0 && a.word_count < minWords) {
+      out.push(t("feather-review-violation-words", n(a.word_count), n(minWords)));
+    }
+    if (minBytes > 0 && a.byte_count > 0 && a.byte_count < minBytes) {
+      out.push(t("feather-review-violation-bytes", n(a.byte_count), n(minBytes)));
+    }
+    if (
+      c.rule_must_be_creator &&
+      a.wiki_creator &&
+      a.wiki_creator.toLowerCase() !== String(a.submitted_by || "").toLowerCase()
+    ) {
+      out.push(t("feather-review-violation-creator", a.wiki_creator));
+    }
+    // Same window as SubmitArticles: the contest dates, or the custom creation dates.
+    const created = a.wiki_creation_date ? new Date(a.wiki_creation_date) : null;
+    const from = c.rule_created_in_window ? c.start_date : c.custom_creation_start_date;
+    const to = c.rule_created_in_window ? c.end_date : c.custom_creation_end_date;
+    if (
+      created &&
+      !isNaN(created.getTime()) &&
+      ((from && created < new Date(from)) || (to && created > new Date(to)))
+    ) {
+      out.push(t("feather-review-violation-window", formatDateDayFirst(a.wiki_creation_date)));
+    }
+    return out;
+  }, [currentArticle, contest, t, n]);
 
   // Deep link: open ?article=<id> once it is in the loaded list (queue or judged).
   useEffect(() => {
@@ -2494,30 +2519,13 @@ export default function ReviewQueueClient({
                           <span>{t("feather-review-by-author", currentArticle.submitted_by)}</span>
                           <UserBadge username={currentArticle.submitted_by} contestRoles={contestRoles} />
                         </span>
-                        {currentArticle.wiki_creator &&
-                          currentArticle.wiki_creator.toLowerCase() ===
-                            currentArticle.submitted_by.toLowerCase() && (
-                            <span
-                              className="rq-tag inline-flex items-center gap-1"
-                              style={{
-                                color: "var(--rq-success)",
-                                borderColor: "var(--rq-success)",
-                              }}
-                            >
-                              <Check className="h-3 w-3 inline" />
-                              <span>{t("feather-review-creator-badge")}</span>
-                            </span>
-                          )}
-                        {showWords && currentArticle.word_count > 0 && (
-                          <span className="rq-tag">
-                            {t("feather-review-preview-words", n(currentArticle.word_count))}
+                        {/* Passing rules were checked at submission; only a broken one is shown. */}
+                        {ruleViolations.map((v) => (
+                          <span key={v} className="rq-tag rq-tag-violation inline-flex items-center gap-1">
+                            <XCircle className="h-3 w-3 shrink-0" aria-hidden />
+                            <span>{v}</span>
                           </span>
-                        )}
-                        {showBytes && currentArticle.byte_count > 0 && (
-                          <span className="rq-tag">
-                            {t("feather-review-preview-bytes", n(currentArticle.byte_count))}
-                          </span>
-                        )}
+                        ))}
                         {currentArticle.wiki_creation_date && (
                           <span className="rq-tag rq-tag-date">
                             {formatDateDayFirst(currentArticle.wiki_creation_date)}
@@ -2556,14 +2564,6 @@ export default function ReviewQueueClient({
                     </div>
 
                     <div className="rq-header-tools">
-                      <Link
-                        href={`/contests/${code}/jury`}
-                        className="rq-btn-secondary rq-desktop-only"
-                        title={t("feather-jury-hub-title")}
-                      >
-                        {t("feather-jury-hub-title")}
-                      </Link>
-
                       <button
                         type="button"
                         className="rq-btn-secondary"

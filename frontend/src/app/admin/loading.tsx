@@ -1,51 +1,35 @@
 import React from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
 
 export default function AdminLoading() {
   return (
-    <div className="container mx-auto max-w-6xl py-8 px-4 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-        <div className="space-y-1.5">
-          <Skeleton className="h-8 w-44 rounded-md" />
-          <Skeleton className="h-4 w-72 rounded" />
+    <div className="container mx-auto max-w-7xl space-y-8 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+      <div className="space-y-3">
+        <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <Skeleton className="h-9 w-56 rounded-md" />
+          <Skeleton className="h-8 w-36 rounded-md" />
         </div>
-        <Skeleton className="h-8 w-24 rounded-md" />
+        <Skeleton className="h-4 w-96 max-w-full rounded" />
       </div>
 
-      {/* 5 Stats Cards Skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Card key={i} className="border-border p-4 space-y-2">
-            <Skeleton className="h-3.5 w-20 rounded" />
-            <Skeleton className="h-7 w-12 rounded" />
-          </Card>
-        ))}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-border pb-1">
-        <Skeleton className="h-8 w-28 rounded-md" />
-        <Skeleton className="h-8 w-28 rounded-md" />
-        <Skeleton className="h-8 w-28 rounded-md" />
-      </div>
-
-      {/* Table Skeleton */}
-      <Card className="border-border p-4 space-y-3">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex items-center justify-between py-3 border-b border-border/40 last:border-0">
-            <div className="space-y-1.5 flex-1">
-              <Skeleton className="h-4 w-1/3 rounded" />
-              <Skeleton className="h-3 w-1/5 rounded" />
+      <div className="space-y-3">
+        <Skeleton className="h-6 w-32 rounded" />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Skeleton className="h-8 w-full rounded-md sm:w-80" />
+          <Skeleton className="h-8 w-32 rounded-md" />
+        </div>
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="flex items-center gap-4 p-3">
+              <Skeleton className="h-4 flex-1 rounded" />
+              <Skeleton className="hidden h-4 w-28 rounded sm:block" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="hidden h-4 w-24 rounded md:block" />
+              <Skeleton className="size-8 rounded-md" />
             </div>
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-7 w-20 rounded" />
-              <Skeleton className="h-7 w-20 rounded" />
-            </div>
-          </div>
-        ))}
-      </Card>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

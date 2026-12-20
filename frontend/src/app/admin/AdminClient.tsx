@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchMe,
   fetchAdminOverview,
@@ -16,12 +17,13 @@ import {
   UserSession,
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
-import { getProjectMeta } from "@/lib/wikis";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { getProjectMeta, getWikiInfo } from "@/lib/wikis";
+import { contestPhase, ContestPhase, DateRange, EmptyState, PageHeader, StatusBadge } from "@/components/feather/ui";
+import UserBadge from "@/components/users/UserBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -31,27 +33,27 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  ShieldAlert,
-  ShieldCheck,
-  CheckCircle2,
-  XCircle,
-  Trash2,
-  ExternalLink,
-  Eye,
-  Clock,
-  Layers,
-  Globe,
-  RefreshCw,
-  AlertTriangle,
-  FileText,
-  Users,
-  Search,
-  Check,
-  RotateCcw,
-  Loader2,
-} from "lucide-react";
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/ui/dropdown-menu";
+import { ChevronDown, Loader2, MoreHorizontal, Plus, RotateCcw, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import AdminAnalyticsCharts from "@/components/charts/AdminAnalyticsCharts";
+
+type Filter = "all" | Extract<ContestPhase, "active" | "upcoming" | "ended" | "pending" | "rejected" | "deleted">;
+
+const FILTERS: { value: Filter; key: string }[] = [
+  { value: "all", key: "feather-admin-filter-all" },
+  { value: "active", key: "feather-contest-status-active" },
+  { value: "upcoming", key: "feather-contest-status-upcoming" },
+  { value: "ended", key: "feather-contest-status-ended" },
+  { value: "pending", key: "feather-contest-status-pending-approval" },
+  { value: "rejected", key: "feather-admin-status-rejected" },
+  { value: "deleted", key: "feather-admin-status-deleted" },
+];
 
 export default function AdminClient({
   initialMe,
@@ -62,18 +64,18 @@ export default function AdminClient({
   initialOverview: AdminOverview | null;
   initialContests: Contest[] | null;
 }) {
-  const { t, n } = useI18n();
+  const { t, n, locale, formatDate } = useI18n();
   const queryClient = useQueryClient();
+  const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [contestToDelete, setContestToDelete] = useState<Contest | null>(null);
   const [contestToReject, setContestToReject] = useState<Contest | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
+  // Codes with a request in flight, so each row has its own spinner.
+  const [busy, setBusy] = useState<Set<string>>(() => new Set());
 
-  // User session
   const { data: me, isLoading: userLoading } = useQuery({
     queryKey: ["me"],
     queryFn: fetchMe,
@@ -92,699 +94,338 @@ export default function AdminClient({
     return false;
   };
 
-  // Admin Overview Stats
-  const {
-    data: overview,
-    isLoading: overviewLoading,
-    refetch: refetchOverview,
-  } = useQuery<AdminOverview>({
+  const { data: overview } = useQuery<AdminOverview>({
     queryKey: ["adminOverview"],
     queryFn: fetchAdminOverview,
-    enabled: isOwner || isAdmin,
+    enabled: isAdmin,
     initialData: initialOverview ?? undefined,
   });
 
-  // Admin Contests List
-  const {
-    data: contests,
-    isLoading: contestsLoading,
-    refetch: refetchContests,
-  } = useQuery<Contest[]>({
+  const { data: contests } = useQuery<Contest[]>({
     queryKey: ["adminContests"],
     queryFn: () => fetchAdminContests("all"),
-    enabled: isOwner || isAdmin,
+    enabled: isAdmin,
     initialData: initialContests ?? undefined,
   });
 
-  // Approve Mutation
-  const approveMutation = useMutation({
-    mutationFn: (code: string) => approveContest(code),
-    onSuccess: (_, code) => {
-      toast.success(t("feather-admin-approved-success"));
-      queryClient.invalidateQueries({ queryKey: ["adminOverview"] });
-      queryClient.invalidateQueries({ queryKey: ["adminContests"] });
-      queryClient.invalidateQueries({ queryKey: ["contests"] });
-      queryClient.invalidateQueries({ queryKey: ["contest", code] });
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to approve contest");
-    },
-  });
+  const wikiName = (dbname: string) => {
+    const info = getWikiInfo(dbname);
+    const meta = getProjectMeta(dbname);
+    return info?.nativeName || info?.englishName || (locale === "bn" ? meta.nativeName : meta.name);
+  };
 
-  // Reject Mutation
-  const rejectMutation = useMutation({
-    mutationFn: ({ code, reason }: { code: string; reason?: string }) => rejectContest(code, reason),
-    onSuccess: (_, { code }) => {
-      toast.success(t("feather-admin-rejected-success"));
-      queryClient.invalidateQueries({ queryKey: ["adminOverview"] });
-      queryClient.invalidateQueries({ queryKey: ["adminContests"] });
-      queryClient.invalidateQueries({ queryKey: ["contests"] });
-      queryClient.invalidateQueries({ queryKey: ["contest", code] });
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to reject contest");
-    },
-  });
-
-  // Restore Mutation
-  const restoreMutation = useMutation({
-    mutationFn: (code: string) => restoreContest(code),
-    onSuccess: (_, code) => {
-      toast.success(t("feather-admin-restored-success"));
-      queryClient.invalidateQueries({ queryKey: ["adminOverview"] });
-      queryClient.invalidateQueries({ queryKey: ["adminContests"] });
-      queryClient.invalidateQueries({ queryKey: ["contests"] });
-      queryClient.invalidateQueries({ queryKey: ["contest", code] });
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to restore contest");
-    },
-  });
-
-  // Delete Action
-  const handleDeleteConfirm = async () => {
-    if (!contestToDelete) return;
-    setIsDeleting(true);
+  /** Runs one request for one contest, then refreshes every view of it. */
+  const run = async (code: string, request: () => Promise<unknown>, successKey: string, failKey: string) => {
+    setBusy((s) => new Set(s).add(code));
     try {
-      await deleteContest(contestToDelete.code);
-      toast.success(t("feather-admin-delete-success"));
-      setContestToDelete(null);
+      await request();
+      toast.success(t(successKey));
       queryClient.invalidateQueries({ queryKey: ["adminOverview"] });
       queryClient.invalidateQueries({ queryKey: ["adminContests"] });
       queryClient.invalidateQueries({ queryKey: ["contests"] });
+      queryClient.invalidateQueries({ queryKey: ["contest", code] });
+      router.refresh();
+      return true;
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete contest");
+      toast.error(err?.error || err?.message || t(failKey));
+      return false;
     } finally {
-      setIsDeleting(false);
+      setBusy((s) => {
+        const next = new Set(s);
+        next.delete(code);
+        return next;
+      });
     }
   };
 
-  // Pending contests
-  const pendingContests = useMemo(() => {
-    if (!contests) return [];
-    return contests.filter((c) => c.status === "pending_approval");
-  }, [contests]);
+  const withPhase = useMemo(
+    () => (contests || []).map((c) => ({ c, phase: contestPhase(c) })),
+    [contests]
+  );
+  const pending = withPhase.filter((x) => x.phase === "pending").map((x) => x.c);
+  const running = withPhase.filter((x) => x.phase === "active").length;
 
-  // Filtered all contests
-  const filteredContests = useMemo(() => {
-    if (!contests) return [];
-    return contests.filter((c) => {
-      if (statusFilter !== "all" && c.status !== statusFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchName = c.name.toLowerCase().includes(q);
-        const matchCode = c.code.toLowerCase().includes(q);
-        const matchCreator = (c.created_by_username || "").toLowerCase().includes(q);
-        const matchWiki = c.wiki_dbname.toLowerCase().includes(q);
-        if (!matchName && !matchCode && !matchCreator && !matchWiki) return false;
-      }
-      return true;
-    });
-  }, [contests, statusFilter, searchQuery]);
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return withPhase
+      .filter(({ c, phase }) => {
+        if (filter !== "all" && phase !== filter) return false;
+        if (!q) return true;
+        return [c.name, c.code, c.created_by_username || "", c.wiki_dbname, wikiName(c.wiki_dbname)].some((s) =>
+          s.toLowerCase().includes(q)
+        );
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [withPhase, filter, searchQuery, locale]);
 
-  // Loading state
   if (userLoading) {
     return (
-      <div className="container mx-auto max-w-6xl py-24 px-4 flex flex-col items-center justify-center">
-        <div className="relative flex flex-col items-center justify-center p-8 max-w-sm w-full rounded-xl bg-card border border-border shadow-xl backdrop-blur-md text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
-          <div className="relative flex items-center justify-center">
-            <div className="absolute -inset-2 rounded-full bg-primary/20 blur-md animate-pulse" />
-            <div className="relative h-14 w-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-inner">
-              <ShieldCheck className="h-7 w-7 text-primary animate-pulse" />
-            </div>
-            <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-card border-2 border-background flex items-center justify-center shadow-sm">
-              <Loader2 className="h-3 w-3 animate-spin text-primary" />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-foreground">Verifying Privileges</h3>
-            <p className="text-xs text-muted-foreground">Checking global steward & platform admin status...</p>
-          </div>
-        </div>
+      <div className="container mx-auto flex max-w-7xl items-center justify-center gap-2 px-4 py-24 text-sm text-muted-foreground sm:px-6 lg:px-8">
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        {t("feather-admin-checking")}
       </div>
     );
   }
 
-  // Access Denied state (Requires Owner or Admin role)
-  if (!isOwner && !isAdmin) {
+  if (!isAdmin) {
     return (
-      <div className="container mx-auto max-w-xl py-20 px-4">
-        <Card className="border-destructive/40 shadow-sm text-center p-6">
-          <CardHeader className="flex flex-col items-center space-y-2 pb-4">
-            <div className="p-3 bg-destructive/10 rounded-full text-destructive">
-              <ShieldAlert className="h-10 w-10" />
-            </div>
-            <CardTitle className="text-xl font-bold">{t("feather-admin-access-denied-title")}</CardTitle>
-            <CardDescription className="text-sm">{t("feather-admin-access-denied-desc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-2">
+      <div className="container mx-auto max-w-xl px-4 py-20">
+        <EmptyState
+          icon={ShieldAlert}
+          title={t("feather-admin-access-denied-title")}
+          description={t("feather-admin-access-denied-desc")}
+          action={
             <Link href="/" className={buttonVariants({ variant: "outline" })}>
-              {t("feather-submit-cancel")}
+              {t("feather-nav-home")}
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       </div>
     );
   }
+
+  const filterLabel = t(FILTERS.find((f) => f.value === filter)!.key);
 
   return (
-    <div className="container mx-auto max-w-6xl py-8 px-4 sm:px-6 space-y-8">
-      {/* Top Banner Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-warning/10 text-warning rounded-lg">
-              <ShieldAlert className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                {t("feather-admin-title")}
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                {t("feather-admin-subtitle")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              refetchOverview();
-              refetchContests();
-              toast.info("Refreshed platform data");
-            }}
-            className="gap-1.5 text-xs cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh</span>
-          </Button>
-          <Link
-            href="/contests/new"
-            className={buttonVariants({
-              variant: "default",
-              size: "sm",
-              className: "gap-1.5 text-xs shadow-xs cursor-pointer",
-            })}
-          >
-            <span>{t("feather-nav-create-contest")}</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Metric Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        {/* Pending Approvals */}
-        <Card
-          className={`border shadow-2xs transition-colors ${
-            overview && overview.pending_contests > 0
-              ? "border-warning/50 bg-warning/5 dark:bg-warning/10"
-              : "border-border/80"
-          }`}
-        >
-          <CardHeader className="p-4 pb-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">{t("feather-admin-overview-pending")}</span>
-              <ShieldAlert
-                className={`h-4 w-4 ${
-                  overview && overview.pending_contests > 0
-                    ? "text-warning"
-                    : "text-muted-foreground/60"
-                }`}
-              />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-black text-foreground">
-              {overviewLoading ? "..." : n(overview?.pending_contests ?? 0)}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Awaiting organizer review</p>
-          </CardContent>
-        </Card>
-
-        {/* Active Contests */}
-        <Card className="border border-border/80 shadow-2xs">
-          <CardHeader className="p-4 pb-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">{t("feather-admin-overview-active")}</span>
-              <CheckCircle2 className="h-4 w-4 text-success" />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-black text-foreground">
-              {overviewLoading ? "..." : n(overview?.active_contests ?? 0)}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Currently accepting entries</p>
-          </CardContent>
-        </Card>
-
-        {/* Total Contests */}
-        <Card className="border border-border/80 shadow-2xs">
-          <CardHeader className="p-4 pb-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">{t("feather-admin-overview-total")}</span>
-              <Globe className="h-4 w-4 text-primary" />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-black text-foreground">
-              {overviewLoading ? "..." : n(overview?.total_contests ?? 0)}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">All created campaigns</p>
-          </CardContent>
-        </Card>
-
-        {/* Total Articles */}
-        <Card className="border border-border/80 shadow-2xs">
-          <CardHeader className="p-4 pb-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">{t("feather-admin-overview-articles")}</span>
-              <FileText className="h-4 w-4 text-info" />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-black text-foreground">
-              {overviewLoading ? "..." : n(overview?.total_articles ?? 0)}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Submitted by participants</p>
-          </CardContent>
-        </Card>
-
-        {/* Registered Users */}
-        <Card className="border border-border/80 shadow-2xs col-span-2 sm:col-span-1">
-          <CardHeader className="p-4 pb-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">{t("feather-admin-overview-users")}</span>
-              <Users className="h-4 w-4 text-info" />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-black text-foreground">
-              {overviewLoading ? "..." : n(overview?.total_users ?? 0)}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Total Wikimedia accounts</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Platform Analytics Graphs */}
-      {contests && contests.length > 0 && <AdminAnalyticsCharts contests={contests} />}
-
-      {/* Main Tabs: Pending Approvals & All Contests */}
-      <Tabs defaultValue="pending" className="w-full space-y-4">
-        <div className="flex items-center justify-between border-b pb-2">
-          <TabsList>
-            <TabsTrigger value="pending" className="gap-2 cursor-pointer">
-              <ShieldAlert className="h-4 w-4 text-warning" />
-              <span>{t("feather-admin-tab-pending")}</span>
-              {pendingContests.length > 0 && (
-                <Badge variant="destructive" className="ml-1 h-4 px-1.5 text-[10px] rounded-full">
-                  {pendingContests.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="all" className="gap-2 cursor-pointer">
-              <Layers className="h-4 w-4" />
-              <span>{t("feather-admin-tab-all")}</span>
-              {contests && (
-                <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px]">
-                  {contests.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        {/* TAB 1: Pending Approvals */}
-        <TabsContent value="pending" className="space-y-4 pt-2">
-          {pendingContests.length === 0 ? (
-            <Card className="border border-dashed p-8 text-center bg-muted/20">
-              <div className="flex flex-col items-center justify-center space-y-2 max-w-md mx-auto">
-                <div className="p-3 bg-success/10 text-success rounded-full">
-                  <CheckCircle2 className="h-8 w-8" />
-                </div>
-                <h3 className="font-semibold text-base text-foreground">
-                  {t("feather-admin-no-pending")}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  New contest creation requests submitted by community members will appear here for review and activation.
-                </p>
-              </div>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {pendingContests.map((contest) => {
-                const projectMeta = getProjectMeta(contest.wiki_dbname);
-                return (
-                  <Card
-                    key={contest.code}
-                    className="border border-warning/30 bg-warning/[0.02] dark:bg-warning/[0.04] shadow-xs hover:border-warning/60 transition-all"
-                  >
-                    <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      {/* Contest Details */}
-                      <div className="space-y-2 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="tabular-nums text-xs border-warning/40 text-warning dark:text-warning">
-                            {contest.code}
-                          </Badge>
-                          {contest.is_umbrella && (
-                            <Badge variant="secondary" className="gap-1 text-xs">
-                              <Layers className="h-3 w-3" />
-                              <span>Umbrella Campaign</span>
-                            </Badge>
-                          )}
-                          <Badge variant="outline" className="text-xs border-border/80">
-                            {contest.wiki_dbname} ({contest.wiki_lang})
-                          </Badge>
-                          <Badge variant="destructive" className="text-xs font-medium">
-                            Pending Review
-                          </Badge>
-                        </div>
-
-                        <Link
-                          href={`/contests/${contest.code}`}
-                          className="text-lg font-bold text-foreground hover:text-primary transition-colors block"
-                        >
-                          {contest.name}
-                        </Link>
-
-                        {contest.description && (
-                          <p className="text-xs text-muted-foreground line-clamp-2 max-w-3xl">
-                            {contest.description}
-                          </p>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-muted-foreground pt-1">
-                          <div className="flex items-center gap-1.5">
-                            <Users className="h-3.5 w-3.5 text-primary" />
-                            <span>
-                              Created by:{" "}
-                              <strong className="text-foreground">
-                                {contest.created_by_username || "Unknown"}
-                              </strong>
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5" />
-                            <span>
-                              Window: {new Date(contest.start_date).toLocaleDateString()} –{" "}
-                              {new Date(contest.end_date).toLocaleDateString()}
-                            </span>
-                          </div>
-                          {contest.min_words ? (
-                            <span>Min Words: {contest.min_words}</span>
-                          ) : null}
-                          {contest.min_bytes ? (
-                            <span>Min Bytes: {contest.min_bytes}</span>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0">
-                        <Link
-                          href={`/contests/${contest.code}`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                            className: "h-9 gap-1.5 text-xs cursor-pointer",
-                          })}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>{t("feather-action-view")}</span>
-                        </Link>
-
-                        <Button
-                          variant="default"
-                          size="sm"
-                          disabled={approveMutation.isPending}
-                          onClick={() => approveMutation.mutate(contest.code)}
-                          className="h-9 gap-1.5 text-xs bg-success hover:bg-success/90 text-success-foreground cursor-pointer shadow-xs"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          <span>{t("feather-admin-approve")}</span>
-                        </Button>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={rejectMutation.isPending}
-                          onClick={() => {
-                            setContestToReject(contest);
-                            setRejectionReason("");
-                          }}
-                          className="h-9 gap-1.5 text-xs text-destructive border-destructive/30 hover:bg-destructive/10 cursor-pointer"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          <span>{t("feather-admin-reject")}</span>
-                        </Button>
-
-                        {canDeleteContest(contest) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setContestToDelete(contest)}
-                            className="h-9 w-9 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer rounded-md"
-                            title={t("feather-admin-delete")}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
+    <div className="container mx-auto max-w-7xl space-y-8 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+      <div className="space-y-3">
+        <PageHeader
+          title={t("feather-admin-title")}
+          actions={
+            <Link href="/contests/new" className={buttonVariants({ variant: "outline", className: "h-10 sm:h-8" })}>
+              <Plus aria-hidden="true" />
+              {t("feather-nav-create-contest")}
+            </Link>
+          }
+        />
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "feather-admin-summary",
+            n(contests?.length ?? 0),
+            n(running),
+            n(pending.length),
+            n(overview?.total_articles ?? 0),
+            n(overview?.total_users ?? 0)
           )}
-        </TabsContent>
+        </p>
+      </div>
 
-        {/* TAB 2: All Contests */}
-        <TabsContent value="all" className="space-y-4 pt-2">
-          {/* Controls Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 justify-between">
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search contests, code, creator..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 text-xs h-9"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-              {["all", "active", "pending_approval", "ended", "rejected", "deleted"].map((s) => (
-                <Button
-                  key={s}
-                  variant={statusFilter === s ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setStatusFilter(s)}
-                  className="h-8 text-xs capitalize cursor-pointer shrink-0"
-                >
-                  {s === "pending_approval" ? "Pending" : s}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {/* Contests Table/List */}
-          {filteredContests.length === 0 ? (
-            <Card className="border border-dashed p-8 text-center text-muted-foreground text-sm">
-              No contests found matching criteria.
-            </Card>
-          ) : (
-            <div className="border rounded-lg overflow-hidden bg-card shadow-sm divide-y divide-border">
-              {filteredContests.map((contest) => (
-                <div
-                  key={contest.code}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/30 transition-colors"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="tabular-nums text-xs font-bold text-muted-foreground">
-                        {contest.code}
-                      </span>
-                      <Link
-                        href={`/contests/${contest.code}`}
-                        className="font-bold text-sm text-foreground hover:text-primary transition-colors hover:underline truncate"
-                      >
-                        {contest.name}
-                      </Link>
-                      {contest.status === "active" && (
-                        <Badge variant="outline" className="text-[10px] border-success/40 text-success bg-success/5">
-                          Active
-                        </Badge>
-                      )}
-                      {contest.status === "pending_approval" && (
-                        <Badge variant="destructive" className="text-[10px]">
-                          Pending Approval
-                        </Badge>
-                      )}
-                      {contest.status === "ended" && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          Ended
-                        </Badge>
-                      )}
-                      {contest.status === "rejected" && (
-                        <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40">
-                          Rejected
-                        </Badge>
-                      )}
-                      {contest.status === "deleted" && (
-                        <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40 bg-destructive/10">
-                          Deleted
-                        </Badge>
-                      )}
-                      {contest.is_umbrella && (
-                        <Badge variant="secondary" className="text-[10px] gap-1">
-                          <Layers className="h-2.5 w-2.5" />
-                          Campaign
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>Wiki: <strong>{contest.wiki_dbname}</strong></span>
-                      <span>Creator: <strong>{contest.created_by_username || "System/Owner"}</strong></span>
-                      <span>Articles: <strong>{contest.total_articles ?? 0}</strong></span>
-                      <span>Juries: <strong>{contest.total_juries ?? 0}</strong></span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Link
-                      href={`/contests/${contest.code}`}
-                      className={buttonVariants({
-                        variant: "outline",
-                        size: "sm",
-                        className: "h-8 text-xs cursor-pointer gap-1",
-                      })}
-                    >
-                      <Eye className="h-3 w-3" />
-                      <span>View</span>
+      {pending.length > 0 && (
+        <section aria-labelledby="admin-pending-h" className="space-y-3">
+          <h2 id="admin-pending-h" className="text-lg font-semibold tracking-tight">
+            {t("feather-admin-awaiting-title", pending.length)}
+          </h2>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            {pending.map((c) => {
+              const isBusy = busy.has(c.code);
+              return (
+                <li key={c.code} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <Link href={`/contests/${c.code}`} className="font-medium break-words hover:text-primary hover:underline">
+                      {c.name}
                     </Link>
-
-                    {contest.status === "pending_approval" && (
-                      <>
-                        <Button
-                          variant="default"
-                          size="sm"
-                          onClick={() => approveMutation.mutate(contest.code)}
-                          className="h-8 text-xs bg-success hover:bg-success/90 text-success-foreground cursor-pointer"
-                        >
-                          <Check className="h-3 w-3 mr-1" />
-                          <span>{t("feather-admin-approve")}</span>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={rejectMutation.isPending}
-                          onClick={() => {
-                            setContestToReject(contest);
-                            setRejectionReason("");
-                          }}
-                          className="h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/10 cursor-pointer"
-                        >
-                          <XCircle className="h-3 w-3 mr-1" />
-                          <span>{t("feather-admin-reject")}</span>
-                        </Button>
-                      </>
-                    )}
-
-                    {contest.status === "deleted" ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={restoreMutation.isPending}
-                        onClick={() => restoreMutation.mutate(contest.code)}
-                        className="h-8 text-xs text-success border-success/30 hover:bg-success/10 cursor-pointer gap-1"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>{t("feather-admin-restore")}</span>
-                      </Button>
-                    ) : (
-                      canDeleteContest(contest) && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setContestToDelete(contest)}
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer rounded-md"
-                          title={t("feather-admin-delete")}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      <span className="break-words">{wikiName(c.wiki_dbname)}</span>
+                      <DateRange start={c.start_date} end={c.end_date} tz={c.wiki_tz} />
+                      {c.created_by_username && <UserBadge username={c.created_by_username} />}
+                    </div>
+                    {c.description && (
+                      <p className="line-clamp-2 max-w-prose text-sm break-words text-muted-foreground">{c.description}</p>
                     )}
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+                  <div className="flex shrink-0 gap-2">
+                    <Button
+                      className="h-10 flex-1 sm:h-8 sm:flex-none"
+                      disabled={isBusy}
+                      onClick={() =>
+                        run(c.code, () => approveContest(c.code), "feather-admin-approved-success", "feather-admin-approve-failed")
+                      }
+                    >
+                      {isBusy && <Loader2 className="animate-spin" aria-hidden="true" />}
+                      {t("feather-admin-approve")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-10 flex-1 sm:h-8 sm:flex-none"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setContestToReject(c);
+                        setRejectionReason("");
+                      }}
+                    >
+                      {t("feather-admin-reject")}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-      {/* Delete Confirmation Dialog */}
+      <section aria-labelledby="admin-contests-h" className="space-y-3">
+        <h2 id="admin-contests-h" className="text-lg font-semibold tracking-tight">
+          {t("feather-admin-contests-title")}
+        </h2>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="search"
+              aria-label={t("feather-admin-search-label")}
+              placeholder={t("feather-admin-search-placeholder")}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-10 bg-background ps-8 inset-shadow-well sm:h-8"
+            />
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              data-slot="button"
+              className={buttonVariants({ variant: "outline", className: "h-10 justify-between gap-1.5 sm:h-8" })}
+            >
+              {t("feather-admin-filter-status", filterLabel)}
+              <ChevronDown className="opacity-60" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+              <DropdownMenuRadioGroup value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+                {FILTERS.map((f) => (
+                  <DropdownMenuRadioItem key={f.value} value={f.value}>
+                    {t(f.key)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState icon={Search} title={t("feather-admin-no-match")} />
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40 hover:bg-transparent">
+                  <TableHead className="text-xs">{t("feather-admin-col-title")}</TableHead>
+                  <TableHead className="hidden text-xs md:table-cell">{t("feather-admin-col-wiki")}</TableHead>
+                  <TableHead className="text-xs">{t("feather-contest-col-status")}</TableHead>
+                  <TableHead className="hidden text-xs md:table-cell">{t("feather-admin-col-creator")}</TableHead>
+                  <TableHead className="hidden text-right text-xs md:table-cell">{t("feather-admin-col-accepted")}</TableHead>
+                  <TableHead className="hidden text-xs md:table-cell">{t("feather-admin-col-created")}</TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">{t("feather-admin-col-actions")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map(({ c, phase }) => {
+                  const isBusy = busy.has(c.code);
+                  const canDelete = phase !== "deleted" && canDeleteContest(c);
+                  return (
+                    <TableRow key={c.code}>
+                      <TableCell className="max-w-[360px] whitespace-normal md:min-w-[200px]">
+                        <Link href={`/contests/${c.code}`} className="text-sm font-medium break-words hover:text-primary hover:underline">
+                          {c.name}
+                        </Link>
+                        <div className="text-xs text-muted-foreground md:hidden">{wikiName(c.wiki_dbname)}</div>
+                      </TableCell>
+                      <TableCell className="hidden text-sm text-muted-foreground md:table-cell">{wikiName(c.wiki_dbname)}</TableCell>
+                      <TableCell>
+                        <StatusBadge phase={phase} />
+                      </TableCell>
+                      <TableCell className="hidden text-sm md:table-cell">
+                        {c.created_by_username ? <UserBadge username={c.created_by_username} /> : <span className="text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell className="hidden text-right text-sm tabular-nums md:table-cell">
+                        {t("feather-admin-accepted-of-total", n(c.accepted_articles ?? 0), n(c.total_articles ?? 0))}
+                      </TableCell>
+                      <TableCell className="hidden text-sm whitespace-nowrap text-muted-foreground tabular-nums md:table-cell">
+                        {c.created_at ? formatDate(c.created_at, { dateStyle: "medium" }) : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {(canDelete || phase === "deleted") && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              disabled={isBusy}
+                              aria-label={t("feather-admin-row-actions", c.name)}
+                              className={buttonVariants({ variant: "ghost", size: "icon", className: "size-10 sm:size-8" })}
+                            >
+                              {isBusy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MoreHorizontal aria-hidden="true" />}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              {phase === "deleted" ? (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    run(c.code, () => restoreContest(c.code), "feather-admin-restored-success", "feather-admin-restore-failed")
+                                  }
+                                >
+                                  <RotateCcw aria-hidden="true" />
+                                  {t("feather-admin-restore")}
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem variant="destructive" onClick={() => setContestToDelete(c)}>
+                                  <Trash2 aria-hidden="true" />
+                                  {t("feather-admin-delete")}
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </section>
+
       <Dialog open={!!contestToDelete} onOpenChange={(open) => !open && setContestToDelete(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className="flex items-center gap-2.5 text-destructive mb-1">
-              <div className="p-2 bg-destructive/10 rounded-full">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <DialogTitle className="text-lg font-bold">
-                {t("feather-admin-delete-confirm-title")}
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1 leading-relaxed">
-              {t("feather-admin-delete-confirm-desc")}
-            </DialogDescription>
+            <DialogTitle>{t("feather-admin-delete-confirm-title")}</DialogTitle>
+            <DialogDescription>{t("feather-admin-delete-confirm-desc")}</DialogDescription>
           </DialogHeader>
-
           {contestToDelete && (
-            <div className="p-3 my-2 rounded-md bg-muted/50 border text-xs space-y-1">
-              <div>
-                <strong>Contest:</strong> {contestToDelete.name} ({contestToDelete.code})
-              </div>
-              <div>
-                <strong>Wiki:</strong> {contestToDelete.wiki_dbname}
-              </div>
-              <div>
-                <strong>Creator:</strong> {contestToDelete.created_by_username || "System/Owner"}
-              </div>
-              <div>
-                <strong>Articles:</strong> {contestToDelete.total_articles ?? 0} submitted
-              </div>
+            <div className="space-y-1 rounded-md border border-border p-3 text-sm">
+              <p className="font-medium break-words">{contestToDelete.name}</p>
+              <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+                <span>{wikiName(contestToDelete.wiki_dbname)}</span>
+                <span>{t("feather-admin-article-count", contestToDelete.total_articles ?? 0)}</span>
+              </p>
             </div>
           )}
-
-          <DialogFooter className="flex items-center justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button
               variant="outline"
-              size="sm"
-              disabled={isDeleting}
+              disabled={!!contestToDelete && busy.has(contestToDelete.code)}
               onClick={() => setContestToDelete(null)}
-              className="text-xs cursor-pointer"
             >
               {t("feather-submit-cancel")}
             </Button>
             <Button
               variant="destructive"
-              size="sm"
-              disabled={isDeleting}
-              onClick={handleDeleteConfirm}
-              className="text-xs gap-1.5 cursor-pointer shadow-xs"
+              disabled={!contestToDelete || busy.has(contestToDelete.code)}
+              onClick={async () => {
+                if (!contestToDelete) return;
+                const code = contestToDelete.code;
+                if (await run(code, () => deleteContest(code), "feather-admin-delete-success", "feather-contest-settings-delete-failed")) {
+                  setContestToDelete(null);
+                }
+              }}
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>{isDeleting ? "Deleting..." : t("feather-admin-delete-confirm-btn")}</span>
+              {contestToDelete && busy.has(contestToDelete.code) ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Trash2 aria-hidden="true" />
+              )}
+              {t("feather-admin-delete-confirm-btn")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Reject Confirmation Dialog with Reason */}
       <Dialog
         open={!!contestToReject}
         onOpenChange={(open) => {
@@ -796,85 +437,56 @@ export default function AdminClient({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className="flex items-center gap-2.5 text-destructive mb-1">
-              <div className="p-2 bg-destructive/10 rounded-full">
-                <XCircle className="h-5 w-5" />
-              </div>
-              <DialogTitle className="text-lg font-bold">
-                {t("feather-admin-reject-dialog-title")}
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1 leading-relaxed">
-              {t("feather-admin-reject-dialog-desc")}
-            </DialogDescription>
+            <DialogTitle>{t("feather-admin-reject-dialog-title")}</DialogTitle>
+            <DialogDescription>{t("feather-admin-reject-dialog-desc")}</DialogDescription>
           </DialogHeader>
-
           {contestToReject && (
-            <div className="space-y-4 py-2">
-              <div className="p-3 bg-muted/50 rounded-lg border text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">{contestToReject.name}</span>
-                  <Badge variant="outline" className="tabular-nums text-[10px]">
-                    {contestToReject.code}
-                  </Badge>
-                </div>
-                <div className="text-muted-foreground">
-                  {t("feather-admin-creator-label")}{" "}
-                  <strong className="text-foreground">
-                    {contestToReject.created_by_username || "Unknown"}
-                  </strong>
-                </div>
-              </div>
-
+            <div className="space-y-3">
+              <p className="text-sm font-medium break-words">{contestToReject.name}</p>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>{t("feather-admin-reject-reason-label")}</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">
-                    {t("feather-admin-reject-reason-hint")}
-                  </span>
+                <label htmlFor="admin-reject-reason" className="text-sm font-medium">
+                  {t("feather-admin-reject-reason-label")} <span aria-hidden="true">*</span>
                 </label>
-                <textarea
+                <Textarea
+                  id="admin-reject-reason"
+                  required
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   placeholder={t("feather-admin-reject-reason-placeholder")}
                   rows={3}
-                  className="w-full text-xs rounded-md border border-input bg-background px-3 py-2 text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring placeholder:text-muted-foreground/60 resize-none"
+                  aria-describedby="admin-reject-reason-hint"
                 />
+                <p id="admin-reject-reason-hint" className="text-xs text-muted-foreground">
+                  {t("feather-admin-reject-reason-hint")}
+                </p>
               </div>
             </div>
           )}
-
-          <DialogFooter className="flex items-center justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button
               variant="outline"
-              size="sm"
-              disabled={rejectMutation.isPending}
               onClick={() => {
                 setContestToReject(null);
                 setRejectionReason("");
               }}
-              className="text-xs cursor-pointer"
             >
               {t("feather-submit-cancel")}
             </Button>
             <Button
               variant="destructive"
-              size="sm"
-              disabled={rejectMutation.isPending}
+              disabled={!contestToReject || !rejectionReason.trim() || busy.has(contestToReject.code)}
               onClick={async () => {
                 if (!contestToReject) return;
-                await rejectMutation.mutateAsync({
-                  code: contestToReject.code,
-                  reason: rejectionReason.trim(),
-                });
-                setContestToReject(null);
-                setRejectionReason("");
+                const code = contestToReject.code;
+                const reason = rejectionReason.trim();
+                if (await run(code, () => rejectContest(code, reason), "feather-admin-rejected-success", "feather-admin-reject-failed")) {
+                  setContestToReject(null);
+                  setRejectionReason("");
+                }
               }}
-              className="text-xs gap-1.5 cursor-pointer shadow-xs"
             >
-              {rejectMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <XCircle className="h-3.5 w-3.5" />
-              <span>{t("feather-admin-reject-confirm-btn")}</span>
+              {contestToReject && busy.has(contestToReject.code) && <Loader2 className="animate-spin" aria-hidden="true" />}
+              {t("feather-admin-reject-confirm-btn")}
             </Button>
           </DialogFooter>
         </DialogContent>

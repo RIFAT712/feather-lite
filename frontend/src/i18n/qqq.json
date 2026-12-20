@@ -24,6 +24,7 @@
     "feather-theme-palette-forest": "Name of a colour theme with a green accent.",
     "feather-theme-palette-plum": "Name of a colour theme with a purple accent. Any local purple fruit or flower is fine.",
     "feather-theme-palette-ember": "Name of a colour theme with a warm orange accent, like glowing embers.",
+    "feather-theme-palette-feather": "Name of a colour theme in Feather's own logo colours: a blue accent, with the logo's green and red shown in the theme's preview dot. It is the tool's name; use the same name as {{msg-wm|Feather-title}}.",
     "feather-nav-dashboard": "Navigation link to a contest overview dashboard.",
     "feather-nav-submit": "Navigation link to bulk submit articles.",
     "feather-nav-review-queue": "Navigation link to jury review workspace.",

@@ -23,7 +23,7 @@ export function contestTimeline(c: Contest, now = Date.now()) {
   const ended = c.status === "ended" || now >= end;
   let phase: Phase = "running";
   if (ended) phase = "ended";
-  else if (c.status === "pending_approval" || c.status === "draft") phase = "pending";
+  else if (c.status === "pending_approval" || c.status === "draft" || c.status === "rejected") phase = "pending";
   else if (now < start) phase = "upcoming";
   const percent = Math.min(100, Math.max(0, Math.round(((now - start) / Math.max(1, end - start)) * 100)));
   return {

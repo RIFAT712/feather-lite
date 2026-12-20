@@ -125,8 +125,8 @@ export const LIGHT_CSS = `
     font-size: 15px;
     line-height: 1.75;
     margin: 0;
-    padding: 16px 20px 48px;
-    max-width: 72ch;
+    padding: 16px clamp(20px, 3vw, 40px) 48px;
+    max-width: none;
   }
   a { color: #2563eb !important; text-decoration: none; }
   a:visited { color: #7c3aed !important; }
@@ -157,8 +157,8 @@ export const DARK_CSS = `
     font-size: 15px;
     line-height: 1.75;
     margin: 0;
-    padding: 16px 20px 48px;
-    max-width: 72ch;
+    padding: 16px clamp(20px, 3vw, 40px) 48px;
+    max-width: none;
   }
   a { color: #60a5fa !important; text-decoration: none; }
   a:visited { color: #c084fc !important; }

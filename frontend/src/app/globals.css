@@ -94,6 +94,8 @@
 [data-theme="forest"] { --ph: 158; --pc: 0.11; --pl: 0.44; --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
 [data-theme="plum"]   { --ph: 318; --pc: 0.12; --pl: 0.44; --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
 [data-theme="ember"]  { --ph: 42;  --pc: 0.13; --pl: 0.5;  --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
+/* The logo's blue (#069). Its green and red are already the success and destructive statuses. */
+[data-theme="feather"] { --ph: 240; --pc: 0.11; --pl: 0.48; --pfl: 0.975; --pld: 0.72; --pfd: 0.2; }
 
 :root {
   color-scheme: light;
@@ -177,9 +179,22 @@
   --sidebar: oklch(0.22 calc(var(--nc) * 1.4) var(--h));
 }
 
+/* The logo (components/feather/BrandMark.tsx, app/icon.svg): Wikimedia red, green and blue,
+   a navy shaft that turns light in dark mode. Same in every colour theme. */
+.brand-red { fill: #900; }
+.brand-green { fill: #396; }
+.brand-blue { fill: #069; }
+.brand-dot { fill: #fff; }
+.brand-shaft { fill: #132439; }
+.dark .brand-shaft { fill: #d5dde8; }
+
 /* Theme picker dot: an element with data-theme="x" previews that theme's accent. */
 .theme-swatch { background: oklch(var(--pl) var(--pc) var(--ph)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent); }
 .dark .theme-swatch { background: oklch(var(--pld) var(--pc) var(--ph)); }
+/* Feather previews all three logo colours. */
+.theme-swatch[data-theme="feather"], .dark .theme-swatch[data-theme="feather"] {
+  background: conic-gradient(oklch(0.48 0.11 240) 0 33%, oklch(0.6 0.12 158) 0 66%, oklch(0.43 0.18 29) 0);
+}
 
 /* Headings use the heading face; numbers line up without monospace. */
 h1, h2, h3 {

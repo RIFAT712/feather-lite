@@ -25,7 +25,7 @@ const MODES = [
 
 // Colour themes: parameter sets in globals.css ([data-theme="..."] on <html>).
 // layout.tsx applies the saved one before first paint.
-const PALETTES = ["graphite", "ink", "forest", "plum", "ember"] as const;
+const PALETTES = ["graphite", "ink", "forest", "plum", "ember", "feather"] as const;
 type Palette = (typeof PALETTES)[number];
 const PALETTE_KEY = "feather_palette";
 

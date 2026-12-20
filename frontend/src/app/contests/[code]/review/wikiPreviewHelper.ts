@@ -184,6 +184,22 @@ export const DARK_CSS = `
   img { max-width: 100%; height: auto; }
 `;
 
+// Keys typed while the article has focus never reach the review console (the iframe is
+// sandboxed), so shortcut keys are forwarded to the parent. Space, arrows and paging keys
+// stay here: they scroll the article.
+export const KEY_FORWARD_JS = `
+  (function() {
+    function send(e, up) {
+      if (e.ctrlKey || e.metaKey) return;
+      var k = e.key;
+      if (k !== 'Escape' && (k.length !== 1 || k === ' ')) return;
+      parent.postMessage({ type: 'rq-key', up: up, key: k, shiftKey: e.shiftKey, altKey: e.altKey, repeat: e.repeat }, '*');
+    }
+    document.addEventListener('keydown', function(e) { send(e, false); });
+    document.addEventListener('keyup', function(e) { send(e, true); });
+  })();
+`;
+
 export function buildWikiPreviewSrcdoc(
   html: string,
   wikiUrl: string = "https://bn.wikipedia.org",
@@ -205,6 +221,7 @@ export function buildWikiPreviewSrcdoc(
 <body class="mw-body mw-parser-output">
 ${body}
 <script>${COLLAPSIBLE_JS}<\/script>
+<script>${KEY_FORWARD_JS}<\/script>
 </body>
 </html>`;
 }

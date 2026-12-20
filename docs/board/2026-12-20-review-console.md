@@ -49,3 +49,16 @@ Board (Maya, Leo, Priya, Sami, Joel, Nadia) and three jury personas (veteran lap
 - Deferred: a "⋯" overflow menu for theme/help/wikitext/delete, hiding the note until Reject on phones (two-tap reject, needs a jury test), presets in a popover, full list collapse on Q, split wikitext height.
 
 Measured after the change: article 610px at 1280x760 (618 in dark/Forest), 626px at 1366x768, decision bar 48-56px. Phone 375x740: article 391px (was 318px), below the 480px target; the header is three short rows (back+title, tags, tools). Reaching 480 needs the deferred "⋯" menu and/or the two-tap reject.
+
+## From-scratch redesign, phase A (20 Dec 2026)
+
+The user handed the forks to the board; the chair's recommendations were built:
+
+- Queue: overlay, closed by default, with a pin that keeps it as a rail (per device).
+- Rules: red tag per broken rule, green "All rules met" otherwise.
+- Presets: a menu from the note box; keys 1-9 still insert directly; removal in an "Edit presets" dialog.
+- Also: one-row header with a ⋯ menu (Delete and bulk Delete moved there), console theme button removed, phone tab bar removed, keys forwarded from the article frame, next two articles prefetched.
+
+Measured: article 88% of 1280x760, 675px tall at 1366x768, 74% of the height at 375x740; header 44px; note width unchanged with 0 or 9 presets.
+
+Phase B (optimistic advance, my-queue loading, list virtualization, my-assignment progress) and phase C (wiki tool links, organizer triage, Read/Wikitext/Split) remain.

@@ -79,26 +79,22 @@ button { cursor: pointer; }
 .rq-spinner-sm { width: 24px; height: 24px; border-width: 2px; }
 @keyframes rq-spin { to { transform: rotate(360deg); } }
 
-/* --- 2-COLUMN LAYOUT (DESKTOP) --- */
+/* --- LAYOUT -------------------------------------------------------------
+   One flat frame like the site's own pages: no gutter, no floating cards,
+   hairlines between the parts. The article gets everything the two bars leave. */
 .rq-layout {
+  position: relative;
   display: flex;
   flex-direction: row;
-  /* No gap: the 5px splitter between the panel and the review area is the
-     separator, and an 8px gap either side of it made that 21px. */
-  gap: 0;
-  padding: 8px;
   height: 100%;
   min-height: 0;
 }
 
 .rq-panel {
   background: var(--rq-surface);
-  border: 1px solid var(--rq-border);
-  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: var(--elev-1);
 }
 
 /* --- QUEUE PANEL (COLLAPSIBLE) --- */
@@ -108,17 +104,11 @@ button { cursor: pointer; }
   fill: currentColor !important;
 }
 .rq-app .rq-icon-btn .cdx-icon,
-.rq-app .rq-hamburger-btn .cdx-icon,
-.rq-app .rq-back-btn .cdx-icon,
-.rq-app .rq-group-header .cdx-icon,
-.rq-app .rq-nav-btn .cdx-icon {
+.rq-app .rq-group-header .cdx-icon {
   color: var(--rq-text-muted) !important;
 }
 .rq-app .rq-icon-btn:hover .cdx-icon,
-.rq-app .rq-hamburger-btn:hover .cdx-icon,
-.rq-app .rq-back-btn:hover .cdx-icon,
-.rq-app .rq-group-header:hover .cdx-icon,
-.rq-app .rq-nav-btn:hover .cdx-icon {
+.rq-app .rq-group-header:hover .cdx-icon {
   color: var(--rq-text) !important;
 }
 .rq-app .rq-btn .cdx-icon,
@@ -132,11 +122,8 @@ button { cursor: pointer; }
   width: var(--rq-panel-w, 340px);
   flex-shrink: 0;
   overflow: hidden;
-  transition: width 160ms var(--ease-out);
+  border-right: 1px solid var(--rq-border);
 }
-/* The collapse animation is a transition on width; a drag sets width every
-   pointermove, so the same transition would make the panel lag the cursor. */
-.rq-queue-panel.is-resizing { transition: none; }
 
 /* Splitter between the queue and the review area. Desktop only -- the mobile
    breakpoint hides .rq-desktop-only and gives the panel the full width. */
@@ -170,15 +157,17 @@ button { cursor: pointer; }
 .rq-resize-handle.is-resizing::after { opacity: 1; }
 .rq-resize-handle:hover, .rq-resize-handle.is-resizing { background: var(--rq-surface-hover); }
 .rq-resize-handle:focus-visible { outline: 2px solid var(--rq-accent); outline-offset: -2px; }
-/* Desktop only. On mobile the panel IS the screen, governed by mobileTab, and
-   an unscoped collapse rule would hand phone users a blank list -- harmless
-   while the default was false, a regression the moment it became true. */
+/* Desktop: the queue is closed until called (Q or the header's queue button) and
+   then opens OVER the article, closing again after a pick. Pinned, it is a rail. */
 @media (min-width: 769px) {
-  .rq-queue-panel.is-collapsed {
-    width: 0;
-    border: none;
+  .rq-queue-panel.is-collapsed { display: none; }
+  .rq-queue-panel.is-overlay {
+    position: absolute; top: 0; bottom: 0; left: 0; z-index: 40;
+    width: min(var(--rq-panel-w, 340px), 90vw);
+    box-shadow: var(--elev-3);
   }
 }
+.rq-scrim { position: absolute; inset: 0; z-index: 35; background: var(--scrim); }
 
 /* One row: live dot, name, and the three icon actions. Replaces the old
    header-top plus the all-caps "Jury Workspace" eyebrow and Live pill, which
@@ -401,15 +390,6 @@ button { cursor: pointer; }
 .rq-bbtn-accept:hover:not(:disabled) { background: color-mix(in oklab, var(--success) 88%, var(--foreground)); }
 .rq-bbtn-reject { background: var(--destructive); color: var(--destructive-foreground); }
 .rq-bbtn-reject:hover:not(:disabled) { background: color-mix(in oklab, var(--destructive) 88%, var(--foreground)); }
-.rq-bbtn-remove {
-  background: color-mix(in oklab, var(--destructive) 12%, transparent);
-  border: 1px solid color-mix(in oklab, var(--destructive) 35%, transparent);
-  color: var(--rq-danger);
-}
-.rq-bbtn-remove:hover:not(:disabled) {
-  background: var(--destructive);
-  color: var(--destructive-foreground);
-}
 
 /* --- REVIEW AREA (PREVIEW + DECISION) --- */
 .rq-review-area {
@@ -419,9 +399,6 @@ button { cursor: pointer; }
   gap: 0;
   min-width: 0;
   background: var(--rq-surface);
-  border: 1px solid var(--rq-border);
-  border-radius: var(--radius);
-  box-shadow: var(--elev-1);
   overflow: hidden;
   /* Without this the area grows to its content (the whole wikitext), the
      page clips it, and the wikitext pane can never scroll (mobile). */
@@ -433,30 +410,17 @@ button { cursor: pointer; }
   flex: 1;
   min-height: 0;
 }
-.rq-review-area > .rq-panel { border: 0; border-radius: 0; box-shadow: none; }
 .rq-article-header {
-  position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; padding: 6px 12px;
+  position: relative; display: flex; flex-wrap: nowrap; align-items: center; min-height: 44px; padding: 5px 12px;
   background: var(--rq-surface); border-bottom: 1px solid var(--rq-border); gap: 8px 12px;
 }
-.rq-hamburger-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--rq-border);
-  background: var(--rq-surface); color: var(--rq-text);
-  transition: transform 160ms var(--ease-out), background 160ms var(--ease-out);
-}
-.rq-hamburger-btn:hover { background: var(--rq-surface-hover); }
-.rq-hamburger-btn:active { transform: scale(0.95); }
 
-.rq-back-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--rq-border);
-  background: var(--rq-surface); color: var(--rq-text);
-  transition: transform 160ms var(--ease-out), background 160ms var(--ease-out);
-}
-.rq-back-btn:active { transform: scale(0.95); }
 .rq-mobile-only { display: none; }
 
-.rq-article-meta-area { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; gap: 8px 12px; }
+/* One header row: the title keeps its place, the tags scroll sideways if they ever
+   run out of room (broken rules first, so those are never the part scrolled away). */
+.rq-article-meta-area { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; }
+.rq-article-meta-area > div:first-child { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 .rq-article-title-link {
   flex: 0 1 auto; min-width: 0; max-width: 100%;
   font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--rq-text); text-decoration: none;
@@ -467,7 +431,8 @@ button { cursor: pointer; }
 
 /* margin-right: auto keeps the tags with the title they describe; without it
    the title grew to fill the strip and stranded them beside the buttons. */
-.rq-tags { display: flex; flex-wrap: wrap; flex-shrink: 1; min-width: 0; gap: 6px; align-items: center; margin-right: auto; }
+.rq-tags { display: flex; flex-wrap: nowrap; flex: 1 1 0; min-width: 0; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+.rq-tags > .rq-tag-violation { order: -1; }
 .rq-tag { font-size: .75rem; font-weight: 500; line-height: 1.4; color: var(--rq-text-muted); background: var(--rq-surface-alt); border: 1px solid var(--rq-border); padding: 3px 8px; border-radius: calc(var(--radius) * 0.8); white-space: nowrap; }
 .rq-tag-locked { background: color-mix(in oklab, var(--warning) 14%, transparent); color: var(--warning); display: flex; align-items: center; gap: 4px; }
 .rq-tag-verdict { font-weight: 600; }
@@ -517,27 +482,6 @@ button { cursor: pointer; }
 .rq-header-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .rq-header-tools .rq-btn-secondary { height: 32px; padding: 0 10px; font-size: .8125rem; gap: 6px; }
 .rq-header-tools .rq-icon-btn { width: 28px; height: 28px; }
-
-/* Wikitext switch: pairs the label with a track/knob so its state reads at a
-   glance next to the article title. */
-.rq-wikitext-switch {
-  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px;
-  border: 1px solid var(--rq-border); border-radius: var(--radius); background: var(--rq-surface); box-shadow: var(--elev-0);
-  color: var(--rq-text); font-size: .8125rem; font-weight: 500; white-space: nowrap;
-  transition: background 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
-}
-.rq-wikitext-switch:hover { background: var(--rq-surface-hover); }
-.rq-wikitext-switch.is-on { color: var(--accent-foreground); border-color: var(--primary); background: var(--accent); }
-.rq-switch-track {
-  position: relative; width: 30px; height: 16px; border-radius: 999px;
-  background: var(--rq-border); transition: background 160ms var(--ease-out);
-}
-.rq-switch-knob {
-  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--card); transition: transform 160ms var(--ease-out);
-}
-.rq-wikitext-switch.is-on .rq-switch-track { background: var(--rq-accent); }
-.rq-wikitext-switch.is-on .rq-switch-knob { background: var(--rq-bg); transform: translateX(14px); }
 
 /* Mobile pane picker: visual and raw are mutually exclusive on small screens. */
 .rq-pane-tabs {
@@ -601,17 +545,7 @@ button { cursor: pointer; }
    bar while the jury is writing (focus in the bar: click the note or press C);
    keys 1-9 insert them at any time. */
 .rq-review-area > .rq-decision-panel { position: relative; z-index: 20; overflow: visible; }
-.rq-decision-body > .rq-reason-chips {
-  display: none; position: absolute; left: 0; right: 0; bottom: 100%;
-  padding: 6px 12px; background: var(--rq-surface); border-top: 1px solid var(--rq-border);
-  box-shadow: var(--elev-1); z-index: 5;
-}
-.rq-decision-panel:focus-within .rq-decision-body > .rq-reason-chips { display: flex; }
-.rq-note-save {
-  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-  height: calc(100% - 8px); border-radius: calc(var(--radius) - 2px); background: var(--rq-surface); font-size: .75rem; white-space: nowrap;
-}
-.rq-input-wrapper:has(.rq-note-save) .rq-input { padding-right: 150px; }
+
 .rq-decision-form {
   flex: 1 1 480px;
   min-width: 0;
@@ -800,24 +734,6 @@ button { cursor: pointer; }
   background: color-mix(in oklab, var(--destructive) 10%, transparent);
 }
 
-/* --- MOBILE NAV --- */
-.rq-mobile-nav {
-  display: none; background: var(--rq-surface); border-top: 1px solid var(--rq-border);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.rq-nav-btn {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  padding: 12px 8px; background: none; border: none; color: var(--rq-text-muted);
-  transition: color 160ms var(--ease-out), transform 160ms var(--ease-out); position: relative;
-}
-.rq-nav-btn.is-active { color: var(--rq-accent-hover); }
-.rq-nav-btn:active { transform: scale(0.95); }
-.rq-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.rq-nav-icon { font-size: 1.4rem; }
-.rq-nav-label { font-size: .75rem; font-weight: 600; }
-.rq-nav-badge { position: absolute; top: 6px; right: 25%; background: var(--rq-accent); color: var(--rq-surface); font-size: .75rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; }
-
 /* --- RESPONSIVE LAYOUT --- */
 @media (max-width: 1024px) {
   .rq-decision-form { flex-direction: column; align-items: stretch; }
@@ -837,7 +753,6 @@ button { cursor: pointer; }
   .rq-mobile-only { display: flex !important; }
   .mobile-hidden { display: none !important; }
 
-  .rq-app { padding-bottom: 60px; }
   .rq-layout { display: flex; flex-direction: column; padding: 0; gap: 0; }
   .rq-panel { border-radius: 0; border: none; border-bottom: 1px solid var(--rq-border); box-shadow: none; }
   .rq-queue-panel { flex: 1; transition: none; width: 100%; opacity: 1; }
@@ -849,10 +764,6 @@ button { cursor: pointer; }
   .rq-preview-container.is-split .rq-wikitext-pane { flex: 1; border-left: none; border-top: none; }
   .rq-preview-container.is-split.is-showing-visual .rq-wikitext-pane { display: none; }
   .rq-preview-container.is-split.is-showing-wikitext .rq-visual-pane { display: none; }
-  .rq-wikitext-switch { height: 30px; gap: 6px; padding: 0 8px; font-size: .75rem; }
-  .rq-switch-track { width: 26px; height: 14px; }
-  .rq-switch-knob { width: 10px; height: 10px; }
-  .rq-wikitext-switch.is-on .rq-switch-knob { transform: translateX(12px); }
 
   .rq-panel-header { padding: 7px 10px; }
   .rq-panel-title { margin-bottom: 6px; font-size: .92rem; }
@@ -867,15 +778,15 @@ button { cursor: pointer; }
   .rq-item-title { font-size: .84rem; line-height: 1.5; }
   .rq-item-meta { font-size: .75rem; line-height: 1.5; }
   .rq-list-loading { padding: 7px 9px 9px; font-size: .75rem; }
-  .rq-article-header { min-height: 44px; padding: 6px 8px; gap: 6px 8px; }
-  /* Phone header: [back][title] on one row, the tags on one sideways-scrolling row, then the tools. */
+  .rq-article-header { flex-wrap: wrap; min-height: 44px; padding: 6px 8px; gap: 6px 8px; }
+  /* Phone header: [queue][title][wiki][⋯] on one row, the tags on one sideways-scrolling row below. */
   .rq-article-meta-area { display: contents; }
-  .rq-article-meta-area > div:first-child { flex: 1 1 0; min-width: 0; }
-  .rq-tags { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: 0; }
-  .rq-tags > .rq-tag-violation { order: -1; } /* a broken rule is never the part scrolled off-screen */
-  .rq-header-tools { flex: 1 1 100%; }
-  .rq-header-tools .rq-btn-secondary, .rq-header-tools .rq-wikitext-switch { height: 40px; }
-  .rq-back-btn { width: 40px; height: 40px; flex-shrink: 0; }
+  .rq-article-meta-area > div:first-child { flex: 1 1 0; min-width: 0; max-width: none; }
+  .rq-tags { flex: 1 1 100%; order: 10; }
+  .rq-tags:empty { display: none; }
+  .rq-header-tools { flex: 0 0 auto; gap: 6px; }
+  .rq-header-tools .rq-btn-secondary, .rq-queue-btn { height: 40px; }
+
   .rq-article-title-link { font-size: 1.125rem; }
   .rq-tags { gap: 4px; }
   .rq-tag { padding: 3px 6px; font-size: .75rem; }
@@ -883,7 +794,7 @@ button { cursor: pointer; }
   .rq-review-area { border: 0; border-radius: 0; box-shadow: none; }
   .rq-review-area > .rq-decision-panel { border-top: 1px solid var(--rq-border); }
   .rq-decision-body { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
-  .rq-decision-body > .rq-reason-chips { display: flex; position: static; max-width: none; padding: 0; border: 0; box-shadow: none; }
+
   .rq-decision-form { flex: 0 0 auto; }
   .rq-progress-text { display: none; }
   .rq-decision-form { gap: 5px; }
@@ -901,11 +812,10 @@ button { cursor: pointer; }
   .rq-actions-wrapper .rq-btn .cdx-icon, .rq-actions-wrapper .rq-btn-ghost .cdx-icon { font-size: .95rem; flex-shrink: 0; }
   .rq-actions-wrapper .rq-btn span, .rq-actions-wrapper .rq-btn-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rq-error-msg { padding: 4px 7px; font-size: .75rem; }
-  .rq-mobile-nav { display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 60px; z-index: 50; }
-  .rq-bulk-bar { bottom: 60px; }
-  .rq-nav-btn { gap: 2px; }
-  .rq-nav-icon { font-size: 1.2rem; }
-  .rq-nav-label { font-size: .75rem; }
+
+  .rq-bulk-bar { bottom: 0; }
+  .rq-presets-btn { font-size: .8125rem; }
+
 }
 
 /* --- KEYBOARD SHORTCUTS, UNDO --------------------------------------------
@@ -1168,22 +1078,6 @@ button { cursor: pointer; }
 }
 .rq-help-reset:hover { border-color: var(--rq-accent); color: var(--rq-text); }
 
-/* Shortcut help button in the article header. Deliberately NOT inside
-   .rq-actions-wrapper: the mobile override there force-shows .rq-desktop-only,
-   which is exactly how the previous version of this button leaked onto phones. */
-/* Square, and the same 34px tall as the Wikitext switch beside it. Inheriting
-   .rq-btn-secondary's 8px 14px padding while zeroing the width collapsed it to
-   roughly half the height of its neighbours. */
-.rq-help-btn {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  justify-content: center;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .rq-owner-special-link {
   padding: 4px 10px;
   border: 1px solid var(--rq-border);
@@ -1223,52 +1117,6 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 
-/* The jury's own note presets (click or press 1-9), plus "Save as preset".
-   One scrolling row so the fixed mobile decision panel keeps a predictable height. */
-.rq-reason-chips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.rq-reason-chip {
-  display: inline-flex;
-  align-items: stretch;
-  flex-shrink: 0;
-  min-height: 28px;
-  border: 1px solid var(--rq-border);
-  border-radius: 999px;
-  background: var(--rq-surface-alt);
-  color: var(--rq-text);
-  font: inherit;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.rq-reason-chip-insert,
-.rq-reason-chip-remove,
-.rq-reason-chip-save {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.rq-reason-chip-insert { padding: 4px 6px 4px 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
-.rq-reason-chip-remove { padding: 0 10px 0 4px; color: var(--rq-text-muted); font-size: 0.9rem; }
-.rq-reason-chip-remove:hover { color: var(--rq-danger); }
-.rq-reason-chip-save { padding: 4px 12px; border: 1px dashed var(--rq-border); color: var(--rq-text-muted); }
-.rq-reason-chip-save:hover, .rq-reason-chip-insert:hover:not(:disabled) { color: var(--rq-accent); }
-.rq-reason-chip button:focus-visible,
-.rq-reason-chip-save:focus-visible { outline: 2px solid var(--rq-accent); outline-offset: -2px; }
-.rq-reason-chip-insert:disabled { opacity: 0.5; cursor: default; }
-@media (max-width: 768px) {
-  .rq-reason-chip { min-height: 40px; }
-}
-
 /* A contest rule the open article breaks now (passing rules are not shown). */
 .rq-tag.rq-tag-violation {
   color: var(--destructive);
@@ -1284,4 +1132,39 @@ button { cursor: pointer; }
   .rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
   .rq-header-tools .rq-btn-remove, .rq-header-tools .rq-wiki-link-btn,
   .rq-header-tools .rq-btn-secondary:has(> .rq-desktop-only) { width: 40px; padding: 0; justify-content: center; }
+}
+
+/* --- Header controls ------------------------------------------------------ */
+.rq-queue-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  height: 32px; padding: 0 10px; border: 1px solid var(--rq-border); border-radius: var(--radius);
+  background: var(--rq-surface); color: var(--rq-text); font-size: .8125rem; font-weight: 500;
+  box-shadow: var(--elev-0); cursor: pointer;
+}
+.rq-queue-btn:hover { background: var(--rq-surface-hover); }
+.rq-more-btn { width: 32px; padding: 0; justify-content: center; cursor: pointer; }
+.rq-more-btn:hover { background: var(--rq-surface-hover); }
+.rq-more-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 999px; background: var(--warning); }
+.rq-more-dot.is-inline { position: static; margin-inline-start: auto; }
+.rq-tag.rq-tag-rules-met {
+  color: var(--success);
+  border-color: color-mix(in oklab, var(--success) 40%, transparent);
+  background: color-mix(in oklab, var(--success) 10%, transparent);
+  font-weight: 600;
+}
+
+/* Presets open from inside the note box; the note's width never depends on them. */
+.rq-presets-btn {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 4px;
+  height: calc(100% - 8px); padding: 0 8px; border: 0; border-radius: calc(var(--radius) - 2px);
+  background: var(--rq-surface-alt); color: var(--rq-text-muted); font-size: .75rem; font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+}
+.rq-presets-btn:hover:not(:disabled) { color: var(--rq-text); background: var(--rq-surface-hover); }
+.rq-presets-btn:disabled { opacity: .5; cursor: default; }
+.rq-input-wrapper:has(.rq-presets-btn) .rq-input { padding-right: 112px; }
+@media (max-width: 768px) {
+  .rq-queue-btn { height: 40px; }
+  .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-height: 48px; }
 }

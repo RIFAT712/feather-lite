@@ -122,8 +122,11 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
       <section className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-border/70 shadow-sm inset-shadow-highlight">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-radial-[at_100%_0%] from-primary/14 via-primary/[0.04] via-45% to-transparent to-70%" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background/60 to-transparent" />
-        {/* The logo's quill, large and faint, bleeding off the right edge. Wide screens only: on phones it would sit under the text. */}
-        <BrandMark className="pointer-events-none absolute -top-[18%] right-[4%] hidden aspect-[574/715] h-[150%] w-auto hero-quill rotate-[10deg] md:block" />
+        {/* The logo's quill in full colour behind a frosted veil: solid card colour on
+            the text side, thinning to the right so the quill shows at the edge. Wide
+            screens only: on phones it would sit under the text. */}
+        <BrandMark className="pointer-events-none absolute -top-[18%] right-[4%] hidden aspect-[574/715] h-[150%] w-auto rotate-[10deg] md:block" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-linear-to-r from-card via-card/90 via-45% to-card/45 backdrop-blur-[1.5px] md:block" />
         <div className="relative max-w-xl px-5 py-8 sm:px-8 sm:py-10">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
             {username ? t("feather-home-hero-greeting", username) : t("feather-home-hero-title")}

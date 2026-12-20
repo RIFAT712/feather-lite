@@ -36,7 +36,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const contestPath = `/contests/${encodeURIComponent(code)}`;
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://feather.toolforge.org";
   const contestUrl = `${siteUrl}${contestPath}`;
-  const ogImageUrl = `${siteUrl}${contestPath}/opengraph-image`;
+  // The site-wide card: a per-contest image with live counts went stale in chat and social caches (removed 21 Dec 2026).
+  const ogImageUrl = `${siteUrl}/opengraph-image`;
 
   return {
     title,
@@ -57,7 +58,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
           url: ogImageUrl,
           width: 1200,
           height: 630,
-          alt: title,
+          alt: "Feather",
           type: "image/png",
         },
       ],

@@ -55,7 +55,7 @@ Measured after the change: article 610px at 1280x760 (618 in dark/Forest), 626px
 The user handed the forks to the board; the chair's recommendations were built:
 
 - Queue: overlay, closed by default, with a pin that keeps it as a rail (per device).
-- Rules: red tag per broken rule, green "All rules met" otherwise.
+- Rules: red tag per broken rule, green "All rules met" otherwise. Later the same day the user asked for no rule tags at all; both were removed.
 - Presets: a menu from the note box; keys 1-9 still insert directly; removal in an "Edit presets" dialog.
 - Also: one-row header with a ⋯ menu (Delete and bulk Delete moved there), console theme button removed, phone tab bar removed, keys forwarded from the article frame, next two articles prefetched.
 

@@ -1006,55 +1006,6 @@ export default function ReviewQueueClient({
     }
   }, [availableNewArticles, currentArticle, selectArticle]);
 
-  // Contest rules the open article breaks now. Counts follow edits made after submission
-  // (live word counts), and organizers can tighten rules later. References are not
-  // stored per article, so min_refs can't be checked here.
-  const ruleViolations = useMemo(() => {
-    const a = currentArticle;
-    const c = contest;
-    if (!a || !c) return [] as string[];
-    const out: string[] = [];
-    const minWords = c.min_words ?? 0;
-    const minBytes = c.min_bytes ?? 0;
-    if (minWords > 0 && a.word_count > 0 && a.word_count < minWords) {
-      out.push(t("feather-review-violation-words", n(a.word_count), n(minWords)));
-    }
-    if (minBytes > 0 && a.byte_count > 0 && a.byte_count < minBytes) {
-      out.push(t("feather-review-violation-bytes", n(a.byte_count), n(minBytes)));
-    }
-    if (
-      c.rule_must_be_creator &&
-      a.wiki_creator &&
-      a.wiki_creator.toLowerCase() !== String(a.submitted_by || "").toLowerCase()
-    ) {
-      out.push(t("feather-review-violation-creator", a.wiki_creator));
-    }
-    // Same window as SubmitArticles: the contest dates, or the custom creation dates.
-    const created = a.wiki_creation_date ? new Date(a.wiki_creation_date) : null;
-    const from = c.rule_created_in_window ? c.start_date : c.custom_creation_start_date;
-    const to = c.rule_created_in_window ? c.end_date : c.custom_creation_end_date;
-    if (
-      created &&
-      !isNaN(created.getTime()) &&
-      ((from && created < new Date(from)) || (to && created > new Date(to)))
-    ) {
-      out.push(t("feather-review-violation-window", formatDateDayFirst(a.wiki_creation_date)));
-    }
-    return out;
-  }, [currentArticle, contest, t, n]);
-
-  // With no broken rule, say so: a missing red tag alone left juries unsure whether
-  // the article passed or nothing was checked.
-  const hasRules = Boolean(
-    contest &&
-      ((contest.min_words ?? 0) > 0 ||
-        (contest.min_bytes ?? 0) > 0 ||
-        contest.rule_must_be_creator ||
-        contest.rule_created_in_window ||
-        contest.custom_creation_start_date ||
-        contest.custom_creation_end_date)
-  );
-
   // Prefetch the next two queue articles while the jury reads, so a decision shows the
   // next article at once. Skipped when the browser asks to save data.
   useEffect(() => {
@@ -2586,13 +2537,6 @@ export default function ReviewQueueClient({
                           <span>{t("feather-review-by-author", currentArticle.submitted_by)}</span>
                           <UserBadge username={currentArticle.submitted_by} contestRoles={contestRoles} />
                         </span>
-                        {/* A red tag per broken rule; one green tag when the article meets them all. */}
-                        {ruleViolations.map((v) => (
-                          <span key={v} className="rq-tag rq-tag-violation inline-flex items-center gap-1">
-                            <XCircle className="h-3 w-3 shrink-0" aria-hidden />
-                            <span>{v}</span>
-                          </span>
-                        ))}
                         {isOwner && (ownerViewMode === "owner" || (selectedJudge && selectedJudge !== myUsername)) && (
                           <span className="rq-tag rq-tag-view-as inline-flex items-center gap-1">
                             <Eye className="h-3 w-3 shrink-0" aria-hidden />
@@ -2601,12 +2545,6 @@ export default function ReviewQueueClient({
                                 ? t("feather-review-viewing-as", t("feather-review-view-owner"))
                                 : t("feather-review-viewing-as", selectedJudge)}
                             </span>
-                          </span>
-                        )}
-                        {hasRules && ruleViolations.length === 0 && (
-                          <span className="rq-tag rq-tag-rules-met inline-flex items-center gap-1">
-                            <Check className="h-3 w-3 shrink-0" aria-hidden />
-                            <span>{t("feather-review-rules-met")}</span>
                           </span>
                         )}
                         {currentArticle.wiki_creation_date && (

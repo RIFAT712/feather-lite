@@ -23,7 +23,7 @@
   --rq-warning: var(--warning);
 }
 
-* { box-sizing: border-box; }
+.rq-app, .rq-app * { box-sizing: border-box; }
 
 .rq-app {
   display: flex;
@@ -41,8 +41,8 @@
 .rq-app *::-webkit-scrollbar-thumb { background: var(--rq-border); border-radius: 4px; }
 .rq-app *::-webkit-scrollbar-thumb:hover { background: var(--rq-text-muted); }
 
-button, input, textarea { font-family: inherit; }
-button { cursor: pointer; }
+.rq-app :is(button, input, textarea) { font-family: inherit; }
+.rq-app button { cursor: pointer; }
 
 .rq-center-state {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -578,7 +578,7 @@ button { cursor: pointer; }
   padding: 8px 14px;
   color: var(--rq-text);
   font-size: 0.875rem;
-  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
   resize: none;
   height: 32px;
   line-height: 1.4;
@@ -712,8 +712,6 @@ button { cursor: pointer; }
 }
 .rq-btn-skip:hover:not(:disabled) { background: var(--rq-surface-hover); color: var(--rq-text); }
 .rq-btn-skip:hover:not(:disabled) {
-  background: var(--rq-surface-hover);
-  color: var(--rq-text);
   border-color: var(--rq-border);
 }
 .rq-btn-skip .rq-kbd {
@@ -842,16 +840,17 @@ button { cursor: pointer; }
 .rq-btn .rq-kbd { opacity: 0.75; }
 
 /* --- Undo toast --- */
+/* Top right of the article, just under the 44px header: never over the title,
+   the note box or the decision buttons. */
 .rq-undo-toast {
   position: fixed;
-  left: 50%;
-  top: 12px; /* never over the note box or the decision buttons, which sit at the bottom */
-  transform: translateX(-50%);
+  right: 16px;
+  top: 56px;
   z-index: 60;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: min(560px, calc(100vw - 32px));
+  max-width: min(440px, calc(100vw - 32px));
   padding: 10px 12px 10px 16px;
   overflow: hidden; /* clips the countdown bar to the rounded corners */
   border: 1px solid var(--rq-border);
@@ -864,8 +863,8 @@ button { cursor: pointer; }
 }
 
 @keyframes rq-undo-in {
-  from { opacity: 0; transform: translate(-50%, -8px); }
-  to   { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1178,4 +1177,32 @@ button { cursor: pointer; }
   /* Line break after row 1; row 2 is the byline, then the meter filling the rest. */
   .rq-article-header::after { content: ""; order: 9; flex-basis: 100%; height: 0; }
   .rq-tags { flex: 0 1 auto; order: 10; }
+}
+@media (max-width: 768px) {
+  /* Phone header is two rows (~84px): sit just under it, full width. */
+  .rq-undo-toast { top: 92px; left: 8px; right: 8px; max-width: none; }
+}
+
+/* --- Finish (Maya's polish round): focus, depth, motion. No size changes. --- */
+.rq-app :is(.rq-btn, .rq-btn-ghost, .rq-queue-btn, .rq-back-link, .rq-more-btn, .rq-wikitext-toggle, .rq-presets-btn, .rq-undo-btn):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* The header lifts off the article instead of a hairline between equal greys. */
+.rq-article-header { border-bottom-color: transparent; box-shadow: var(--elev-1); z-index: 2; }
+.rq-input:hover:not(:focus) { border-color: color-mix(in oklab, var(--ring) 40%, var(--input)); }
+.rq-presets-btn { background: transparent; }
+.rq-btn:hover:not(:disabled) { box-shadow: var(--elev-1); }
+.rq-kbd { transition: opacity 120ms var(--ease-out); }
+.rq-btn .rq-kbd, .rq-btn-ghost .rq-kbd { opacity: .7; }
+.rq-btn:hover .rq-kbd, .rq-btn-ghost:hover .rq-kbd { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) and (min-width: 769px) {
+  .rq-queue-panel.is-overlay {
+    transition: translate 200ms var(--ease-out), opacity 200ms var(--ease-out), display 200ms allow-discrete;
+  }
+  @starting-style {
+    .rq-queue-panel.is-overlay { translate: -12px 0; opacity: 0; }
+  }
+  .rq-scrim { transition: opacity 200ms var(--ease-out); }
+  @starting-style { .rq-scrim { opacity: 0; } }
 }

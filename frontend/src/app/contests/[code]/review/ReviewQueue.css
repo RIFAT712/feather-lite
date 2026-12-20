@@ -597,7 +597,21 @@ button { cursor: pointer; }
   gap: 8px;
 }
 .rq-decision-body > .rq-error-msg { flex-basis: 100%; }
-.rq-decision-body > .rq-reason-chips { flex: 0 1 auto; max-width: 40%; }
+/* Desktop: presets never take width from the note. They float in a strip above the
+   bar while the jury is writing (focus in the bar: click the note or press C);
+   keys 1-9 insert them at any time. */
+.rq-review-area > .rq-decision-panel { position: relative; z-index: 20; overflow: visible; }
+.rq-decision-body > .rq-reason-chips {
+  display: none; position: absolute; left: 0; right: 0; bottom: 100%;
+  padding: 6px 12px; background: var(--rq-surface); border-top: 1px solid var(--rq-border);
+  box-shadow: var(--elev-1); z-index: 5;
+}
+.rq-decision-panel:focus-within .rq-decision-body > .rq-reason-chips { display: flex; }
+.rq-note-save {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  height: calc(100% - 8px); border-radius: calc(var(--radius) - 2px); background: var(--rq-surface); font-size: .75rem; white-space: nowrap;
+}
+.rq-input-wrapper:has(.rq-note-save) .rq-input { padding-right: 150px; }
 .rq-decision-form {
   flex: 1 1 480px;
   min-width: 0;
@@ -869,7 +883,7 @@ button { cursor: pointer; }
   .rq-review-area { border: 0; border-radius: 0; box-shadow: none; }
   .rq-review-area > .rq-decision-panel { border-top: 1px solid var(--rq-border); }
   .rq-decision-body { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
-  .rq-decision-body > .rq-reason-chips { max-width: none; }
+  .rq-decision-body > .rq-reason-chips { display: flex; position: static; max-width: none; padding: 0; border: 0; box-shadow: none; }
   .rq-decision-form { flex: 0 0 auto; }
   .rq-progress-text { display: none; }
   .rq-decision-form { gap: 5px; }

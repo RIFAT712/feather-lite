@@ -2801,7 +2801,7 @@ export default function ReviewQueueClient({
                         <span className="flex-1 font-medium">{reviewError}</span>
                       </div>
                     )}
-                      {!isLockedByOther && !isSelfArticle && (notePresets.length > 0 || comment.trim()) && (
+                      {!isLockedByOther && !isSelfArticle && notePresets.length > 0 && (
                         <div className="rq-reason-chips" role="group" aria-label={t("feather-review-presets-label")}>
                           {notePresets.map((preset, i) => (
                             <span key={preset} className="rq-reason-chip">
@@ -2825,17 +2825,6 @@ export default function ReviewQueueClient({
                               </button>
                             </span>
                           ))}
-                          {comment.trim() &&
-                            !notePresets.includes(comment.trim()) &&
-                            notePresets.length < MAX_PRESETS && (
-                              <button
-                                type="button"
-                                className="rq-reason-chip rq-reason-chip-save"
-                                onClick={() => saveNotePresets([...notePresets, comment.trim()])}
-                              >
-                                + {t("feather-review-preset-save")}
-                              </button>
-                            )}
                         </div>
                       )}
 
@@ -2857,6 +2846,20 @@ export default function ReviewQueueClient({
                               : t("feather-review-placeholder-note", shortcutKeyLabel(shortcuts.comment))
                           }
                         />
+                        {/* Inside the note box: saving a preset never resizes the row. */}
+                        {!isLockedByOther &&
+                          !isSelfArticle &&
+                          comment.trim() &&
+                          !notePresets.includes(comment.trim()) &&
+                          notePresets.length < MAX_PRESETS && (
+                            <button
+                              type="button"
+                              className="rq-reason-chip-save rq-note-save"
+                              onClick={() => saveNotePresets([...notePresets, comment.trim()])}
+                            >
+                              + {t("feather-review-preset-save")}
+                            </button>
+                          )}
                       </div>
 
                       <div className="rq-actions-wrapper">

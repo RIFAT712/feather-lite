@@ -37,3 +37,15 @@ Risk for 2–3: juries' muscle memory. Ship between contests; keep the Accept/Re
 - Delete moved to the article header with a confirmation dialog; phone action row is Accept / Reject / Skip at 44px.
 - "Re-review" tab renamed "My decisions"; the row badge for author requests uses "Re-review requested".
 - Not done, on purpose: arrow keys still open the focused article (changing it would break muscle memory and separate the highlighted row from the one A/R act on).
+
+
+## Density round (20 Dec 2026, after the founder's review of 9b11e7d)
+
+Founder: "everything became so big ... the container system is not matching ... our judgement focus is mainly the article". 9b11e7d had made the console *bigger* than the main site (36px controls vs the site's 32px `h-8`, 12px radius vs 8px, 22px title) and cut the article from 578px to 484px at 1280x760.
+
+Board (Maya, Leo, Priya, Sami, Joel, Nadia) and three jury personas (veteran laptop, phone, close reader) were unanimous: hand-revert the sizes, keep the styling. Chair (Hasan) ruled:
+- One card for the right column; 8px gutter/radius; 32px controls; 16px title; progress as a 2px line on the header; one-row decision bar.
+- Phone decision panel in normal flow (no fixed overlay, no 150px margin); phone controls ≥ 40px; note text 16px.
+- Deferred: a "⋯" overflow menu for theme/help/wikitext/delete, hiding the note until Reject on phones (two-tap reject, needs a jury test), presets in a popover, full list collapse on Q, split wikitext height.
+
+Measured after the change: article 610px at 1280x760 (618 in dark/Forest), 626px at 1366x768, decision bar 48-56px. Phone 375x740: article 391px (was 318px), below the 480px target; the header is three short rows (back+title, tags, tools). Reaching 480 needs the deferred "⋯" menu and/or the two-tap reject.

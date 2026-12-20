@@ -2447,24 +2447,6 @@ export default function ReviewQueueClient({
               <>
                 {/* PREVIEW (Top) */}
                 <main className="rq-panel rq-preview-panel">
-                  <div className="rq-flow-stats">
-                    <div
-                      className="rq-progress"
-                      role="progressbar"
-                      aria-valuenow={judgedPercent}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
-                    >
-                      <div className="rq-progress-track">
-                        <div className="rq-progress-fill" style={{ width: `${judgedPercent}%` }}></div>
-                      </div>
-                      <span className="rq-progress-text">
-                        {t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
-                      </span>
-                    </div>
-                  </div>
-
                   <header className="rq-article-header">
                     {/* Sidebar Toggle (Desktop) */}
                     {sidebarCollapsed && (
@@ -2555,6 +2537,25 @@ export default function ReviewQueueClient({
                             )}
                           </span>
                         )}
+                      </div>
+                    </div>
+
+                    {/* Progress: a 2px line on the header edge; the count sits beside the tools. */}
+                    <div className="rq-flow-stats">
+                      <div
+                        className="rq-progress"
+                        role="progressbar"
+                        aria-valuenow={judgedPercent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
+                      >
+                        <div className="rq-progress-track">
+                          <div className="rq-progress-fill" style={{ width: `${judgedPercent}%` }}></div>
+                        </div>
+                        <span className="rq-progress-text">
+                          {t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
+                        </span>
                       </div>
                     </div>
 

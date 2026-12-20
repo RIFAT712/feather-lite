@@ -86,7 +86,7 @@ button { cursor: pointer; }
   /* No gap: the 5px splitter between the panel and the review area is the
      separator, and an 8px gap either side of it made that 21px. */
   gap: 0;
-  padding: 12px;
+  padding: 8px;
   height: 100%;
   min-height: 0;
 }
@@ -94,7 +94,7 @@ button { cursor: pointer; }
 .rq-panel {
   background: var(--rq-surface);
   border: 1px solid var(--rq-border);
-  border-radius: calc(var(--radius) * 1.5);
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -257,8 +257,8 @@ button { cursor: pointer; }
 .rq-list-item {
   position: relative;
   border-radius: var(--radius);
-  margin: 1px 8px;
-  padding: 10px 12px;
+  margin: 1px 4px;
+  padding: 8px 10px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -339,7 +339,7 @@ button { cursor: pointer; }
 /* 1.5, not 1.2: Bengali and Devanagari stack vowel signs above and below the
    baseline and the tighter figure clipped them. The entry title is the only
    content in this panel -- everything else is chrome -- so it gets the room. */
-.rq-item-title { flex: 1; min-width: 0; font-size: 0.9375rem; line-height: 1.5; font-weight: 500; color: var(--rq-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rq-item-title { flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.5; font-weight: 500; color: var(--rq-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rq-list-item.is-active .rq-item-title { color: var(--rq-text); font-weight: 600; }
 .rq-item-meta {
   flex-shrink: 0;
@@ -416,8 +416,13 @@ button { cursor: pointer; }
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   min-width: 0;
+  background: var(--rq-surface);
+  border: 1px solid var(--rq-border);
+  border-radius: var(--radius);
+  box-shadow: var(--elev-1);
+  overflow: hidden;
   /* Without this the area grows to its content (the whole wikitext), the
      page clips it, and the wikitext pane can never scroll (mobile). */
   min-height: 0;
@@ -428,8 +433,9 @@ button { cursor: pointer; }
   flex: 1;
   min-height: 0;
 }
+.rq-review-area > .rq-panel { border: 0; border-radius: 0; box-shadow: none; }
 .rq-article-header {
-  display: flex; flex-wrap: wrap; align-items: center; padding: 16px 20px;
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; padding: 6px 12px;
   background: var(--rq-surface); border-bottom: 1px solid var(--rq-border); gap: 8px 12px;
 }
 .rq-hamburger-btn {
@@ -450,10 +456,10 @@ button { cursor: pointer; }
 .rq-back-btn:active { transform: scale(0.95); }
 .rq-mobile-only { display: none; }
 
-.rq-article-meta-area { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; gap: 8px 12px; }
+.rq-article-meta-area { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; gap: 8px 12px; }
 .rq-article-title-link {
   flex: 0 1 auto; min-width: 0; max-width: 100%;
-  font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.4; color: var(--rq-text); text-decoration: none;
+  font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--rq-text); text-decoration: none;
   font-family: var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: color 160ms var(--ease-out);
 }
@@ -509,15 +515,15 @@ button { cursor: pointer; }
 .rq-wiki-link-btn:hover { background: var(--rq-surface-hover); }
 
 .rq-header-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.rq-header-tools .rq-btn-secondary { height: 36px; padding: 0 12px; font-size: .875rem; gap: 6px; }
+.rq-header-tools .rq-btn-secondary { height: 32px; padding: 0 10px; font-size: .8125rem; gap: 6px; }
 .rq-header-tools .rq-icon-btn { width: 28px; height: 28px; }
 
 /* Wikitext switch: pairs the label with a track/knob so its state reads at a
    glance next to the article title. */
 .rq-wikitext-switch {
-  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px;
   border: 1px solid var(--rq-border); border-radius: var(--radius); background: var(--rq-surface); box-shadow: var(--elev-0);
-  color: var(--rq-text); font-size: .875rem; font-weight: 500; white-space: nowrap;
+  color: var(--rq-text); font-size: .8125rem; font-weight: 500; white-space: nowrap;
   transition: background 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 .rq-wikitext-switch:hover { background: var(--rq-surface-hover); }
@@ -584,16 +590,21 @@ button { cursor: pointer; }
   border-top: 1px solid var(--rq-border);
 }
 .rq-decision-body {
-  padding: 14px 20px;
+  padding: 8px 12px;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
+.rq-decision-body > .rq-error-msg { flex-basis: 100%; }
+.rq-decision-body > .rq-reason-chips { flex: 0 1 auto; max-width: 40%; }
 .rq-decision-form {
+  flex: 1 1 480px;
+  min-width: 0;
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .rq-help-guide { color: var(--rq-accent); font-size: 0.75rem; text-decoration: underline; white-space: nowrap; }
@@ -624,7 +635,7 @@ button { cursor: pointer; }
   font-size: 0.875rem;
   transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
   resize: none;
-  height: 40px; /* Fixed height for 1-2 lines */
+  height: 32px;
   line-height: 1.4;
 }
 .rq-input.pl-9 {
@@ -672,10 +683,10 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 16px;
-  height: 40px;
+  padding: 0 12px;
+  height: 32px;
   border-radius: var(--radius);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: none;
   transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
@@ -735,9 +746,9 @@ button { cursor: pointer; }
   justify-content: center;
   gap: 6px;
   padding: 0 12px;
-  height: 40px;
-  border-radius: 8px;
-  font-size: 0.82rem;
+  height: 32px;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
   transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
@@ -817,7 +828,7 @@ button { cursor: pointer; }
   .rq-panel { border-radius: 0; border: none; border-bottom: 1px solid var(--rq-border); box-shadow: none; }
   .rq-queue-panel { flex: 1; transition: none; width: 100%; opacity: 1; }
   .rq-review-area { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; gap: 0; }
-  .rq-preview-panel { flex: 1; border-bottom: none; margin-bottom: 150px; } /* clears the fixed decision panel: reasons + note + 44px buttons */
+  .rq-preview-panel { flex: 1; border-bottom: none; }
 
   .rq-pane-tabs { display: flex !important; }
   .rq-preview-container.is-split { flex-direction: column; }
@@ -842,14 +853,28 @@ button { cursor: pointer; }
   .rq-item-title { font-size: .84rem; line-height: 1.5; }
   .rq-item-meta { font-size: .75rem; line-height: 1.5; }
   .rq-list-loading { padding: 7px 9px 9px; font-size: .75rem; }
-  .rq-article-header { min-height: 42px; padding: 10px 12px; gap: 8px; }
+  .rq-article-header { min-height: 44px; padding: 6px 8px; gap: 6px 8px; }
+  /* Phone header: [back][title] on one row, the tags on one sideways-scrolling row, then the tools. */
+  .rq-article-meta-area { display: contents; }
+  .rq-article-meta-area > div:first-child { flex: 1 1 0; min-width: 0; }
+  .rq-tags { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: 0; }
+  .rq-tags > .rq-tag-violation { order: -1; } /* a broken rule is never the part scrolled off-screen */
+  .rq-header-tools { flex: 1 1 100%; }
+  .rq-header-tools .rq-btn-secondary, .rq-header-tools .rq-wikitext-switch { height: 40px; }
+  .rq-back-btn { width: 40px; height: 40px; flex-shrink: 0; }
   .rq-article-title-link { font-size: 1.125rem; }
   .rq-tags { gap: 4px; }
   .rq-tag { padding: 3px 6px; font-size: .75rem; }
-  .rq-decision-panel { position: fixed; bottom: 60px; left: 0; right: 0; border-radius: 10px 10px 0 0; border: 1px solid var(--rq-border); border-bottom: none; box-shadow: var(--elev-3); z-index: 40; padding-bottom: env(safe-area-inset-bottom); }
-  .rq-decision-body { padding: 10px 12px; gap: 8px; }
+  /* In flow at the bottom of the review area, so it can never cover the article. */
+  .rq-review-area { border: 0; border-radius: 0; box-shadow: none; }
+  .rq-review-area > .rq-decision-panel { border-top: 1px solid var(--rq-border); }
+  .rq-decision-body { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
+  .rq-decision-body > .rq-reason-chips { max-width: none; }
+  .rq-decision-form { flex: 0 0 auto; }
+  .rq-progress-text { display: none; }
   .rq-decision-form { gap: 5px; }
-  .rq-input, .rq-bulk-comment-input { height: 36px; min-height: 36px; padding: 6px 9px; font-size: .78rem; }
+  /* 16px text: iOS Safari zooms into any smaller field on focus. */
+  .rq-input, .rq-bulk-comment-input { height: 40px; min-height: 40px; padding: 6px 9px; font-size: 1rem; }
   .rq-actions-wrapper, .rq-primary-actions, .rq-secondary-actions { gap: 5px; }
   .rq-btn { min-height: 36px; padding: 7px 9px; font-size: .78rem; }
   .rq-btn-ghost { min-height: 34px; padding: 6px 8px; }
@@ -1136,8 +1161,8 @@ button { cursor: pointer; }
    .rq-btn-secondary's 8px 14px padding while zeroing the width collapsed it to
    roughly half the height of its neighbours. */
 .rq-help-btn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   justify-content: center;
   font-size: 0.95rem;
@@ -1160,21 +1185,20 @@ button { cursor: pointer; }
    tried and cut: the bar already carries "how far through am I", which is the
    only question the header needs to answer while judging, and four tiles spent
    real vertical space restating numbers nobody acts on mid-review. */
-.rq-flow-stats {
-  padding: 8px 16px 9px;
-  border-bottom: 1px solid var(--rq-border-light);
-}
-.rq-progress { display: flex; align-items: center; gap: 10px; }
+.rq-flow-stats { flex-shrink: 0; }
+.rq-progress { display: flex; align-items: center; }
+/* The track is positioned against .rq-article-header: a 2px line on its bottom edge. */
 .rq-progress-track {
-  flex: 1;
-  height: 5px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
   overflow: hidden;
-  border-radius: 999px;
-  background: var(--rq-surface-hover);
+  background: transparent;
 }
 .rq-progress-fill {
   height: 100%;
-  border-radius: 999px;
   background: var(--rq-accent);
   transition: width 240ms var(--ease-out);
 }
@@ -1228,7 +1252,7 @@ button { cursor: pointer; }
 .rq-reason-chip-save:focus-visible { outline: 2px solid var(--rq-accent); outline-offset: -2px; }
 .rq-reason-chip-insert:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 768px) {
-  .rq-reason-chip { min-height: 32px; }
+  .rq-reason-chip { min-height: 40px; }
 }
 
 /* A contest rule the open article breaks now (passing rules are not shown). */
@@ -1239,6 +1263,11 @@ button { cursor: pointer; }
   font-weight: 600;
 }
 
-/* Icon-only header buttons (theme, help, delete) are square at the header's 36px. */
+/* Icon-only header buttons (theme, help, delete) are square at the site's 32px. */
 .rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
-.rq-header-tools .rq-btn-remove { width: 36px; padding: 0; justify-content: center; }
+.rq-header-tools .rq-btn-remove { width: 32px; padding: 0; justify-content: center; }
+@media (max-width: 768px) {
+  .rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
+  .rq-header-tools .rq-btn-remove, .rq-header-tools .rq-wiki-link-btn,
+  .rq-header-tools .rq-btn-secondary:has(> .rq-desktop-only) { width: 40px; padding: 0; justify-content: center; }
+}

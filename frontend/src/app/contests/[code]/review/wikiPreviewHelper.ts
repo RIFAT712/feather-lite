@@ -126,7 +126,7 @@ export const LIGHT_CSS = `
     line-height: 1.75;
     margin: 0;
     padding: 16px 20px 48px;
-    max-width: 900px;
+    max-width: 72ch;
   }
   a { color: #2563eb !important; text-decoration: none; }
   a:visited { color: #7c3aed !important; }
@@ -158,7 +158,7 @@ export const DARK_CSS = `
     line-height: 1.75;
     margin: 0;
     padding: 16px 20px 48px;
-    max-width: 900px;
+    max-width: 72ch;
   }
   a { color: #60a5fa !important; text-decoration: none; }
   a:visited { color: #c084fc !important; }
@@ -204,7 +204,10 @@ export function buildWikiPreviewSrcdoc(
   html: string,
   wikiUrl: string = "https://bn.wikipedia.org",
   isDark: boolean = false,
-  lang: string = "bn"
+  lang: string = "bn",
+  // The console's surface colour (resolved by the parent, the frame can't read its tokens),
+  // so the article sits on the same colour as the bars around it, not on pure white.
+  surface: string = ""
 ): string {
   const safeWikiUrl = wikiUrl.endsWith("/") ? wikiUrl : `${wikiUrl}/`;
   const baseHref = safeWikiUrl.includes("/wiki/") ? safeWikiUrl : `${safeWikiUrl}wiki/`;
@@ -216,7 +219,7 @@ export function buildWikiPreviewSrcdoc(
 <head>
 <meta charset="utf-8">
 <base href="${baseHref}">
-<style>${css}</style>
+<style>${css}html { max-width: none; } body { margin: 0 auto; }${surface ? `html, body { background: ${surface} !important; }` : ""}</style>
 </head>
 <body class="mw-body mw-parser-output">
 ${body}

@@ -62,3 +62,7 @@ The user handed the forks to the board; the chair's recommendations were built:
 Measured: article 88% of 1280x760, 675px tall at 1366x768, 74% of the height at 375x740; header 44px; note width unchanged with 0 or 9 presets.
 
 Phase B (optimistic advance, my-queue loading, list virtualization, my-assignment progress) and phase C (wiki tool links, organizer triage, Read/Wikitext/Split) remain.
+
+## Round 2: "still awkward" (20 Dec 2026)
+
+Leo, Maya, Sami, Priya and Shirin (jury) agreed the 2px progress line read as the site's active-tab underline, the header had no contest context, and the byline pill and unlabelled queue count looked like controls. Hasan decided: inline site meter (primary fill, not success), back link, plain byline, copy into ⋯, Accept the only solid button, article on the console surface in a 72ch column. Shirin's "my progress" bar was overruled (a personal denominator only exists for distributed queues); her count is in the tooltip. The user then asked for icon-only back and queue buttons shown only while the queue is closed, and a plainer queue list.

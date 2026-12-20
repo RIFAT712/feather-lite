@@ -23,6 +23,8 @@ import {
   RefreshCw,
   Pin,
   PinOff,
+  ChevronLeft,
+  Copy,
   Eye,
   MoreHorizontal,
   Keyboard,
@@ -73,7 +75,7 @@ import {
   cdxIconCopy,
   cdxIconLinkExternal,
   cdxIconLock,
-  cdxIconMenu,
+  cdxIconListBullet,
   cdxIconSearch,
   cdxIconNext,
   cdxIconTrash,
@@ -612,7 +614,9 @@ export default function ReviewQueueClient({
         const body =
           data.html ?? `<p style="color:#94a3b8">${t("feather-review-wikitext-empty")}</p>`; // color-ok: styles inside the sandboxed preview iframe, which cannot read the page tokens
         setWikitextSource(data.wikitext);
-        setPreviewSrcdoc(buildWikiPreviewSrcdoc(body, base, isDark, contest?.wiki_lang || "bn"));
+        const area = document.querySelector(".rq-review-area");
+        const surface = area ? getComputedStyle(area).backgroundColor : "";
+        setPreviewSrcdoc(buildWikiPreviewSrcdoc(body, base, isDark, contest?.wiki_lang || "bn", surface));
       } catch (e) {
         console.error(e);
         if (requestId === previewRequestIdRef.current) {
@@ -983,6 +987,17 @@ export default function ReviewQueueClient({
       return isMine || isReReviewForViewer(a);
     });
   }, [articles, isOwnerMode, isReReviewForViewer, viewAsUsernameLower]);
+
+  // Articles the viewer (or the jury an owner views as) has judged: for the progress tooltip.
+  const myJudgedCount = useMemo(
+    () =>
+      viewAsUsernameLower
+        ? articles.filter((a) =>
+            a.reviews?.some((r: any) => (r.reviewer || "").trim().toLowerCase() === viewAsUsernameLower)
+          ).length
+        : 0,
+    [articles, viewAsUsernameLower]
+  );
 
   const otherReviewedArticles = useMemo(() => {
     if (!myUsername || !isOwner) return [];
@@ -2490,7 +2505,18 @@ export default function ReviewQueueClient({
                 {/* PREVIEW (Top) */}
                 <main className="rq-panel rq-preview-panel">
                   <header className="rq-article-header">
-                    {/* The queue: an overlay on desktop (Q), a full-screen sheet on phones */}
+                    {/* Back to the contest and the queue: icons only, and only while the queue is
+                        closed (the open queue has its own back arrow and close button). */}
+                    {(!queuePinned || sidebarCollapsed) && (
+                      <Link
+                        href={`/contests/${code}`}
+                        className="rq-back-link"
+                        title={`${t("feather-contest-back-to-contest")}: ${contest?.name || code}`}
+                        aria-label={`${t("feather-contest-back-to-contest")}: ${contest?.name || code}`}
+                      >
+                        <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
+                      </Link>
+                    )}
                     {(!queuePinned || sidebarCollapsed) && (
                       <button
                         type="button"
@@ -2499,11 +2525,10 @@ export default function ReviewQueueClient({
                           setSidebarCollapsed(false);
                           setMobileTab("list");
                         }}
-                        title={`${t("feather-review-queue-open")} (${shortcutKeyLabel(shortcuts.queue)})`}
-                        aria-label={t("feather-review-queue-open")}
+                        title={`${t("feather-review-tab-queue")}: ${n(contest?.pending_articles ?? newArticles.length)} (${shortcutKeyLabel(shortcuts.queue)})`}
+                        aria-label={`${t("feather-review-queue-open")}: ${n(contest?.pending_articles ?? newArticles.length)}`}
                       >
-                        <CdxIcon icon={cdxIconMenu} />
-                        <span className="tabular-nums">{n(contest?.pending_articles ?? newArticles.length)}</span>
+                        <CdxIcon icon={cdxIconListBullet} />
                       </button>
                     )}
 
@@ -2520,21 +2545,9 @@ export default function ReviewQueueClient({
                           <span className="rq-article-title-text">{currentArticle.title}</span>
                           <CdxIcon icon={cdxIconLinkExternal} size={14} />
                         </a>
-                        <button
-                          type="button"
-                          className="rq-icon-btn rq-desktop-only"
-                          style={{ padding: "3px", width: "24px", height: "24px" }}
-                          title={t("feather-review-copy-title")}
-                          onClick={() => {
-                            navigator.clipboard.writeText(currentArticle.title);
-                            toast.success(t("feather-review-title-copied"));
-                          }}
-                        >
-                          <CdxIcon icon={cdxIconCopy} size={14} />
-                        </button>
                       </div>
                       <div className="rq-tags">
-                        <span className="rq-tag inline-flex items-center gap-1">
+                        <span className="rq-byline inline-flex items-center gap-1">
                           <span>{t("feather-review-by-author", currentArticle.submitted_by)}</span>
                           <UserBadge username={currentArticle.submitted_by} contestRoles={contestRoles} />
                         </span>
@@ -2585,23 +2598,22 @@ export default function ReviewQueueClient({
                       </div>
                     </div>
 
-                    {/* Progress: a 2px line on the header edge; the count sits beside the tools. */}
-                    <div className="rq-flow-stats">
-                      <div
-                        className="rq-progress"
-                        role="progressbar"
-                        aria-valuenow={judgedPercent}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
-                      >
-                        <div className="rq-progress-track">
-                          <div className="rq-progress-fill" style={{ width: `${judgedPercent}%` }}></div>
-                        </div>
-                        <span className="rq-progress-text">
-                          {t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
-                        </span>
-                      </div>
+                    {/* Progress: a real meter beside its label (the site's bar style), whole contest.
+                        The tooltip adds the full counts and the viewer's own judged count. */}
+                    <div
+                      className="rq-progress"
+                      role="progressbar"
+                      aria-valuenow={judgedPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={t("feather-review-progress-label")}
+                      aria-valuetext={t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
+                      title={`${t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}\n${t("feather-review-progress-mine", n(myJudgedCount))}`}
+                    >
+                      <span className="rq-progress-track">
+                        <span className="rq-progress-fill" style={{ width: `${judgedPercent}%` }} />
+                      </span>
+                      <span className="rq-progress-text">{t("feather-review-progress-short", n(judgedPercent))}</span>
                     </div>
 
                     <div className="rq-header-tools">
@@ -2625,6 +2637,15 @@ export default function ReviewQueueClient({
                           {currentArticle?.re_review_requested && <span className="rq-more-dot" aria-hidden />}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-64">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              navigator.clipboard.writeText(currentArticle.title);
+                              toast.success(t("feather-review-title-copied"));
+                            }}
+                          >
+                            <Copy />
+                            {t("feather-review-copy-title")}
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => setIsDiscussionOpen(true)}>
                             <MessageSquare />
                             {t("feather-review-discussion")}

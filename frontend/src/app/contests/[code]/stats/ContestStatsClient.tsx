@@ -357,15 +357,7 @@ export default function ContestStatsClient({
 
         {/* Multi-Community Campaign Statistics (Zury-inspired in Feather theme) */}
         {contest?.is_umbrella && (
-          <MultiCommunityStatsPanel
-            contest={contest}
-            standings={standings}
-            retentionPercent={summary.retention_percent ?? 100}
-            acceptedCount={counts.accepted}
-            acceptedWords={words.accepted_words}
-            totalParticipants={summary.total_participants}
-            totalSubmissions={summary.total_submissions}
-          />
+          <MultiCommunityStatsPanel contest={contest} />
         )}
 
         {/* Words: the one figure the contest header does not show (organizers quote it on-wiki). */}

@@ -219,8 +219,9 @@ export default function ContestShell({
       </div>
 
       {/* The description, two lines at most; the full text stays in the DOM for search engines.
-          On About the tab shows it in full, so the header leaves it out. */}
-      {contest.description?.trim() && active !== "about" && (
+          Shown on every tab so the header, and the tab bar under it, never change height
+          when switching; on About the "more" link is hidden but keeps its space. */}
+      {contest.description?.trim() && (
         <div className="mt-3 max-w-3xl">
           <p className="line-clamp-2 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
             {contest.description}
@@ -228,13 +229,18 @@ export default function ContestShell({
           <Link
             href={`/contests/${code}?tab=about`}
             scroll={false}
+            aria-hidden={active === "about" || undefined}
+            tabIndex={active === "about" ? -1 : undefined}
             onClick={(e) => {
               if (onTabChange) {
                 e.preventDefault();
                 onTabChange("about");
               }
             }}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline underline-offset-2 sm:min-h-0 sm:mt-1"
+            className={cn(
+              "inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline underline-offset-2 sm:min-h-0 sm:mt-1",
+              active === "about" && "invisible"
+            )}
           >
             {t("feather-contest-description-more")}
           </Link>
@@ -314,7 +320,8 @@ export default function ContestShell({
         </nav>
       )}
 
-      <div className="mt-6">{children}</div>
+      {/* At least a screen tall: a shorter tab must not pull the page up when it replaces a longer one. */}
+      <div className="mt-6 min-h-dvh">{children}</div>
 
       <ShareContestDialog contest={contest} code={code} open={shareOpen} onOpenChange={setShareOpen} />
     </div>

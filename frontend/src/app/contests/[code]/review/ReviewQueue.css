@@ -1168,14 +1168,4 @@ button { cursor: pointer; }
   .rq-queue-btn { height: 40px; }
   .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-height: 48px; }
 }
-.rq-site-switches { display: flex; align-items: center; gap: 2px; }
-@media (max-width: 768px) {
-  .rq-site-switches > * { height: 40px; min-width: 40px; justify-content: center; }
-}
-/* Phone: the language/theme switches share the tags row, so the title keeps the first. */
-@media (max-width: 768px) {
-  .rq-header-tools { display: contents; }
-  .rq-tags { flex: 1 1 calc(100% - 140px); order: 10; }
-  .rq-tags:empty { display: flex; }
-  .rq-site-switches { order: 11; margin-inline-start: auto; }
-}
+.rq-tag.rq-tag-view-as { color: var(--info); border-color: color-mix(in oklab, var(--info) 40%, transparent); background: color-mix(in oklab, var(--info) 10%, transparent); font-weight: 600; }

@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Pin,
   PinOff,
+  Eye,
   MoreHorizontal,
   Keyboard,
   Code2,
@@ -48,8 +49,14 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
@@ -2586,6 +2593,16 @@ export default function ReviewQueueClient({
                             <span>{v}</span>
                           </span>
                         ))}
+                        {isOwner && (ownerViewMode === "owner" || (selectedJudge && selectedJudge !== myUsername)) && (
+                          <span className="rq-tag rq-tag-view-as inline-flex items-center gap-1">
+                            <Eye className="h-3 w-3 shrink-0" aria-hidden />
+                            <span>
+                              {ownerViewMode === "owner"
+                                ? t("feather-review-viewing-as", t("feather-review-view-owner"))
+                                : t("feather-review-viewing-as", selectedJudge)}
+                            </span>
+                          </span>
+                        )}
                         {hasRules && ruleViolations.length === 0 && (
                           <span className="rq-tag rq-tag-rules-met inline-flex items-center gap-1">
                             <Check className="h-3 w-3 shrink-0" aria-hidden />
@@ -2649,11 +2666,6 @@ export default function ReviewQueueClient({
                     </div>
 
                     <div className="rq-header-tools">
-                      {/* The site's own switches, as in the navbar (hidden on this route). */}
-                      <div className="rq-site-switches">
-                        <LanguageSwitcher />
-                        <ThemeToggle />
-                      </div>
                       <a
                         href={articleUrl(currentArticle.title)}
                         target="_blank"
@@ -2691,6 +2703,45 @@ export default function ReviewQueueClient({
                             {t("feather-review-shortcuts-title")}
                             <DropdownMenuShortcut>/</DropdownMenuShortcut>
                           </DropdownMenuItem>
+                          {/* Owners review as any jury, or see every article (owner view). */}
+                          {isOwner && (
+                            <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                <Eye />
+                                {t("feather-review-view-as")}
+                                <span className="ms-auto max-w-28 truncate text-xs text-muted-foreground">
+                                  {ownerViewMode === "owner" ? t("feather-review-view-owner") : selectedJudge || myUsername}
+                                </span>
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuSubContent className="max-h-80 w-56">
+                                <DropdownMenuRadioGroup
+                                  value={ownerViewMode === "owner" ? "\u0000owner" : selectedJudge || myUsername}
+                                  onValueChange={(v: string) => {
+                                    if (v === "\u0000owner") {
+                                      setOwnerViewMode("owner");
+                                    } else {
+                                      setOwnerViewMode("judge");
+                                      setSelectedJudge(v);
+                                    }
+                                  }}
+                                >
+                                  <DropdownMenuRadioItem closeOnClick value={"\u0000owner"}>{t("feather-review-view-owner")}</DropdownMenuRadioItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                                    {t("feather-review-select-judge")}
+                                  </DropdownMenuLabel>
+                                  {juryList.map((j) => (
+                                    <DropdownMenuRadioItem closeOnClick key={j} value={j}>
+                                      {j}
+                                    </DropdownMenuRadioItem>
+                                  ))}
+                                </DropdownMenuRadioGroup>
+                              </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                          )}
+                          <DropdownMenuSeparator />
+                          <LanguageSwitcher submenu />
+                          <ThemeToggle submenu />
                           {isOwner && (
                             <>
                               <DropdownMenuSeparator />

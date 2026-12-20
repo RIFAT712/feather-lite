@@ -11,6 +11,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuGroup,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
 import { Sun, Moon, Laptop, Check } from "lucide-react";
 
@@ -28,7 +31,8 @@ const PALETTE_KEY = "feather_palette";
 
 const itemClass = "flex items-center justify-between gap-2 py-1.5 px-2 cursor-pointer text-sm rounded-md";
 
-export default function ThemeToggle() {
+// submenu: render as a submenu of another menu (the review console's ⋯ menu).
+export default function ThemeToggle({ submenu = false }: { submenu?: boolean }) {
   const { theme, setTheme, resolvedTheme } = useTheme();
   const { t, isRtl } = useI18n();
   const [mounted, setMounted] = useState(false);
@@ -49,7 +53,7 @@ export default function ThemeToggle() {
   const triggerClass =
     "inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-muted transition-colors select-none outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer text-foreground";
 
-  if (!mounted) {
+  if (!mounted && !submenu) {
     return (
       <div className={triggerClass} aria-hidden="true">
         <Sun className="h-4 w-4" />
@@ -58,14 +62,8 @@ export default function ThemeToggle() {
   }
 
   const TriggerIcon = resolvedTheme === "dark" ? Moon : Sun;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={triggerClass} title={t("feather-appearance")} aria-label={t("feather-appearance")}>
-        <TriggerIcon className="h-4 w-4" aria-hidden="true" />
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align={isRtl ? "start" : "end"} className="w-56 p-1">
+  const items = (
+    <>
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs font-medium text-muted-foreground px-2 py-1">
             {t("feather-theme-label")}
@@ -95,6 +93,29 @@ export default function ThemeToggle() {
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
+    </>
+  );
+
+  if (submenu) {
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <TriggerIcon className="h-4 w-4" aria-hidden="true" />
+          {t("feather-appearance")}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="w-56 p-1">{items}</DropdownMenuSubContent>
+      </DropdownMenuSub>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={triggerClass} title={t("feather-appearance")} aria-label={t("feather-appearance")}>
+        <TriggerIcon className="h-4 w-4" aria-hidden="true" />
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align={isRtl ? "start" : "end"} className="w-56 p-1">
+        {items}
       </DropdownMenuContent>
     </DropdownMenu>
   );

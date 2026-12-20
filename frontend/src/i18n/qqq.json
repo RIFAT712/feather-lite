@@ -669,6 +669,7 @@
     "feather-review-tab-all": "Tab label for all articles in the queue drawer.",
     "feather-review-tab-other-judges": "Tab label for articles reviewed by other jury members in multi-judge contests.",
     "feather-review-view-as": "Label for the organizer view-as mode toggle.",
+    "feather-review-viewing-as": "Tag in the review console header, shown to platform owners when they view the queue as another jury member or in owner view. $1 is a jury member's username, or the word for owner view (feather-review-view-owner).",
     "feather-review-view-judge": "Option label to view queue as an individual judge.",
     "feather-review-view-owner": "Option label to view queue across the entire contest as owner.",
     "feather-review-select-judge": "Aria label and placeholder for selecting a specific jury member.",

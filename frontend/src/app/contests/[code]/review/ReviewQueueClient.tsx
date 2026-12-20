@@ -52,6 +52,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 import { useI18n } from "@/i18n/I18nContext";
 import "./ReviewQueue.css";
 import {
@@ -2647,6 +2649,11 @@ export default function ReviewQueueClient({
                     </div>
 
                     <div className="rq-header-tools">
+                      {/* The site's own switches, as in the navbar (hidden on this route). */}
+                      <div className="rq-site-switches">
+                        <LanguageSwitcher />
+                        <ThemeToggle />
+                      </div>
                       <a
                         href={articleUrl(currentArticle.title)}
                         target="_blank"

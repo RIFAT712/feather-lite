@@ -86,7 +86,7 @@ button { cursor: pointer; }
   /* No gap: the 5px splitter between the panel and the review area is the
      separator, and an 8px gap either side of it made that 21px. */
   gap: 0;
-  padding: 8px;
+  padding: 12px;
   height: 100%;
   min-height: 0;
 }
@@ -94,7 +94,7 @@ button { cursor: pointer; }
 .rq-panel {
   background: var(--rq-surface);
   border: 1px solid var(--rq-border);
-  border-radius: 8px;
+  border-radius: calc(var(--radius) * 1.5);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -192,7 +192,7 @@ button { cursor: pointer; }
 .rq-panel-titlebar .rq-panel-title {
   margin: 0;
   flex: 1;
-  font-size: 0.88rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--rq-text);
   letter-spacing: -0.01em;
@@ -232,15 +232,14 @@ button { cursor: pointer; }
 }
 
 .rq-panel-header {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--rq-border);
+  padding: 14px 16px 0;
   background: var(--rq-surface);
 }
 .rq-panel-title { margin: 0; font-size: .95rem; font-weight: 600; color: var(--rq-text); }
 .rq-owner-switcher { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; background: none; }
 .rq-owner-switcher-label { color: var(--rq-text-muted); font-size: .75rem; font-weight: 600; }
 .rq-owner-mode-buttons { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--rq-bg); border: 1px solid var(--rq-border-light); }
-.rq-owner-mode-buttons button { border: 0; border-radius: 4px; padding: 3px 9px; background: transparent; color: var(--rq-text-muted); font-size: .73rem; font-weight: 600; cursor: pointer; transition: all 120ms ease; }
+.rq-owner-mode-buttons button { border: 0; border-radius: 4px; padding: 3px 9px; background: transparent; color: var(--rq-text-muted); font-size: .75rem; font-weight: 600; cursor: pointer; transition: all 120ms ease; }
 .rq-owner-mode-buttons button:hover:not(.is-active) { color: var(--rq-text); }
 .rq-owner-mode-buttons button.is-active { background: var(--primary) !important; color: var(--primary-foreground) !important; }
 .rq-owner-judge-select { min-width: 90px; flex: 1; padding: 3px 7px; border: 1px solid var(--rq-border-light); border-radius: 6px; background: var(--rq-surface); color: var(--rq-text); font-size: .75rem; }
@@ -253,13 +252,13 @@ button { cursor: pointer; }
 /* `overflow: hidden` used to clip the list's own rounded corners. With the
    border and radius gone it only broke the decision headings: an ancestor
    clip between a sticky element and its scroll container stops the sticky. */
-.rq-list { list-style: none; padding: 0; margin: 0; background: var(--rq-surface-alt); border: 0; border-radius: 0; }
-.rq-list-loading { padding: 8px 12px 12px; color: var(--rq-text-muted); font-size: .72rem; text-align: center; }
+.rq-list { list-style: none; padding: 4px 0; margin: 0; background: var(--rq-surface); border: 0; border-radius: 0; }
+.rq-list-loading { padding: 8px 12px 12px; color: var(--rq-text-muted); font-size: .75rem; text-align: center; }
 .rq-list-item {
   position: relative;
-  border-radius: 6px;
-  margin: 1px 4px;
-  padding: 8px 10px;
+  border-radius: var(--radius);
+  margin: 1px 8px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -281,7 +280,7 @@ button { cursor: pointer; }
   background: var(--rq-surface-hover);
 }
 .rq-list-item.is-active {
-  background: var(--rq-surface-hover);
+  background: var(--accent);
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
@@ -314,7 +313,7 @@ button { cursor: pointer; }
   display: flex; align-items: center; gap: 6px;
   width: 100%; padding: 4px 12px;
   border: 0; background: none;
-  color: var(--rq-text-muted); font: inherit; font-size: .7rem; font-weight: 700;
+  color: var(--rq-text-muted); font: inherit; font-size: .75rem; font-weight: 700;
   text-align: left; cursor: pointer;
 }
 .rq-decision-toggle:hover { background: var(--rq-surface-hover); }
@@ -329,8 +328,8 @@ button { cursor: pointer; }
 
 .rq-cb-wrapper { display: flex; align-items: center; }
 .rq-cb {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   accent-color: var(--primary);
   cursor: pointer;
   border-radius: 4px;
@@ -340,20 +339,14 @@ button { cursor: pointer; }
 /* 1.5, not 1.2: Bengali and Devanagari stack vowel signs above and below the
    baseline and the tighter figure clipped them. The entry title is the only
    content in this panel -- everything else is chrome -- so it gets the room. */
-.rq-item-title { flex: 1; min-width: 0; font-size: 0.88rem; line-height: 1.5; font-weight: 500; color: var(--rq-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rq-item-title { flex: 1; min-width: 0; font-size: 0.9375rem; line-height: 1.5; font-weight: 500; color: var(--rq-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rq-list-item.is-active .rq-item-title { color: var(--rq-text); font-weight: 600; }
 .rq-item-meta {
   flex-shrink: 0;
   white-space: nowrap;
-  font-size: 0.68rem;
+  font-size: .75rem;
   line-height: 1.4;
   color: var(--rq-text-muted);
-  background: var(--rq-surface-alt);
-  border: 1px solid var(--rq-border);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-family: var(--font-mono, monospace);
-  font-weight: 500;
 }
 /* Keyboard focus, which is not the open article: an outline rather than a
    background, so it reads on top of the selected and decision tints. */
@@ -436,7 +429,7 @@ button { cursor: pointer; }
   min-height: 0;
 }
 .rq-article-header {
-  display: flex; flex-wrap: wrap; align-items: center; padding: 6px 16px;
+  display: flex; flex-wrap: wrap; align-items: center; padding: 16px 20px;
   background: var(--rq-surface); border-bottom: 1px solid var(--rq-border); gap: 8px 12px;
 }
 .rq-hamburger-btn {
@@ -457,10 +450,10 @@ button { cursor: pointer; }
 .rq-back-btn:active { transform: scale(0.95); }
 .rq-mobile-only { display: none; }
 
-.rq-article-meta-area { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; gap: 6px 10px; }
+.rq-article-meta-area { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; gap: 8px 12px; }
 .rq-article-title-link {
   flex: 0 1 auto; min-width: 0; max-width: 100%;
-  font-size: 1rem; font-weight: 700; color: var(--rq-text); text-decoration: none;
+  font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.4; color: var(--rq-text); text-decoration: none;
   font-family: var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: color 160ms var(--ease-out);
 }
@@ -469,7 +462,7 @@ button { cursor: pointer; }
 /* margin-right: auto keeps the tags with the title they describe; without it
    the title grew to fill the strip and stranded them beside the buttons. */
 .rq-tags { display: flex; flex-wrap: wrap; flex-shrink: 1; min-width: 0; gap: 6px; align-items: center; margin-right: auto; }
-.rq-tag { font-size: 0.7rem; font-weight: 500; color: var(--rq-text-muted); background: var(--rq-surface-alt); padding: 2px 8px; border-radius: 5px; white-space: nowrap; }
+.rq-tag { font-size: .75rem; font-weight: 500; line-height: 1.4; color: var(--rq-text-muted); background: var(--rq-surface-alt); border: 1px solid var(--rq-border); padding: 3px 8px; border-radius: calc(var(--radius) * 0.8); white-space: nowrap; }
 .rq-tag-locked { background: color-mix(in oklab, var(--warning) 14%, transparent); color: var(--warning); display: flex; align-items: center; gap: 4px; }
 .rq-tag-verdict { font-weight: 600; }
 .rq-tag-accepted { background: color-mix(in oklab, var(--success) 12%, transparent); color: var(--success); border: 1px solid color-mix(in oklab, var(--success) 30%, transparent); }
@@ -505,26 +498,26 @@ button { cursor: pointer; }
 }
 
 .rq-btn-secondary {
-  display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 500;
   color: var(--rq-text); background: var(--rq-surface); border: 1px solid var(--rq-border);
-  padding: 8px 14px; border-radius: 8px; text-decoration: none;
+  padding: 8px 14px; border-radius: var(--radius); text-decoration: none; box-shadow: var(--elev-0);
   transition: transform 160ms var(--ease-out), background 160ms var(--ease-out);
 }
 .rq-btn-secondary:active { transform: scale(0.97); }
 .rq-btn-secondary:hover { background: var(--rq-surface-hover); }
-.rq-wiki-link-btn { color: var(--rq-accent); border-color: var(--rq-border); background: var(--rq-accent-bg); }
+.rq-wiki-link-btn { color: var(--rq-text); }
 .rq-wiki-link-btn:hover { background: var(--rq-surface-hover); }
 
-.rq-header-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.rq-header-tools .rq-btn-secondary { padding: 4px 10px; font-size: .78rem; gap: 6px; }
+.rq-header-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.rq-header-tools .rq-btn-secondary { height: 36px; padding: 0 12px; font-size: .875rem; gap: 6px; }
 .rq-header-tools .rq-icon-btn { width: 28px; height: 28px; }
 
 /* Wikitext switch: pairs the label with a track/knob so its state reads at a
    glance next to the article title. */
 .rq-wikitext-switch {
-  display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px;
-  border: 1px solid var(--rq-border); border-radius: 8px; background: var(--rq-surface);
-  color: var(--rq-text-muted); font-size: .78rem; font-weight: 650; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  border: 1px solid var(--rq-border); border-radius: var(--radius); background: var(--rq-surface); box-shadow: var(--elev-0);
+  color: var(--rq-text); font-size: .875rem; font-weight: 500; white-space: nowrap;
   transition: background 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 .rq-wikitext-switch:hover { background: var(--rq-surface-hover); }
@@ -547,7 +540,7 @@ button { cursor: pointer; }
 }
 .rq-pane-tabs button {
   flex: 1; min-height: 32px; border: 1px solid var(--rq-border-light); border-radius: 7px;
-  background: var(--rq-surface); color: var(--rq-text-muted); font-size: .74rem; font-weight: 650;
+  background: var(--rq-surface); color: var(--rq-text-muted); font-size: .75rem; font-weight: 650;
 }
 .rq-pane-tabs button.is-active { background: var(--rq-accent); border-color: var(--rq-accent); color: var(--rq-surface); }
 
@@ -563,13 +556,13 @@ button { cursor: pointer; }
   flex-shrink: 0;
 }
 .rq-wikitext-heading {
-  font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+  font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
   color: var(--rq-text-muted);
 }
 .rq-wikitext-copy {
   display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 8px;
   border: 1px solid var(--rq-border-light); border-radius: 6px; background: var(--rq-surface);
-  color: var(--rq-text); font-size: .7rem; font-weight: 600;
+  color: var(--rq-text); font-size: .75rem; font-weight: 600;
   transition: background 160ms var(--ease-out);
 }
 .rq-wikitext-copy:hover:not(:disabled) { background: var(--rq-surface-hover); }
@@ -591,10 +584,10 @@ button { cursor: pointer; }
   border-top: 1px solid var(--rq-border);
 }
 .rq-decision-body {
-  padding: 8px 16px;
+  padding: 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .rq-decision-form {
   display: flex;
@@ -622,12 +615,13 @@ button { cursor: pointer; }
 
 .rq-input {
   width: 100%;
-  background: var(--rq-surface-alt);
-  border: 1px solid var(--rq-border);
-  border-radius: 8px;
+  background: var(--background);
+  border: 1px solid var(--input);
+  box-shadow: var(--inset);
+  border-radius: var(--radius);
   padding: 8px 14px;
   color: var(--rq-text);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
   resize: none;
   height: 40px; /* Fixed height for 1-2 lines */
@@ -638,9 +632,8 @@ button { cursor: pointer; }
 }
 .rq-input:focus {
   outline: none;
-  border-color: var(--rq-accent);
-  background: var(--rq-surface);
-  box-shadow: inset 0 0 0 1px var(--rq-accent);
+  border-color: var(--ring);
+  box-shadow: var(--inset), 0 0 0 3px color-mix(in oklab, var(--ring) 35%, transparent);
 }
 /* Must follow `.rq-input`, whose 40px height and 8px/16px padding it
    overrides -- the bulk box shares that class for the theme rules only.
@@ -679,10 +672,10 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 16px;
   height: 40px;
-  border-radius: 8px;
-  font-size: 0.85rem;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
   font-weight: 600;
   border: none;
   transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
@@ -731,7 +724,7 @@ button { cursor: pointer; }
   padding: 2px 5px;
   border-radius: 4px;
   font-family: var(--font-mono, monospace);
-  font-size: 10px;
+  font-size: .75rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -797,8 +790,8 @@ button { cursor: pointer; }
 .rq-nav-btn:active { transform: scale(0.95); }
 .rq-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .rq-nav-icon { font-size: 1.4rem; }
-.rq-nav-label { font-size: 0.72rem; font-weight: 600; }
-.rq-nav-badge { position: absolute; top: 6px; right: 25%; background: var(--rq-accent); color: var(--rq-surface); font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; }
+.rq-nav-label { font-size: .75rem; font-weight: 600; }
+.rq-nav-badge { position: absolute; top: 6px; right: 25%; background: var(--rq-accent); color: var(--rq-surface); font-size: .75rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; }
 
 /* --- RESPONSIVE LAYOUT --- */
 @media (max-width: 1024px) {
@@ -831,7 +824,7 @@ button { cursor: pointer; }
   .rq-preview-container.is-split .rq-wikitext-pane { flex: 1; border-left: none; border-top: none; }
   .rq-preview-container.is-split.is-showing-visual .rq-wikitext-pane { display: none; }
   .rq-preview-container.is-split.is-showing-wikitext .rq-visual-pane { display: none; }
-  .rq-wikitext-switch { height: 30px; gap: 6px; padding: 0 8px; font-size: .68rem; }
+  .rq-wikitext-switch { height: 30px; gap: 6px; padding: 0 8px; font-size: .75rem; }
   .rq-switch-track { width: 26px; height: 14px; }
   .rq-switch-knob { width: 10px; height: 10px; }
   .rq-wikitext-switch.is-on .rq-switch-knob { transform: translateX(12px); }
@@ -839,7 +832,7 @@ button { cursor: pointer; }
   .rq-panel-header { padding: 7px 10px; }
   .rq-panel-title { margin-bottom: 6px; font-size: .92rem; }
   .rq-owner-switcher { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; }
-  .rq-tabs button { padding: 5px 6px; font-size: .7rem; }
+  .rq-tabs button { padding: 5px 6px; font-size: .75rem; }
   .rq-owner-switcher-label { align-self: center; }
   .rq-owner-mode-buttons { justify-self: end; }
   .rq-owner-judge-select { grid-column: 1 / -1; width: 100%; min-height: 28px; }
@@ -847,14 +840,14 @@ button { cursor: pointer; }
   /* Mobile shrinks the type but keeps the leading: on a phone the queue IS
      the screen, and clipped vowel signs are worse here than anywhere. */
   .rq-item-title { font-size: .84rem; line-height: 1.5; }
-  .rq-item-meta { font-size: .66rem; line-height: 1.5; }
-  .rq-list-loading { padding: 7px 9px 9px; font-size: .68rem; }
-  .rq-article-header { min-height: 42px; padding: 5px 9px; gap: 7px; }
-  .rq-article-title-link { font-size: .92rem; }
+  .rq-item-meta { font-size: .75rem; line-height: 1.5; }
+  .rq-list-loading { padding: 7px 9px 9px; font-size: .75rem; }
+  .rq-article-header { min-height: 42px; padding: 10px 12px; gap: 8px; }
+  .rq-article-title-link { font-size: 1.125rem; }
   .rq-tags { gap: 4px; }
-  .rq-tag { padding: 3px 6px; font-size: .62rem; }
+  .rq-tag { padding: 3px 6px; font-size: .75rem; }
   .rq-decision-panel { position: fixed; bottom: 60px; left: 0; right: 0; border-radius: 10px 10px 0 0; border: 1px solid var(--rq-border); border-bottom: none; box-shadow: var(--elev-3); z-index: 40; padding-bottom: env(safe-area-inset-bottom); }
-  .rq-decision-body { padding: 7px 9px; gap: 5px; }
+  .rq-decision-body { padding: 10px 12px; gap: 8px; }
   .rq-decision-form { gap: 5px; }
   .rq-input, .rq-bulk-comment-input { height: 36px; min-height: 36px; padding: 6px 9px; font-size: .78rem; }
   .rq-actions-wrapper, .rq-primary-actions, .rq-secondary-actions { gap: 5px; }
@@ -868,12 +861,12 @@ button { cursor: pointer; }
   .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-width: 0; min-height: 44px; flex-direction: row; justify-content: center; gap: 6px; padding: 4px 6px; font-size: .75rem; }
   .rq-actions-wrapper .rq-btn .cdx-icon, .rq-actions-wrapper .rq-btn-ghost .cdx-icon { font-size: .95rem; flex-shrink: 0; }
   .rq-actions-wrapper .rq-btn span, .rq-actions-wrapper .rq-btn-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rq-error-msg { padding: 4px 7px; font-size: .7rem; }
+  .rq-error-msg { padding: 4px 7px; font-size: .75rem; }
   .rq-mobile-nav { display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 60px; z-index: 50; }
   .rq-bulk-bar { bottom: 60px; }
   .rq-nav-btn { gap: 2px; }
   .rq-nav-icon { font-size: 1.2rem; }
-  .rq-nav-label { font-size: .62rem; }
+  .rq-nav-label { font-size: .75rem; }
 }
 
 /* --- KEYBOARD SHORTCUTS, UNDO --------------------------------------------
@@ -892,7 +885,7 @@ button { cursor: pointer; }
   background: var(--rq-surface-alt);
   color: var(--rq-text-muted);
   font-family: var(--rq-font);
-  font-size: 0.66rem;
+  font-size: .75rem;
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
@@ -1066,7 +1059,7 @@ button { cursor: pointer; }
 .rq-help-note {
   margin: 0;
   padding: 4px 16px 14px;
-  font-size: 0.74rem;
+  font-size: .75rem;
   color: var(--rq-text-muted);
   opacity: 0.8;
 }
@@ -1083,7 +1076,7 @@ button { cursor: pointer; }
   cursor: pointer;
   width: 100%;
   font: inherit;
-  font-size: 0.68rem;
+  font-size: .75rem;
   font-weight: 700;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
@@ -1107,7 +1100,7 @@ button { cursor: pointer; }
 
 .rq-help-error {
   margin: 10px 0 0;
-  font-size: 0.72rem;
+  font-size: .75rem;
   color: var(--rq-danger);
 }
 
@@ -1130,7 +1123,7 @@ button { cursor: pointer; }
   background: transparent;
   color: var(--rq-text-muted);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: .75rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1143,8 +1136,8 @@ button { cursor: pointer; }
    .rq-btn-secondary's 8px 14px padding while zeroing the width collapsed it to
    roughly half the height of its neighbours. */
 .rq-help-btn {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   justify-content: center;
   font-size: 0.95rem;
@@ -1187,7 +1180,7 @@ button { cursor: pointer; }
 }
 .rq-progress-text {
   color: var(--rq-text-muted);
-  font-size: .7rem;
+  font-size: .75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1245,3 +1238,7 @@ button { cursor: pointer; }
   background: color-mix(in oklab, var(--destructive) 10%, transparent);
   font-weight: 600;
 }
+
+/* Icon-only header buttons (theme, help, delete) are square at the header's 36px. */
+.rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
+.rq-header-tools .rq-btn-remove { width: 36px; padding: 0; justify-content: center; }

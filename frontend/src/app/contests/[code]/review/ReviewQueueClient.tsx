@@ -2126,14 +2126,14 @@ export default function ReviewQueueClient({
               )}
 
               {/* Search box with start icon and clear button */}
-              <div className="relative w-full my-1.5">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              <div className="relative w-full my-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full h-8 pl-8 pr-7 text-xs rounded-md bg-muted/40 border border-border/80 text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
+                  className="w-full h-9 pl-9 pr-8 text-sm rounded-md bg-background inset-shadow-well border border-input text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring transition-all"
                   aria-label={searchPlaceholder}
                 />
                 {searchQuery && (
@@ -2149,7 +2149,7 @@ export default function ReviewQueueClient({
               </div>
 
               {/* Tabs */}
-              <div className="flex items-center p-0.5 rounded-lg bg-muted/60 border border-border/40 text-xs font-medium" role="tablist" aria-label={t("feather-review-queue-title")}>
+              <div className="flex items-center border-b border-border -mx-4 px-4 text-sm" role="tablist" aria-label={t("feather-review-queue-title")}>
                 {listTabs.map((tab) => {
                   const isActive = activeTab.id === tab.id;
                   const isReReviewTab = tab.id === "rereview";
@@ -2159,10 +2159,10 @@ export default function ReviewQueueClient({
                       type="button"
                       role="tab"
                       aria-selected={isActive ? "true" : "false"}
-                      className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs transition-all ${
+                      className={`flex-1 flex items-center justify-center gap-2 -mb-px py-2.5 px-2 border-b-2 transition-colors ${
                         isActive
-                          ? "bg-background text-foreground shadow-xs font-semibold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/40 font-medium"
+                          ? "border-foreground text-foreground font-semibold"
+                          : "border-transparent text-muted-foreground hover:text-foreground font-medium"
                       }`}
                       onClick={() => setListTab(tab.id as any)}
                     >
@@ -2176,11 +2176,7 @@ export default function ReviewQueueClient({
                         </span>
                       )}
                       <span
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums leading-none ${
-                          isActive
-                            ? "bg-primary/10 text-primary font-bold dark:bg-primary/20"
-                            : "bg-muted/80 text-muted-foreground"
-                        }`}
+                        className={`text-xs tabular-nums ${isActive ? "text-foreground" : "text-muted-foreground"}`}
                       >
                         {n(tab.count)}
                       </span>
@@ -2195,7 +2191,7 @@ export default function ReviewQueueClient({
                   <button
                     type="button"
                     onClick={() => setOnlyPendingReReview(!onlyPendingReReview)}
-                    className={`w-full py-1 px-2.5 rounded-md text-[11px] flex items-center justify-between gap-1.5 font-medium transition-all cursor-pointer ${
+                    className={`w-full py-1 px-2.5 rounded-md text-xs flex items-center justify-between gap-1.5 font-medium transition-all cursor-pointer ${
                       onlyPendingReReview
                         ? "bg-warning/15 text-warning border border-warning/40 font-bold"
                         : "bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-border/40"

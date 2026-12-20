@@ -168,6 +168,7 @@
   }
 }
 .rq-scrim { position: absolute; inset: 0; z-index: 35; background: var(--scrim); }
+.rq-scrim.is-hidden { opacity: 0; pointer-events: none; }
 
 /* One row: live dot, name, and the three icon actions. Replaces the old
    header-top plus the all-caps "Jury Workspace" eyebrow and Live pill, which
@@ -1203,6 +1204,8 @@
   @starting-style {
     .rq-queue-panel.is-overlay { translate: -12px 0; opacity: 0; }
   }
+  /* Closing mirrors opening: slide and fade out, then display:none. */
+  .rq-queue-panel.is-overlay.is-collapsed { translate: -12px 0; opacity: 0; }
   .rq-scrim { transition: opacity 200ms var(--ease-out); }
   @starting-style { .rq-scrim { opacity: 0; } }
 }

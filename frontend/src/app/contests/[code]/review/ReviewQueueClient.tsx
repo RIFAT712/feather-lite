@@ -2450,8 +2450,12 @@ export default function ReviewQueueClient({
           </aside>
 
           {/* Scrim behind the overlay queue: a click on the article closes it */}
-          {!queuePinned && !sidebarCollapsed && (
-            <div className="rq-scrim rq-desktop-only" aria-hidden onClick={() => setSidebarCollapsed(true)} />
+          {!queuePinned && (
+            <div
+              className={`rq-scrim rq-desktop-only ${sidebarCollapsed ? "is-hidden" : ""}`}
+              aria-hidden
+              onClick={() => setSidebarCollapsed(true)}
+            />
           )}
 
           {/* Resize handle (pinned rail only) */}

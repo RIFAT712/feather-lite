@@ -371,7 +371,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
           </p>
         ) : (
           <div className="relative mt-4 overflow-x-auto rounded-xl bg-card ring-1 ring-border/70 shadow-sm">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[820px] text-sm">
               <thead className="bg-muted/40">
                 <tr className="border-b border-border/70">
                   <th className={`${th} text-start`}>{t("feather-profile-th-article")}</th>
@@ -397,7 +397,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                   const s = submissions[i];
                   return (
                     <>
-                      <td className={`${td} min-w-[16rem]`}>
+                      <td className={`${td} min-w-[12rem]`}>
                         <a
                           href={`${wiki}/wiki/${encodeURIComponent(s.title)}`}
                           target="_blank"
@@ -492,7 +492,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                     const r = reviews[i];
                     return (
                       <>
-                        <td className={`${td} min-w-[16rem]`}>
+                        <td className={`${td} min-w-[12rem]`}>
                           <a
                             href={`${wiki}/wiki/${encodeURIComponent(r.article_title)}`}
                             target="_blank"

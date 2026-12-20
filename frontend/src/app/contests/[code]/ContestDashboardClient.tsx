@@ -2815,46 +2815,6 @@ export default function ContestDashboardClient({
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-6">
-              {/* Jury Hub Quick-Access Banner (Only for assigned juries & organizers) */}
-              {!contest.is_umbrella && isJuryOrOrganizer && (
-                <div className="mb-6 p-4 rounded-xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-                  <div>
-                    <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-primary" />
-                      <span>{t("feather-contest-jury-hub-card-title")}</span>
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-0.5 max-w-xl">
-                      {t("feather-contest-jury-hub-card-desc")}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                    <Link
-                      href={`/contests/${code}/review`}
-                      className={buttonVariants({
-                        variant: "default",
-                        size: "sm",
-                        className: "flex-1 sm:flex-none text-xs gap-1.5 cursor-pointer font-medium shadow-xs",
-                      })}
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      <span>{t("feather-contest-action-review")}</span>
-                    </Link>
-                    <Link
-                      href={`/contests/${code}?tab=jury`}
-                      scroll={false}
-                      className={buttonVariants({
-                        variant: "outline",
-                        size: "sm",
-                        className: "flex-1 sm:flex-none text-xs gap-1.5 cursor-pointer font-medium shadow-2xs",
-                      })}
-                    >
-                      <BarChart3 className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{t("feather-contest-action-jury-stats")}</span>
-                    </Link>
-                  </div>
-                </div>
-              )}
-
               {/* Rich Jury Activity Tally Table */}
               {!contest.is_umbrella && juryTallyRows.length > 0 && (
                 <div className="mb-6 space-y-3">
@@ -2865,7 +2825,7 @@ export default function ContestDashboardClient({
                         <span>{t("feather-contest-jury-tally-title")}</span>
                       </h4>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Transparency report of articles evaluated by each jury member
+                        {t("feather-contest-jury-tally-desc")}
                       </p>
                     </div>
 
@@ -3008,7 +2968,7 @@ export default function ContestDashboardClient({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors p-1 shrink-0"
-                          title="View user page on wiki"
+                          title={t("feather-profile-view-wiki")}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -3018,7 +2978,7 @@ export default function ContestDashboardClient({
                 </div>
               )}
 
-              {contest.juries && contest.juries.length > 0 ? (
+              {!contest.is_umbrella && juryTallyRows.length > 0 ? null : contest.juries && contest.juries.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                   {contest.juries.map((juryName) => (
                     <div
@@ -3052,7 +3012,7 @@ export default function ContestDashboardClient({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors p-1"
-                        title="View user page on wiki"
+                        title={t("feather-profile-view-wiki")}
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>

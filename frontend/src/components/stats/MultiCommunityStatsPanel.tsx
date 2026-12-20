@@ -6,6 +6,7 @@ import { Contest } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo } from "@/lib/wikis";
 import { Card } from "@/components/ui/card";
+import { StatusBadge, contestPhase } from "@/components/feather/ui";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 /* A campaign's statistics open with one table of its community editions. The
@@ -33,7 +34,7 @@ export default function MultiCommunityStatsPanel({ contest }: { contest: Contest
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent bg-muted/40">
-                <TableHead className="text-xs">{t("feather-campaign-tab-communities")}</TableHead>
+                <TableHead className="text-xs">{t("feather-admin-col-title")}</TableHead>
                 <TableHead className="text-xs text-right">{t("feather-stats-participants")}</TableHead>
                 <TableHead className="text-xs text-right">{t("feather-stats-col-submitted")}</TableHead>
                 <TableHead className="text-xs text-right">{t("feather-stats-col-accepted")}</TableHead>
@@ -46,7 +47,6 @@ export default function MultiCommunityStatsPanel({ contest }: { contest: Contest
                 const meta = getProjectMeta(sub.wiki_dbname);
                 const wiki = info?.nativeName || info?.englishName || (locale === "bn" ? meta.nativeName : meta.name);
                 const submitted = sub.total_articles || 0;
-                const ended = sub.status === "ended";
                 return (
                   <TableRow key={sub.id}>
                     <TableCell className="min-w-[180px]">
@@ -66,10 +66,7 @@ export default function MultiCommunityStatsPanel({ contest }: { contest: Contest
                     </TableCell>
                     <TableCell className="text-sm text-right tabular-nums">{n(sub.accepted_articles || 0)}</TableCell>
                     <TableCell className="text-xs text-right whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                        <span className={`size-1.5 rounded-full ${ended ? "bg-muted-foreground/50" : "bg-success"}`} />
-                        {ended ? t("feather-contest-status-ended") : t("feather-contest-status-active")}
-                      </span>
+                      <StatusBadge phase={contestPhase(sub)} />
                     </TableCell>
                   </TableRow>
                 );

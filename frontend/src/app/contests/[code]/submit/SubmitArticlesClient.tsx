@@ -143,7 +143,7 @@ export default function SubmitArticlesClient({
 }: SubmitArticlesClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
 
   // 1. Contest & User Data
   const { data: me, isLoading: isLoadingMe } = useQuery({
@@ -858,8 +858,8 @@ export default function SubmitArticlesClient({
                   {contest?.start_date && contest?.end_date
                     ? t(
                         "feather-submit-card-desc",
-                        new Date(contest.start_date).toLocaleDateString(),
-                        new Date(contest.end_date).toLocaleDateString()
+                        formatDate(contest.start_date, { dateStyle: "medium" }),
+                        formatDate(contest.end_date, { dateStyle: "medium" })
                       )
                     : null}
                 </CardDescription>
@@ -1004,7 +1004,7 @@ export default function SubmitArticlesClient({
 
                           {article.created_at && (
                             <span className="text-[11px] tabular-nums text-muted-foreground bg-muted/40 px-2 py-0.5 rounded shrink-0">
-                              {new Date(article.created_at).toLocaleDateString()}
+                              {formatDate(article.created_at, { dateStyle: "medium" })}
                             </span>
                           )}
                         </label>

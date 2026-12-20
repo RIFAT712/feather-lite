@@ -179,6 +179,15 @@
   --sidebar: oklch(0.22 calc(var(--nc) * 1.4) var(--h));
 }
 
+/* The logo (components/feather/BrandMark.tsx, app/icon.svg): Wikimedia red, green and blue,
+   a navy shaft that turns light in dark mode. Same in every colour theme. */
+.brand-red { fill: #900; }
+.brand-green { fill: #396; }
+.brand-blue { fill: #069; }
+.brand-dot { fill: #fff; }
+.brand-shaft { fill: #132439; }
+.dark .brand-shaft { fill: #d5dde8; }
+
 /* Theme picker dot: an element with data-theme="x" previews that theme's accent. */
 .theme-swatch { background: oklch(var(--pl) var(--pc) var(--ph)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent); }
 .dark .theme-swatch { background: oklch(var(--pld) var(--pc) var(--ph)); }

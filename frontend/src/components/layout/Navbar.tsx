@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Feather, LogOut, Loader2, Plus, Menu, X, Search, ChevronDown, User, Trophy, ShieldCheck } from "lucide-react";
+import { BrandMark } from "@/components/feather/BrandMark";
+import { LogOut, Loader2, Plus, Menu, X, Search, ChevronDown, User, Trophy, ShieldCheck } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -146,9 +147,7 @@ export default function Navbar({ initialMe }: { initialMe?: UserSession | null }
       </a>
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2 text-foreground hover:text-primary transition-colors">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs inset-shadow-highlight">
-            <Feather className="size-4" aria-hidden="true" />
-          </span>
+          <BrandMark className="size-7 shrink-0" />
           <span className="font-heading text-lg font-semibold tracking-tight">{t("feather-title")}</span>
         </Link>
 

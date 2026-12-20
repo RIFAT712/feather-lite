@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { fetchMe, AUTH_BASE } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
-import { Feather, Shield, ArrowLeft, Loader2 } from "lucide-react";
+import { BrandMark } from "@/components/feather/BrandMark";
+import { Shield, ArrowLeft, Loader2 } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import ThemeToggle from "@/components/layout/ThemeToggle";
@@ -64,9 +65,9 @@ export default function LoginClient({ returnTo }: LoginClientProps) {
           <div className="flex justify-center mb-6">
             <Link
               href="/"
-              className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex h-12 w-12 items-center justify-center hover:opacity-90 transition-opacity cursor-pointer"
             >
-              <Feather className="h-6 w-6" />
+              <BrandMark className="size-12" />
             </Link>
           </div>
 

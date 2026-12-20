@@ -188,6 +188,9 @@
 .brand-shaft { fill: #132439; }
 .dark .brand-shaft { fill: #d5dde8; }
 
+/* Contest tab switches cross-fade (startViewTransition in ContestDashboardClient). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+
 /* Theme picker dot: an element with data-theme="x" previews that theme's accent. */
 .theme-swatch { background: oklch(var(--pl) var(--pc) var(--ph)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent); }
 .dark .theme-swatch { background: oklch(var(--pld) var(--pc) var(--ph)); }

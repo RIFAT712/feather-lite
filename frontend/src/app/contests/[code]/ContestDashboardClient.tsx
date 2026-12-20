@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { use, useState, useMemo, useEffect, useCallback, useRef, Fragment } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -786,7 +787,13 @@ export default function ContestDashboardClient({
   const changeTab = useCallback((tab: ContestTab) => {
     if (settingsDirty.current && tab !== "settings" && !window.confirm(t("feather-contest-settings-unsaved-confirm"))) return;
     settingsDirty.current = false;
-    setActiveTab(tab);
+    // Cross-fade the panels where the browser can (View Transitions); otherwise switch at once.
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      doc.startViewTransition(() => flushSync(() => setActiveTab(tab)));
+    } else {
+      setActiveTab(tab);
+    }
     const q = new URLSearchParams(window.location.search);
     q.set("tab", tab);
     window.history.replaceState(null, "", `?${q.toString()}`);

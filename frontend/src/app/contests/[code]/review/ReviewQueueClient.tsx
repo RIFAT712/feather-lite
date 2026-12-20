@@ -39,7 +39,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/i18n/I18nContext";
-import "@wikimedia/codex/dist/codex.style.css";
 import "./ReviewQueue.css";
 import {
   cdxIconArticle,
@@ -554,7 +553,7 @@ export default function ReviewQueueClient({
         );
         const data = await res.json();
         const body =
-          data.parse?.text?.["*"] ?? `<p style="color:#94a3b8">${t("feather-review-wikitext-empty")}</p>`;
+          data.parse?.text?.["*"] ?? `<p style="color:#94a3b8">${t("feather-review-wikitext-empty")}</p>`; // color-ok: styles inside the sandboxed preview iframe, which cannot read the page tokens
         if (requestId !== previewRequestIdRef.current) return;
         const wikitext = data.parse?.wikitext?.["*"] ?? "";
         setWikitextSource(wikitext);
@@ -564,7 +563,7 @@ export default function ReviewQueueClient({
         if (requestId === previewRequestIdRef.current) {
           lastPreviewKeyRef.current = "";
           setPreviewSrcdoc(
-            `<!DOCTYPE html><html><body style="color:#20364d;background:#f5f8fb;padding:24px">${t("feather-review-preview-error")}</body></html>`
+            `<!DOCTYPE html><html><body style="color:#20364d;background:#f5f8fb;padding:24px">${t("feather-review-preview-error")}</body></html>` // color-ok: shown inside the preview iframe, which cannot read the page tokens
           );
         }
       } finally {
@@ -1928,7 +1927,7 @@ export default function ReviewQueueClient({
     // class: the base .rq-app tokens follow the site's own light/dark colors.
     // Defaulting to light flashed a light queue in dark mode on every load
     // and mismatched the server HTML.
-    <div className={`rq-app ${resolvedTheme ? (isDark ? "rq-theme-dark" : "rq-theme-light") : ""}`}>
+    <div className="rq-app">
       {!isLoading && userLoaded && !isAuthorized ? (
         <div className="rq-center-state rq-center-full">
           <div className="relative flex flex-col items-center justify-center p-8 sm:p-10 max-w-md w-full mx-4 rounded-2xl bg-card border border-destructive/30 shadow-2xl text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
@@ -2061,8 +2060,8 @@ export default function ReviewQueueClient({
                   <ArrowLeft className="h-4 w-4" />
                 </Link>
                 <span className="relative flex h-2 w-2 shrink-0" title="Live queue">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
                 </span>
                 <h2 className="rq-panel-title">{t("feather-review-queue-title")}</h2>
                 <div className="rq-titlebar-actions">
@@ -2170,7 +2169,7 @@ export default function ReviewQueueClient({
                       <span className="truncate">{tab.label}</span>
                       {isReReviewTab && pendingReReviewCount > 0 && (
                         <span
-                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-amber-950 dark:bg-amber-500 dark:text-amber-950 leading-none shrink-0 animate-pulse"
+                          className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-warning text-warning-foreground leading-none shrink-0 animate-pulse"
                           title={t("feather-rereview-badge")}
                         >
                           {n(pendingReReviewCount)}
@@ -2198,15 +2197,15 @@ export default function ReviewQueueClient({
                     onClick={() => setOnlyPendingReReview(!onlyPendingReReview)}
                     className={`w-full py-1 px-2.5 rounded-md text-[11px] flex items-center justify-between gap-1.5 font-medium transition-all cursor-pointer ${
                       onlyPendingReReview
-                        ? "bg-amber-500/25 text-amber-900 dark:text-amber-200 border border-amber-500/50 font-bold"
+                        ? "bg-warning/15 text-warning border border-warning/40 font-bold"
                         : "bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-border/40"
                     }`}
                   >
                     <span className="flex items-center gap-1.5">
-                      <RefreshCw className={`h-3 w-3 ${onlyPendingReReview ? "animate-spin text-amber-600 dark:text-amber-400" : ""}`} />
+                      <RefreshCw className={`h-3 w-3 ${onlyPendingReReview ? "animate-spin text-warning" : ""}`} />
                       <span>{t("feather-filter-only-rereviews", n(pendingReReviewCount))}</span>
                     </span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                    <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-warning/15 text-warning">
                       {onlyPendingReReview ? t("feather-review-filter-active") : t("feather-review-filter-action")}
                     </span>
                   </button>
@@ -2344,7 +2343,7 @@ export default function ReviewQueueClient({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="rq-item-title">{article.title}</span>
                           {article.re_review_requested && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.2 rounded shrink-0">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning bg-warning/10 border border-warning/30 px-1.5 py-0.5 rounded-md shrink-0">
                               <RefreshCw className="h-2.5 w-2.5" />
                               <span>{t("feather-rereview-badge")}</span>
                             </span>
@@ -2572,9 +2571,9 @@ export default function ReviewQueueClient({
                         onClick={() => setTheme(isDark ? "light" : "dark")}
                       >
                         {isDark ? (
-                          <Sun className="h-3.5 w-3.5 text-amber-400" />
+                          <Sun className="h-3.5 w-3.5 text-warning" />
                         ) : (
-                          <Moon className="h-3.5 w-3.5 text-blue-500" />
+                          <Moon className="h-3.5 w-3.5 text-primary" />
                         )}
                       </button>
 
@@ -2601,7 +2600,7 @@ export default function ReviewQueueClient({
                         <MessageSquare className="h-3.5 w-3.5" />
                         <span className="rq-desktop-only">{t("feather-review-discussion")}</span>
                         {currentArticle?.re_review_requested && (
-                          <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                          <span className="h-2 w-2 rounded-full bg-warning animate-pulse" />
                         )}
                       </button>
 
@@ -2645,7 +2644,7 @@ export default function ReviewQueueClient({
                   {/* Active Review Lock Notice Banner */}
                   {isLockedByOther && (
                     <div className="rq-lock-banner" role="alert">
-                      <CdxIcon icon={cdxIconLock} className="h-4 w-4 shrink-0 text-amber-500 animate-pulse" />
+                      <CdxIcon icon={cdxIconLock} className="h-4 w-4 shrink-0 text-warning animate-pulse" />
                       <span>
                         {t("feather-review-lock-banner", currentArticle.locked_by)}
                       </span>
@@ -2664,19 +2663,19 @@ export default function ReviewQueueClient({
 
                   {/* Author Re-review Request Notice Banner */}
                   {currentArticle?.re_review_requested && (
-                    <div className="rq-rereview-banner flex items-center justify-between gap-3 p-2.5 px-4 bg-amber-500/15 border-b border-amber-500/30 text-amber-950 dark:text-amber-200 text-xs">
+                    <div className="rq-rereview-banner flex items-center justify-between gap-3 p-2.5 px-4 bg-warning/10 border-b border-warning/30 text-foreground text-sm">
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <RefreshCw className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <RefreshCw className="h-4 w-4 text-warning shrink-0" />
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-amber-900 dark:text-amber-200">
+                            <span className="font-bold text-foreground">
                               {t("feather-rereview-banner-title")}
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-mono">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-warning/15 text-warning tabular-nums">
                               {t("feather-review-preview-words", n(currentArticle.word_count || 0))} · {t("feather-review-preview-bytes", n(currentArticle.byte_count || 0))}
                             </span>
                           </div>
-                          <p className="italic text-[11px] text-amber-900/90 dark:text-amber-300/90 break-words line-clamp-1">
+                          <p className="italic text-xs text-muted-foreground break-words line-clamp-2">
                             &ldquo;{currentArticle.re_review_note || "Please re-evaluate my submission."}&rdquo;
                           </p>
                         </div>
@@ -2684,7 +2683,7 @@ export default function ReviewQueueClient({
                       <button
                         type="button"
                         onClick={() => setIsDiscussionOpen(true)}
-                        className="px-2.5 py-1 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded cursor-pointer shrink-0 transition-colors flex items-center gap-1.5"
+                        className="px-2.5 py-1 text-xs font-semibold bg-warning hover:bg-warning/90 text-warning-foreground rounded-md cursor-pointer shrink-0 transition-colors flex items-center gap-1.5"
                       >
                         <MessageSquare className="h-3 w-3" />
                         <span>{t("feather-open-discussion")}</span>

@@ -11,7 +11,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src"
 
 // Whole files that cannot use CSS variables, each with its reason.
 const allowFiles = [
-  [/[\\/]contests[\\/]\[code\][\\/]review[\\/]/, "1:1 Codex port of the Feather v1 review console (AGENTS.md 5.D)"],
+  [/[\\/]review[\\/]wikiPreviewHelper\.ts$/, "CSS injected into the sandboxed article preview iframe, which cannot read the page's tokens"],
   [/opengraph-image\.tsx$|twitter-image\.tsx$/, "rendered to PNG by next/og, which cannot read CSS variables"],
   [/[\\/]icons[\\/]CodexIcons\.tsx$/, "Wikimedia logo brand colours"],
   [/[\\/]app[\\/]manifest\.ts$/, "web manifest needs literal colours"],

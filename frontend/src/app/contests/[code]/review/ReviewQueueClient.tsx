@@ -2514,9 +2514,11 @@ export default function ReviewQueueClient({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="rq-article-title-link"
-                          title={currentArticle.title}
+                          title={`${currentArticle.title} · ${t("feather-review-shortcut-wiki")}`}
                         >
-                          {currentArticle.title}
+                          {/* One link to the wiki: the title, marked with the external-link icon. */}
+                          <span className="rq-article-title-text">{currentArticle.title}</span>
+                          <CdxIcon icon={cdxIconLinkExternal} size={14} />
                         </a>
                         <button
                           type="button"
@@ -2611,16 +2613,6 @@ export default function ReviewQueueClient({
                         <Switch size="sm" checked={showWikitext} onCheckedChange={() => toggleWikitext()} aria-label={t("feather-review-wikitext")} />
                         <span className="rq-wikitext-toggle-text">{t("feather-review-wikitext")}</span>
                       </label>
-                      <a
-                        href={articleUrl(currentArticle.title)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rq-btn-secondary rq-wiki-link-btn"
-                        title={t("feather-review-open-wiki") || t("feather-review-wiki")}
-                      >
-                        <CdxIcon icon={cdxIconLinkExternal} />
-                        <span className="rq-desktop-only">{t("feather-review-wiki")}</span>
-                      </a>
 
                       {/* Everything not used on every article: one menu, Delete last and behind its dialog. */}
                       <DropdownMenu>

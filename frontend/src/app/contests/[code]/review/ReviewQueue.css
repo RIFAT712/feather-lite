@@ -475,8 +475,6 @@ button { cursor: pointer; }
 }
 .rq-btn-secondary:active { transform: scale(0.97); }
 .rq-btn-secondary:hover { background: var(--rq-surface-hover); }
-.rq-wiki-link-btn { color: var(--rq-text); }
-.rq-wiki-link-btn:hover { background: var(--rq-surface-hover); }
 
 .rq-header-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .rq-header-tools .rq-btn-secondary { height: 32px; padding: 0 10px; font-size: .8125rem; gap: 6px; }
@@ -1123,7 +1121,7 @@ button { cursor: pointer; }
 .rq-header-tools .rq-btn-remove { width: 32px; padding: 0; justify-content: center; }
 @media (max-width: 768px) {
   .rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
-  .rq-header-tools .rq-btn-remove, .rq-header-tools .rq-wiki-link-btn,
+  .rq-header-tools .rq-btn-remove,
   .rq-header-tools .rq-btn-secondary:has(> .rq-desktop-only) { width: 40px; padding: 0; justify-content: center; }
 }
 
@@ -1167,3 +1165,8 @@ button { cursor: pointer; }
   .rq-wikitext-toggle { height: 40px; padding: 0 6px; }
   .rq-wikitext-toggle-text { display: none; } /* switch only: the title needs the row */
 }
+/* Title + external-link icon in one link; the text truncates, the icon never does. */
+.rq-article-title-link { display: inline-flex; align-items: center; gap: 4px; }
+.rq-article-title-link .cdx-icon { flex-shrink: 0; color: var(--rq-text-muted) !important; }
+.rq-article-title-link:hover .cdx-icon { color: var(--rq-accent-hover) !important; }
+.rq-article-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -304,7 +304,6 @@
     "feather-filter-all-projects": "Option to show all Wikimedia projects.",
     "feather-filter-all-languages": "Option to show all languages.",
     "feather-time-remaining": "Label for progress bar tracking time elapsed in contest window.",
-    "feather-time-elapsed": "Percentage indicator for contest duration elapsed. $1 is percent.",
     "feather-search-specific-comp": "Placeholder in search box for finding specific competitions.",
     "feather-contest-not-found": "Title when contest code is invalid or not found in database.",
     "feather-contest-no-desc": "Placeholder text shown when a contest card has no description provided.",

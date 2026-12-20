@@ -145,17 +145,6 @@ export function RunningCard({ c, username, now, extra }: { c: Contest; username?
 
   return (
     <article className="group relative flex flex-col gap-3 overflow-hidden rounded-xl bg-card bg-gradient-to-b from-foreground/[0.045] via-transparent to-background/50 p-4 ring-1 ring-border/70 shadow-sm inset-shadow-highlight transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-border [content-visibility:auto] [contain-intrinsic-size:auto_190px]">
-      {/* Time used, as a hairline along the top edge. */}
-      <div
-        className="absolute inset-x-0 top-0 h-0.5 bg-muted"
-        role="progressbar"
-        aria-valuenow={time.percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={t("feather-time-elapsed", n(time.percent))}
-      >
-        <div className={`h-full ${urgent ? "bg-warning" : "bg-primary"}`} style={{ width: `${time.percent}%` }} />
-      </div>
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2" title={`${getWikiInfo(c.wiki_dbname)?.englishName || meta.name} (${c.wiki_dbname})`}>

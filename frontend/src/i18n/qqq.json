@@ -68,7 +68,7 @@
     "feather-app-login-btn": "Button label to initiate Wikimedia OAuth login.",
     "feather-app-logged-as": "Status indicator showing logged in user. $1 is username.",
     "feather-contest-action-submit": "Primary action button on contest card to submit articles.",
-    "feather-contest-action-review": "Secondary action button to open jury review queue.",
+    "feather-contest-action-review": "Button label (a verb) that opens the jury review console, where juries judge the contest's submissions.",
     "feather-contest-action-standings": "Action button to view contest standings.",
     "feather-contest-days-left": "Badge showing days remaining in contest. $1 is number of days.",
     "feather-card-judged": "Contest card: share of submitted articles the juries have already judged. $1 is a percentage number.",

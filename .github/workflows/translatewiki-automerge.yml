@@ -1,0 +1,46 @@
+name: Merge translatewiki updates
+
+# translatewiki.net pushes translations to the l10n branch and opens a pull request into main.
+# This merges it once the checks pass: only non-English translation files changed, valid JSON,
+# no placeholder the English message lacks, no markup (frontend/scripts/check-i18n.mjs).
+# Merging does not deploy: Toolforge is still built and restarted by hand.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-and-merge:
+    if: >-
+      github.event.pull_request.user.login == 'translatewiki' &&
+      github.event.pull_request.head.ref == 'l10n' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Only translation files changed
+        run: |
+          git diff --name-only origin/main...HEAD > changed.txt
+          cat changed.txt
+          if grep -v -E '^frontend/src/i18n/[A-Za-z_-]+\.json$' changed.txt; then
+            echo "::error::The pull request changes files other than translations; review it by hand."
+            exit 1
+          fi
+
+      - name: Check the translations
+        run: |
+          [ -s changed.txt ] || exit 0
+          node frontend/scripts/check-i18n.mjs $(cat changed.txt)
+
+      - name: Merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr merge ${{ github.event.pull_request.number }} --merge --match-head-commit ${{ github.event.pull_request.head.sha }}

@@ -235,6 +235,7 @@ All agents modifying code in this repository must uphold the following rules:
     git checkout main
     ```
   * In addition, an automated GitHub Actions workflow (`.github/workflows/sync-l10n.yml`) automatically fast-forwards `l10n` on every push to `main` as a fail-safe.
+  * translatewiki's pull requests (`l10n` → `main`, opened by the `translatewiki` account) are merged automatically by `.github/workflows/translatewiki-automerge.yml` when `frontend/scripts/check-i18n.mjs` passes: only non-English `frontend/src/i18n/*.json` files changed, valid JSON, no `$n` placeholder the English message lacks, no markup. A failing check leaves the pull request open for a person. Merging never deploys.
 
 ### F. Global Rights & Auth Architecture
 * **OAuth 2.0 Handshake:** Secure token exchange with Wikimedia Meta-Wiki.

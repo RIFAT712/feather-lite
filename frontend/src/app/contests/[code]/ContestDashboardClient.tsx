@@ -194,7 +194,18 @@ function ParticipantArticlesDrawer({
         ref={scrollContainerRef}
         className="max-h-[440px] overflow-y-auto scroll-smooth"
       >
-        <Table className="w-full min-w-[820px]">
+        {/* Fixed column widths: rows mount and unmount while scrolling, so auto widths would re-flow the table. */}
+        <Table className="w-full min-w-[820px] table-fixed [&_td]:break-words">
+          <colgroup>
+            <col />
+            <col className="w-[6.5rem]" />
+            <col className="w-[8rem]" />
+            <col />
+            {showWords && <col className="w-[5rem]" />}
+            {showBytes && <col className="w-[5.5rem]" />}
+            <col className="w-[7.5rem]" />
+            <col className="w-[2.5rem]" />
+          </colgroup>
           <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs">
             <TableRow className="hover:bg-transparent bg-muted/40 border-b border-border/80">
               <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>
@@ -2431,7 +2442,19 @@ export default function ContestDashboardClient({
                 <>
                   {/* Desktop Table View (>= sm) */}
                   <div className="hidden sm:block overflow-x-auto">
-                    <Table className="w-full min-w-[900px]">
+                    {/* Fixed column widths: more pages load while scrolling, and auto widths would re-flow the table. */}
+                    <Table className="w-full min-w-[900px] table-fixed [&_td]:break-words">
+                      <colgroup>
+                        <col />
+                        <col className="w-[9rem]" />
+                        <col className="w-[6.5rem]" />
+                        <col className="w-[8rem]" />
+                        <col />
+                        {showWords && <col className="w-[5rem]" />}
+                        {showBytes && <col className="w-[5.5rem]" />}
+                        <col className="w-[7.5rem]" />
+                        <col className="w-[7rem]" />
+                      </colgroup>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
                           <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>

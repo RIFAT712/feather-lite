@@ -173,32 +173,24 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 			commentLink,
 		)
 	} else if isSubmitter {
-		// If jury is assigned, notify that jury
-		if assignedToID.Valid && assignedToID.Int64 > 0 && assignedToID.Int64 != currentUser.UserID {
+		// The submitter's comment goes to whoever judged the article. Only an
+		// article nobody has judged yet goes to its assigned jury, then to all
+		// of the contest's juries. Juries land in the review console on this
+		// article with the discussion open at the comment.
+		juryLink := fmt.Sprintf("/contests/%s/review?article=%d&comment=%d", contestCode, articleID, msgID)
+		for _, jid := range h.articleJuryRecipients(articleID, contestID, assignedToID, "'accepted', 'rejected'") {
+			if jid == currentUser.UserID {
+				continue
+			}
 			h.createNotification(
-				assignedToID.Int64,
+				jid,
 				contestID,
 				&articleID,
 				"article_message",
 				fmt.Sprintf("Comment from submitter on '%s'", title),
 				fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
-				commentLink,
+				juryLink,
 			)
-		} else {
-			// Notify contest juries
-			for _, jid := range h.queryIDs("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID) {
-				if jid != currentUser.UserID {
-					h.createNotification(
-						jid,
-						contestID,
-						&articleID,
-						"article_message",
-						fmt.Sprintf("Comment on '%s'", title),
-						fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
-						commentLink,
-					)
-				}
-			}
 		}
 	}
 
@@ -322,14 +314,7 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 	// rejection is on record does it fall back to the assigned jury, then to
 	// all of the contest's juries.
 	notifMsg := fmt.Sprintf("%s requested a re-review for '%s': %s", currentUser.WikiUsername, title, note)
-	recipients := h.queryIDs("SELECT reviewer_id FROM reviews WHERE article_id = ? AND status = 'rejected'", articleID)
-	if len(recipients) == 0 && assignedToID.Valid && assignedToID.Int64 > 0 {
-		recipients = []int64{assignedToID.Int64}
-	}
-	if len(recipients) == 0 {
-		recipients = h.queryIDs("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID)
-	}
-	for _, rid := range recipients {
+	for _, rid := range h.articleJuryRecipients(articleID, contestID, assignedToID, "'rejected'") {
 		if rid == submitterID {
 			continue
 		}
@@ -340,7 +325,7 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 			"re_review_requested",
 			fmt.Sprintf("Re-review requested: %s", title),
 			notifMsg,
-			fmt.Sprintf("/contests/%s/review", contestCode),
+			fmt.Sprintf("/contests/%s/review?article=%d&discussion=1", contestCode, articleID),
 		)
 	}
 
@@ -350,4 +335,18 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 		"word_count": newWordCount,
 		"byte_count": newByteCount,
 	})
+}
+
+// articleJuryRecipients returns the juries an article's discussion should reach:
+// those whose review has one of the given decisions (a quoted SQL list), else
+// the assigned jury, else every jury of the contest.
+func (h *Handler) articleJuryRecipients(articleID, contestID int64, assignedToID sql.NullInt64, decisions string) []int64 {
+	ids := h.queryIDs("SELECT reviewer_id FROM reviews WHERE article_id = ? AND status IN ("+decisions+")", articleID)
+	if len(ids) == 0 && assignedToID.Valid && assignedToID.Int64 > 0 {
+		ids = []int64{assignedToID.Int64}
+	}
+	if len(ids) == 0 {
+		ids = h.queryIDs("SELECT user_id FROM contest_juries WHERE contest_id = ?", contestID)
+	}
+	return ids
 }

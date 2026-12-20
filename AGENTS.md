@@ -401,7 +401,7 @@ Afterwards, organizers press "Enqueue missing" in the Talk Queue Monitor to recr
 * **Ranking:** a campaign's "All communities" leaderboard follows the campaign's own `rank_by_words` (the ranking choice is on the campaign settings page and in the creation wizard). Filtered to one community (`?wiki=`), it follows that community edition's `rank_by_words` / `min_words` / `min_bytes`.
 
 ### R. Re-review Requests
-* A re-review request notifies only the jury whose review rejected the article; if no rejection is on record, the assigned jury, then all of the contest's juries. In the review console the request shows (Re-review tab, "Pending re-reviews" filter) only to that jury, or to all juries when no rejection is on record; owners in owner mode see all.
+* A re-review request notifies only the jury whose review rejected the article; if no rejection is on record, the assigned jury, then all of the contest's juries. A submitter's comment in the article discussion goes the same way to the juries who judged it (accepted or rejected), and only an unjudged article falls back to the assigned jury, then all juries (`articleJuryRecipients`, regression test `TestSubmitterCommentReachesOnlyTheJudgingJury`). Jury notifications open the review console on the article with the discussion open: `/contests/<code>/review?article=<id>&comment=<msg>` (comments) or `&discussion=1` (re-review requests). In the review console the request shows (Re-review tab, "Pending re-reviews" filter) only to that jury, or to all juries when no rejection is on record; owners in owner mode see all.
 
 ---
 

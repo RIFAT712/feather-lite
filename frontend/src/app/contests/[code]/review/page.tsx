@@ -8,7 +8,7 @@ export const revalidate = 0;
 
 interface PageProps {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ article?: string }>;
+  searchParams: Promise<{ article?: string; comment?: string; discussion?: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -35,7 +35,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ReviewPage({ params, searchParams }: PageProps) {
   const { code } = await params;
-  const articleId = Number((await searchParams).article) || null;
+  const sp = await searchParams;
+  const articleId = Number(sp.article) || null;
+  // From a discussion notification: open that article's discussion, at the comment if given.
+  const commentId = Number(sp.comment) || null;
+  const openDiscussion = Boolean(articleId && (commentId || sp.discussion === "1"));
 
   const [contest, user, articles] = await Promise.all([
     getServerContest(code),
@@ -59,6 +63,8 @@ export default async function ReviewPage({ params, searchParams }: PageProps) {
       initialUser={user}
       initialArticles={articles}
       initialArticleId={articleId}
+      initialCommentId={commentId}
+      initialOpenDiscussion={openDiscussion}
     />
   );
 }

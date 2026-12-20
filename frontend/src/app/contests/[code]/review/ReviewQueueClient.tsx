@@ -246,6 +246,8 @@ interface ReviewQueueClientProps {
   initialUser?: UserSession | null;
   initialArticles?: KeysetResponse | null;
   initialArticleId?: number | null;
+  initialCommentId?: number | null;
+  initialOpenDiscussion?: boolean;
 }
 
 export default function ReviewQueueClient({
@@ -254,6 +256,8 @@ export default function ReviewQueueClient({
   initialUser,
   initialArticles,
   initialArticleId,
+  initialCommentId,
+  initialOpenDiscussion,
 }: ReviewQueueClientProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -355,6 +359,7 @@ export default function ReviewQueueClient({
   const awaitingFirstSelectionRef = useRef(true);
   // ?article=<id> (from a notification): opened as soon as that article has loaded.
   const deepLinkIdRef = useRef<number | null>(initialArticleId || null);
+  const deepLinkDiscussionRef = useRef(Boolean(initialOpenDiscussion));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notePresets, setNotePresets] = useState<string[]>([]);
   useEffect(() => {
@@ -1051,6 +1056,10 @@ export default function ReviewQueueClient({
     awaitingFirstSelectionRef.current = false;
     if (currentArticle?.article_id !== id) selectArticle(target);
     else setMobileTab("review");
+    if (deepLinkDiscussionRef.current) {
+      deepLinkDiscussionRef.current = false;
+      setIsDiscussionOpen(true);
+    }
   }, [articles, currentArticle, selectArticle]);
 
   // Status stats
@@ -3230,6 +3239,7 @@ export default function ReviewQueueClient({
         <ArticleDiscussionModal
           isOpen={isDiscussionOpen}
           onClose={() => setIsDiscussionOpen(false)}
+          highlightCommentId={currentArticle?.article_id === initialArticleId ? initialCommentId || undefined : undefined}
           article={
             currentArticle
               ? ({

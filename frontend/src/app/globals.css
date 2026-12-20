@@ -187,6 +187,9 @@
 .brand-dot { fill: #fff; }
 .brand-shaft { fill: #132439; }
 .dark .brand-shaft { fill: #d5dde8; }
+/* Home hero overlay: faint vanes, a solid shaft in the text colour (black in light mode). */
+.hero-quill :is(.brand-red, .brand-green, .brand-blue, .brand-dot) { opacity: 0.3; }
+.hero-quill .brand-shaft { fill: var(--foreground); }
 
 /* Theme picker dot: an element with data-theme="x" previews that theme's accent. */
 .theme-swatch { background: oklch(var(--pl) var(--pc) var(--ph)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent); }

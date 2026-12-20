@@ -17,7 +17,7 @@ const Switch = React.forwardRef<HTMLSpanElement, SwitchProps>(
         className={cn(
           "peer inline-flex shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
           size === "sm" ? "h-4 w-7" : size === "lg" ? "h-6 w-11" : "h-5 w-9",
-          "data-checked:bg-primary data-unchecked:bg-muted-foreground/30 hover:data-unchecked:bg-muted-foreground/40 dark:data-unchecked:bg-neutral-700 dark:hover:data-unchecked:bg-neutral-600",
+          "data-checked:bg-primary data-unchecked:bg-input hover:data-unchecked:bg-muted-foreground/40",
           className
         )}
         {...props}
@@ -31,10 +31,8 @@ const Switch = React.forwardRef<HTMLSpanElement, SwitchProps>(
               : size === "lg"
               ? "size-5 data-checked:translate-x-5 data-unchecked:translate-x-0"
               : "size-4 data-checked:translate-x-4 data-unchecked:translate-x-0",
-            // In light mode: track is dark (primary), thumb is white (background).
-            // In dark mode: track is light (primary), thumb is dark (background), matching the reference screenshot!
-            // When unchecked: thumb is white in light mode, and crisp light off-white in dark mode.
-            "data-checked:bg-background data-unchecked:bg-background dark:data-unchecked:bg-neutral-200"
+            // Checked: thumb takes the text colour that sits on primary. Unchecked: a card-coloured thumb (lighter in dark mode so it shows on the input-coloured track).
+            "data-checked:bg-primary-foreground data-unchecked:bg-card dark:data-unchecked:bg-foreground/75"
           )}
         />
       </SwitchPrimitive.Root>

@@ -123,7 +123,7 @@ export default function ParticipatingCompetitionsPicker({
 
       {/* Search & Project/Language Filters Toolbar */}
       {!disabled && (
-        <div className="space-y-2.5 bg-card p-3 rounded-lg border border-border/60 shadow-2xs">
+        <div className="space-y-2.5 bg-card p-3 rounded-lg border border-border/70 shadow-sm">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
@@ -319,7 +319,7 @@ export default function ParticipatingCompetitionsPicker({
                           >
                             {langName}
                           </span>
-                          <span className="text-[10px] font-mono text-muted-foreground uppercase">
+                          <span className="text-[10px] tabular-nums text-muted-foreground uppercase">
                             ({langCode})
                           </span>
                         </div>
@@ -365,12 +365,12 @@ export default function ParticipatingCompetitionsPicker({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <div className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" title={t("feather-contest-status-active")} />
+                        <div className="h-2 w-2 rounded-full bg-success shrink-0" title={t("feather-contest-status-active")} />
                         <span className="font-semibold text-foreground truncate">{c.name}</span>
-                        <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 h-4">
+                        <Badge variant="outline" className="tabular-nums text-[10px] px-1.5 py-0 h-4">
                           {c.code}
                         </Badge>
-                        <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-4 uppercase">
+                        <Badge variant="secondary" className="tabular-nums text-[10px] px-1.5 py-0 h-4 uppercase">
                           {c.wiki_dbname}
                         </Badge>
                         <span className="text-[10px] text-muted-foreground">
@@ -398,7 +398,7 @@ export default function ParticipatingCompetitionsPicker({
                       }`}
                     >
                       {isAlreadyAdded ? (
-                        <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-success dark:text-success">
                           <CheckCircle className="h-3 w-3" />
                           {t("feather-campaign-already-added")}
                         </span>
@@ -416,7 +416,7 @@ export default function ParticipatingCompetitionsPicker({
 
       {/* Selected Competitions List */}
       <div className="space-y-2 pt-1">
-        <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="text-xs font-medium text-muted-foreground">
           {t("feather-campaign-selected-comps", String(selectedContests.length))}
         </div>
 
@@ -432,7 +432,7 @@ export default function ParticipatingCompetitionsPicker({
             {selectedContests.map((c, idx) => (
               <div
                 key={c.code}
-                className="p-3 rounded-lg border border-border/80 bg-card shadow-2xs flex items-center justify-between gap-3"
+                className="p-3 rounded-lg border border-border/70 bg-card shadow-sm flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="flex items-center justify-center h-6 w-6 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
@@ -441,17 +441,17 @@ export default function ParticipatingCompetitionsPicker({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-foreground truncate">{c.name}</span>
-                      <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 h-4">
+                      <Badge variant="outline" className="tabular-nums text-[10px] px-1.5 py-0 h-4">
                         {c.code}
                       </Badge>
-                      <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-4 uppercase">
+                      <Badge variant="secondary" className="tabular-nums text-[10px] px-1.5 py-0 h-4 uppercase">
                         {c.wiki_dbname}
                       </Badge>
                       <Badge
                         variant="outline"
                         className={`text-[10px] px-1.5 py-0 h-4 capitalize ${
                           c.status === "active"
-                            ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                            ? "border-success/40 text-success dark:text-success"
                             : "text-muted-foreground"
                         }`}
                       >

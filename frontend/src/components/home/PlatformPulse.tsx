@@ -251,6 +251,8 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
     );
   }
 
+  const quietMonth = !data?.month?.entries;
+
   // Expanded Compact Hero Card (~135px height on desktop, ~160px on mobile)
   return (
     <aside
@@ -274,7 +276,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 divide-y lg:divide-y-0 lg:divide-x divide-border/40">
+      <div className={`grid grid-cols-1 gap-4 lg:gap-6 divide-y lg:divide-y-0 lg:divide-x divide-border/40 ${quietMonth ? "" : "lg:grid-cols-2"}`}>
         {/* Column 1: All Time (সব সময়) */}
         <div className="space-y-2 sm:space-y-2.5">
           <div className="flex items-center gap-1.5 text-primary font-bold text-xs tracking-tight select-none">
@@ -282,17 +284,17 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
             <span>{t("feather-pulse-all-time")}</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-2 sm:gap-2.5">
+          <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 ${quietMonth ? "lg:grid-cols-5" : "lg:grid-cols-3"}`}>
             {/* 1. Words Accepted */}
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-blue-500/12 text-blue-600 dark:text-blue-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-info/12 text-info">
                 <AlignJustify className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.words ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-words-accepted")}
                 </small>
               </div>
@@ -300,14 +302,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
 
             {/* 2. Articles Accepted */}
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-success/12 text-success">
                 <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.articles ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-articles-accepted")}
                 </small>
               </div>
@@ -315,14 +317,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
 
             {/* 3. Contributors */}
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-rose-500/12 text-rose-600 dark:text-rose-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-destructive/12 text-destructive">
                 <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.people ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-contributors")}
                 </small>
               </div>
@@ -330,14 +332,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
 
             {/* 4. Wikis */}
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-cyan-500/12 text-cyan-600 dark:text-cyan-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-info/12 text-info">
                 <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.wikis ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-wikis")}
                 </small>
               </div>
@@ -345,14 +347,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
 
             {/* 5. Public Events */}
             <div className="col-span-2 sm:col-span-1 flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-info/12 text-info">
                 <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.totals?.contests ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-public-events")}
                 </small>
               </div>
@@ -360,8 +362,8 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
           </div>
         </div>
 
-        {/* Column 2: This Month (এই মাসে) */}
-        <div className="pt-3 lg:pt-0 lg:pl-6 space-y-2 sm:space-y-2.5">
+        {/* Column 2: This Month (এই মাসে), left out between seasons rather than a row of zeros */}
+        {!quietMonth && <div className="pt-3 lg:pt-0 lg:pl-6 space-y-2 sm:space-y-2.5">
           <div className="flex items-center gap-1.5 text-primary font-bold text-xs tracking-tight select-none">
             <Calendar className="h-3.5 w-3.5" />
             <span>{t("feather-pulse-this-month")}</span>
@@ -371,14 +373,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
           <div className="grid grid-cols-3 gap-2">
             {/* 1. Monthly Submissions */}
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-blue-500/12 text-blue-600 dark:text-blue-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-info/12 text-info">
                 <Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.month?.entries ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-submissions")}
                 </small>
               </div>
@@ -386,14 +388,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
 
             {/* 2. Monthly Words Accepted */}
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-success/12 text-success">
                 <AlignJustify className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.month?.words ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-words-accepted")}
                 </small>
               </div>
@@ -401,14 +403,14 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
 
             {/* 3. Monthly Contributors */}
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-rose-500/12 text-rose-600 dark:text-rose-400">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 bg-destructive/12 text-destructive">
                 <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
               <div className="min-w-0">
                 <b className="block text-base sm:text-lg font-bold tracking-tight tabular-nums text-foreground leading-none">
                   <SmoothCount value={data?.month?.people ?? 0} formatFn={n} />
                 </b>
-                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 truncate">
+                <small className="block text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5 leading-tight">
                   {t("feather-pulse-contributors")}
                 </small>
               </div>
@@ -442,11 +444,11 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
                     />
                   ))}
             </div>
-            <div className="text-[10px] text-muted-foreground font-medium select-none truncate">
+            <div className="text-[10px] text-muted-foreground font-medium select-none">
               {t("feather-pulse-sparkline-caption")}
             </div>
           </div>
-        </div>
+        </div>}
       </div>
     </aside>
   );

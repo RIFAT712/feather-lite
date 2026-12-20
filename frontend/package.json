@@ -6,10 +6,11 @@
     "manifest:i18n": "node scripts/generate-i18n-manifest.mjs",
     "predev": "node scripts/generate-i18n-manifest.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/generate-i18n-manifest.mjs",
+    "prebuild": "node scripts/generate-i18n-manifest.mjs && node scripts/check-colors.mjs",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "node scripts/check-colors.mjs && eslint",
+    "check:colors": "node scripts/check-colors.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

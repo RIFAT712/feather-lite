@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Feather } from "lucide-react";
@@ -8,7 +7,7 @@ import { useI18n } from "@/i18n/I18nContext";
 
 export default function Footer() {
   const pathname = usePathname();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   if (
     pathname &&
@@ -19,159 +18,90 @@ export default function Footer() {
     return null;
   }
 
+  // [href, label key, internal?]
+  const groups: [string, [string, string, boolean?][]][] = [
+    [
+      "feather-footer-group-project",
+      [
+        ["https://github.com/RIFAT712/Feather#readme", "feather-footer-link-about"],
+        ["https://github.com/RIFAT712/Feather", "feather-footer-link-developers"],
+        ["https://github.com/RIFAT712/Feather/issues", "feather-footer-link-issues"],
+        ["/license", "feather-footer-link-license", true],
+      ],
+    ],
+    [
+      "feather-footer-group-wikimedia",
+      [
+        ["https://meta.wikimedia.org/wiki/Privacy_policy", "feather-footer-link-privacy"],
+        ["https://www.mediawiki.org/wiki/Code_of_Conduct", "feather-footer-link-coc"],
+        ["https://wikitech.wikimedia.org/wiki/Portal:Toolforge", "feather-footer-link-toolforge"],
+      ],
+    ],
+  ];
+  const credits: [string, string, string, string][] = [
+    ["https://meta.wikimedia.org/wiki/Bangla_WikiConnect", "/icons/wikiconnect.svg", "feather-footer-wikiconnect-sub", "feather-footer-wikiconnect"],
+    ["https://wikitech.wikimedia.org/wiki/Portal:Cloud_Services", "/icons/projects/wikimedia.svg", "feather-footer-wmcs-sub", "feather-footer-wmcs-name"],
+  ];
+  const linkClass = "rounded-sm hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
-    <footer className="w-full border-t border-border/60 bg-muted/20 dark:bg-card/20 text-muted-foreground mt-auto">
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 space-y-2.5">
-        {/* Row 1: Brand + Nav Links + Cloud Services Credit */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            {/* Brand Logo & Name */}
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-2xs shrink-0">
-                <Feather className="h-3.5 w-3.5" />
-              </div>
-              <span className="font-bold text-foreground tracking-tight text-xs sm:text-sm">
-                {t("feather-title")}
+    // A raised band lit from the top, like the cards, so the page ends on a surface.
+    <footer className="mt-auto w-full border-t border-border/70 bg-card bg-gradient-to-b from-foreground/[0.035] to-background/40 text-muted-foreground inset-shadow-highlight">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-6 sm:px-6 lg:px-8">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
+          <div className="space-y-3 sm:col-span-2 lg:col-span-1">
+            <Link href="/" className="inline-flex items-center gap-2 text-foreground hover:text-primary transition-colors">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs inset-shadow-highlight">
+                <Feather className="size-4" aria-hidden="true" />
               </span>
-            </div>
+              <span className="font-heading text-lg font-semibold tracking-tight">{t("feather-title")}</span>
+            </Link>
+            <p className="max-w-xs text-sm leading-relaxed text-pretty">{t("feather-footer-tagline")}</p>
+          </div>
 
-            <span className="text-border hidden sm:inline">•</span>
-
-            {/* Nav Links */}
-            <nav className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
-              <a
-                href="https://github.com/RIFAT712/Feather#readme"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors cursor-pointer"
-              >
-                {t("feather-footer-link-about")}
-              </a>
-              <a
-                href="https://meta.wikimedia.org/wiki/Privacy_policy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors cursor-pointer"
-              >
-                {t("feather-footer-link-privacy")}
-              </a>
-              <a
-                href="https://wikitech.wikimedia.org/wiki/Portal:Toolforge"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors cursor-pointer"
-              >
-                {t("feather-footer-link-toolforge")}
-              </a>
-              <a
-                href="https://github.com/RIFAT712/Feather"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors cursor-pointer"
-              >
-                {t("feather-footer-link-developers")}
-              </a>
-              <a
-                href="https://github.com/RIFAT712/Feather/issues"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors cursor-pointer"
-              >
-                {t("feather-footer-link-issues")}
-              </a>
-              <a
-                href="https://www.mediawiki.org/wiki/Code_of_Conduct"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors cursor-pointer"
-              >
-                {t("feather-footer-link-coc")}
-              </a>
-              <Link
-                href="/license"
-                className="hover:text-foreground transition-colors cursor-pointer font-medium"
-              >
-                {t("feather-footer-link-license")}
-              </Link>
+          {groups.map(([heading, items]) => (
+            <nav key={heading} aria-label={t(heading)} className="space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t(heading)}</h2>
+              <ul className="space-y-2 text-sm">
+                {items.map(([href, key, internal]) => (
+                  <li key={key}>
+                    {internal ? (
+                      <Link href={href} className={linkClass}>{t(key)}</Link>
+                    ) : (
+                      <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>{t(key)}</a>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </nav>
-          </div>
+          ))}
 
-          {/* Badges: WikiConnect + Wikimedia Cloud Services (MediaWiki 88x31 Style) */}
-          <div className="flex items-center gap-2 sm:gap-2.5 w-full md:w-auto shrink-0">
-            {/* WikiConnect Initiative Badge */}
-            <a
-              href="https://meta.wikimedia.org/wiki/Bangla_WikiConnect"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Bangla WikiConnect"
-              aria-label="Bangla WikiConnect Initiative"
-              className="flex-1 md:flex-initial inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2 sm:px-2.5 rounded border border-border/80 bg-card hover:bg-muted/60 hover:border-foreground/30 transition-all group cursor-pointer shadow-2xs min-w-0"
-            >
-              <img
-                src="/icons/wikiconnect.svg"
-                alt=""
-                width={28}
-                height={22}
-                loading="lazy"
-                decoding="async"
-                className="h-5 sm:h-5.5 w-auto object-contain shrink-0"
-              />
-              <div className="flex flex-col text-left justify-center min-w-0">
-                <span className="text-[8px] sm:text-[9px] text-muted-foreground font-normal leading-none truncate">
-                  {t("feather-footer-wikiconnect-sub")}
+          <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:flex-wrap lg:col-span-1 lg:flex-col">
+            {credits.map(([href, icon, sub, name]) => (
+              <a
+                key={name}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 rounded-lg bg-background px-3 py-2 ring-1 ring-border/70 shadow-xs inset-shadow-highlight transition-all hover:-translate-y-px hover:shadow-sm hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <img src={icon} alt="" width={22} height={22} loading="lazy" decoding="async" className="h-5 w-auto shrink-0" />
+                <span className="flex flex-col leading-tight">
+                  <span className="text-[11px]">{t(sub)}</span>
+                  <span className="text-xs font-semibold text-foreground">{t(name)}</span>
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-bold text-foreground tracking-tight leading-none mt-0.5 whitespace-nowrap truncate">
-                  {t("feather-footer-wikiconnect")}
-                </span>
-              </div>
-            </a>
-
-            {/* Wikimedia Cloud Services Credit Badge */}
-            <a
-              href="https://wikitech.wikimedia.org/wiki/Portal:Cloud_Services"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Wikimedia Cloud Services"
-              aria-label="Wikimedia Cloud Services"
-              className="flex-1 md:flex-initial inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2 sm:px-2.5 rounded border border-border/80 bg-card hover:bg-muted/60 hover:border-foreground/30 transition-all group cursor-pointer shadow-2xs min-w-0"
-            >
-              <img
-                src="/icons/projects/wikimedia.svg"
-                alt=""
-                width={22}
-                height={22}
-                loading="lazy"
-                decoding="async"
-                className="h-5 sm:h-5.5 w-5 sm:w-5.5 object-contain shrink-0"
-              />
-              <div className="flex flex-col text-left justify-center min-w-0">
-                <span className="text-[8px] sm:text-[9px] text-muted-foreground font-normal leading-none truncate">
-                  {t("feather-footer-wmcs-sub")}
-                </span>
-                <span className="text-[10px] sm:text-[11px] font-bold text-foreground tracking-tight leading-none mt-0.5 whitespace-nowrap truncate">
-                  {t("feather-footer-wmcs-name")}
-                </span>
-              </div>
-            </a>
+              </a>
+            ))}
           </div>
         </div>
 
-        {/* Row 2: Licensing */}
-        <div className="pt-2 border-t border-border/40 text-[11px] leading-relaxed text-muted-foreground">
-          <p>
-            {t("feather-footer-license-prefix")}{" "}
-            <a
-              href="https://creativecommons.org/licenses/by-sa/4.0/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t("feather-footer-license-name")}
-              className="underline hover:text-foreground transition-colors cursor-pointer"
-            >
-              {t("feather-footer-license-name")}
-            </a>
-            {t("feather-footer-license-suffix")}
-          </p>
-        </div>
+        <p className="mt-8 border-t border-border/60 pt-4 text-xs leading-relaxed">
+          {t("feather-footer-license-prefix")}{" "}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+            {t("feather-footer-license-name")}
+          </a>
+          {t("feather-footer-license-suffix")}
+        </p>
       </div>
     </footer>
   );

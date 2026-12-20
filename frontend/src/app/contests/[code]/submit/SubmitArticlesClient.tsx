@@ -143,7 +143,7 @@ export default function SubmitArticlesClient({
 }: SubmitArticlesClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
 
   // 1. Contest & User Data
   const { data: me, isLoading: isLoadingMe } = useQuery({
@@ -650,21 +650,21 @@ export default function SubmitArticlesClient({
 
       {/* Contest Window Alerts */}
       {isPendingApproval && (
-        <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs sm:text-sm text-amber-900 dark:text-amber-200 font-medium flex items-center gap-2.5">
-          <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+        <div className="p-4 rounded-lg border border-warning/30 bg-warning/10 text-xs sm:text-sm text-warning font-medium flex items-center gap-2.5">
+          <ShieldAlert className="h-4 w-4 text-warning shrink-0" />
           <span>{t("feather-contest-pending-approval-banner")}</span>
         </div>
       )}
 
       {isContestClosed && (
-        <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs sm:text-sm text-amber-700 dark:text-amber-400 font-medium flex items-center gap-2">
+        <div className="p-4 rounded-lg border border-warning/30 bg-warning/10 text-xs sm:text-sm text-warning font-medium flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{t("feather-submit-window-ended")}</span>
         </div>
       )}
 
       {isContestNotOpen && (
-        <div className="p-4 rounded-lg border border-blue-500/30 bg-blue-500/10 text-xs sm:text-sm text-blue-700 dark:text-blue-400 font-medium flex items-center gap-2">
+        <div className="p-4 rounded-lg border border-info/30 bg-info/10 text-xs sm:text-sm text-info font-medium flex items-center gap-2">
           <Clock className="h-4 w-4 shrink-0" />
           <span>{t("feather-submit-window-not-open")}</span>
         </div>
@@ -692,7 +692,7 @@ export default function SubmitArticlesClient({
                   />
                   <span>{pMeta.name}</span>
                   {contest?.wiki_lang && (
-                    <span className="font-mono text-[10px] text-muted-foreground uppercase">
+                    <span className="tabular-nums text-[10px] text-muted-foreground uppercase">
                       ({contest.wiki_lang})
                     </span>
                   )}
@@ -858,8 +858,8 @@ export default function SubmitArticlesClient({
                   {contest?.start_date && contest?.end_date
                     ? t(
                         "feather-submit-card-desc",
-                        new Date(contest.start_date).toLocaleDateString(),
-                        new Date(contest.end_date).toLocaleDateString()
+                        formatDate(contest.start_date, { dateStyle: "medium" }),
+                        formatDate(contest.end_date, { dateStyle: "medium" })
                       )
                     : null}
                 </CardDescription>
@@ -947,7 +947,7 @@ export default function SubmitArticlesClient({
                         max={filteredAvailable.length}
                         value={customCount}
                         onChange={(e) => handleCustomCountChange(parseInt(e.target.value) || 1)}
-                        className="h-7 w-16 text-xs font-mono"
+                        className="h-7 w-16 text-xs tabular-nums"
                       />
                     )}
                   </div>
@@ -997,14 +997,14 @@ export default function SubmitArticlesClient({
                               onChange={() => toggleSelectArticle(article.title)}
                               className="h-5 w-5 rounded border-border accent-primary cursor-pointer shrink-0"
                             />
-                            <span className="truncate text-foreground text-xs sm:text-sm">
+                            <span className="min-w-0 break-words text-foreground text-xs sm:text-sm">
                               {article.title}
                             </span>
                           </div>
 
                           {article.created_at && (
-                            <span className="text-[11px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded shrink-0">
-                              {new Date(article.created_at).toLocaleDateString()}
+                            <span className="text-[11px] tabular-nums text-muted-foreground bg-muted/40 px-2 py-0.5 rounded shrink-0">
+                              {formatDate(article.created_at, { dateStyle: "medium" })}
                             </span>
                           )}
                         </label>
@@ -1057,8 +1057,8 @@ export default function SubmitArticlesClient({
                         className="flex items-center justify-between gap-3 p-2.5 text-xs text-muted-foreground"
                       >
                         <div className="flex items-center gap-2 truncate">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span className="truncate">{article.title}</span>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
+                          <span className="min-w-0 break-words">{article.title}</span>
                         </div>
 
                         <Badge variant="outline" className="text-[10px] shrink-0 font-normal">
@@ -1099,10 +1099,10 @@ export default function SubmitArticlesClient({
       {/* Submission Action Bar & Real-time Progress */}
       <div className="space-y-3 pt-2">
         {isSubmitting && totalToSubmit > 0 && (
-          <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-2">
+          <div className="p-4 rounded-lg border border-border bg-card shadow-sm space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-foreground">
               <span>{t("feather-submit-submitting-progress", processedCount, totalToSubmit, submitProgress)}</span>
-              <span className="font-mono">{submitProgress}%</span>
+              <span className="tabular-nums">{submitProgress}%</span>
             </div>
             <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
               <div
@@ -1143,7 +1143,7 @@ export default function SubmitArticlesClient({
         <Card className="border-border shadow-2xs">
           <CardHeader className="pb-3 border-b border-border bg-muted/20">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 text-success dark:text-success" />
               <CardTitle className="text-base font-bold">
                 {t("feather-submit-results-title")}
               </CardTitle>
@@ -1177,7 +1177,7 @@ export default function SubmitArticlesClient({
                         >
                           {isOk ? (
                             <>
-                              <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              <CheckCircle2 className="h-3 w-3 text-success dark:text-success" />
                               {t("feather-submit-status-submitted")}
                             </>
                           ) : (

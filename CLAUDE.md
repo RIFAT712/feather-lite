@@ -24,6 +24,7 @@ The frontend has no test runner. Verify it with the `tsc` command in AGENTS.md s
 
 ## Where things live
 
-- Almost every HTTP endpoint is in `backend/internal/handlers/handlers.go` (about 5k lines). Routes are registered in `backend/cmd/server/main.go`. Find a handler by grepping for its route path in `main.go`.
+- Almost every HTTP endpoint is in `backend/internal/handlers/handlers.go` (about 5.4k lines); chat, discussions, notifications and the aggregate cache (`aggcache.go`) have their own files beside it. Routes are registered in `backend/cmd/server/main.go`. Find a handler by grepping for its route path in `main.go`.
+- Two backend packages are missing from the AGENTS.md tree: `internal/datagen` (the data-generation counter that invalidates cached aggregates, see AGENTS.md 5.N) and `internal/moderator` (chat message severity scoring: warning, timeout).
 - `frontend/src/lib/api.ts` is the browser API client (relative `/api`). `frontend/src/lib/server-api.ts` holds the SSR fetchers (internal URL, `no-store`).
 - `graphify-out/` holds a generated knowledge graph of the codebase (see the graphify skill). It can be stale, so check its answers against the code.

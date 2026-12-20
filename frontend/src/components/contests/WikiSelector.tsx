@@ -103,7 +103,7 @@ export default function WikiSelector({
     return (
       <div
         ref={dropdownRef}
-        className="w-full rounded-md border border-primary/40 bg-card p-2.5 space-y-2.5 shadow-2xs animate-in fade-in-0 duration-150"
+        className="w-full rounded-md border border-primary/40 bg-card p-2.5 space-y-2.5 shadow-sm animate-in fade-in-0 duration-150"
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-primary flex items-center gap-1.5">
@@ -133,7 +133,7 @@ export default function WikiSelector({
                 lang: wikiLang,
               })
             }
-            className="h-9 text-xs font-mono"
+            className="h-9 text-xs tabular-nums"
             labelBg="bg-card"
           />
           <FloatingInput
@@ -146,7 +146,7 @@ export default function WikiSelector({
                 lang: wikiLang,
               })
             }
-            className="h-9 text-xs font-mono"
+            className="h-9 text-xs tabular-nums"
             labelBg="bg-card"
           />
           <FloatingInput
@@ -159,7 +159,7 @@ export default function WikiSelector({
                 lang: e.target.value.toLowerCase().trim(),
               })
             }
-            className="h-9 text-xs font-mono"
+            className="h-9 text-xs tabular-nums"
             labelBg="bg-card"
           />
         </div>
@@ -218,13 +218,13 @@ export default function WikiSelector({
           {wikiDbName && (
             <Badge
               variant="secondary"
-              className="text-[10px] font-mono px-1.5 py-0 h-4 border border-border/80 shrink-0 font-medium"
+              className="text-[10px] tabular-nums px-1.5 py-0 h-4 border border-border/80 shrink-0 font-medium"
             >
               {wikiDbName}
             </Badge>
           )}
           {wikiURL && (
-            <span className="text-[11px] text-muted-foreground font-mono truncate hidden lg:inline">
+            <span className="text-[11px] text-muted-foreground tabular-nums truncate hidden lg:inline">
               {wikiURL.replace(/^https?:\/\//, "")}
             </span>
           )}
@@ -316,7 +316,7 @@ export default function WikiSelector({
                         <span className="font-semibold truncate">{wiki.nativeName}</span>
                         <Badge
                           variant="outline"
-                          className="text-[9px] font-mono px-1 py-0 h-3.5 border-border shrink-0"
+                          className="text-[9px] tabular-nums px-1 py-0 h-3.5 border-border shrink-0"
                         >
                           {wiki.dbname}
                         </Badge>

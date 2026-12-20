@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useTransition } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,7 +15,6 @@ import {
 } from "@/lib/api";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { useI18n } from "@/i18n/I18nContext";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -23,7 +22,6 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  CardAction,
 } from "@/components/ui/card";
 import {
   Table,
@@ -50,11 +48,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
-  ShieldCheck,
-  CheckCircle2,
-  XCircle,
-  Clock,
   RotateCw,
   FileText,
   Download,
@@ -65,9 +58,7 @@ import {
   Copy,
   Check,
   Code2,
-  ExternalLink,
   ChevronRight,
-  TrendingUp,
 } from "lucide-react";
 import JuryAnalyticsCharts from "@/components/charts/JuryAnalyticsCharts";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
@@ -147,7 +138,7 @@ export default function JuryHubClient({
       queryClient.invalidateQueries({ queryKey: ["articles", code] });
       queryClient.invalidateQueries({ queryKey: ["contest", code] });
     } catch (err: any) {
-      toast.error(err.message || "Failed to redistribute queues.");
+      toast.error(err.message || t("feather-jury-redistribute-failed"));
     } finally {
       setIsRedistributing(false);
     }
@@ -181,7 +172,7 @@ export default function JuryHubClient({
     a.href = url;
     a.download = `feather_jury_stats_${code}.csv`;
     a.click();
-    toast.success("Downloaded jury_stats.csv");
+    toast.success(t("feather-jury-downloaded", "jury_stats.csv"));
   };
 
   // JSON Export Generator
@@ -193,7 +184,7 @@ export default function JuryHubClient({
     a.href = url;
     a.download = `feather_jury_stats_${code}.json`;
     a.click();
-    toast.success("Downloaded jury_stats.json");
+    toast.success(t("feather-jury-downloaded", "jury_stats.json"));
   };
 
   // Wikitable Generator
@@ -225,7 +216,7 @@ export default function JuryHubClient({
       toast.success(t("feather-jury-wikitable-copied"));
       setTimeout(() => setCopiedWikitable(false), 2000);
     } catch {
-      toast.error("Failed to copy wikitable to clipboard.");
+      toast.error(t("feather-copy-failed"));
     }
   };
 
@@ -237,81 +228,46 @@ export default function JuryHubClient({
     a.href = url;
     a.download = `feather_jury_report_${code}.txt`;
     a.click();
-    toast.success("Downloaded jury_report.txt");
+    toast.success(t("feather-jury-downloaded", "jury_report.txt"));
   };
 
   // Restrict View if not Jury or Owner
   if (!isJuryOrOwner) {
     return (
-      <div className="container mx-auto px-4 py-20 max-w-lg text-center space-y-5">
-        <div className="h-16 w-16 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto shadow-2xs border border-destructive/20">
-          <Lock className="h-8 w-8" />
-        </div>
+      <div className="mx-auto max-w-lg rounded-xl bg-card p-6 text-center ring-1 ring-border/70 shadow-sm space-y-4">
+        <Lock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
         <div className="space-y-2">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             {t("feather-jury-access-restricted-title")}
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             {t("feather-jury-access-restricted-desc")}
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-          <Link href={`/contests/${code}`} className="w-full sm:w-auto">
-            <Button variant="outline" size="sm" className="w-full sm:w-auto text-xs gap-1.5 cursor-pointer">
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-              <span>{t("feather-jury-back-dashboard")}</span>
-            </Button>
-          </Link>
-          {!me?.is_authenticated && (
+        {!me?.is_authenticated && (
+          <div className="flex justify-center pt-1">
             <a
               href={`${AUTH_BASE}/login`}
               className={buttonVariants({
                 variant: "default",
                 size: "sm",
-                className: "w-full sm:w-auto text-xs gap-1.5 font-semibold cursor-pointer shadow-xs",
+                className: "h-11 sm:h-8 gap-1.5 font-semibold cursor-pointer shadow-xs",
               })}
             >
               <WikimediaLogoIcon className="h-4 w-4" />
               <span>{t("feather-nav-login")}</span>
             </a>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl space-y-6">
+    <div className="space-y-6">
       
       {/* 1. Executive Navigation & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border/70">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Link
-              href={`/contests/${code}`}
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer group"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180 transition-transform group-hover:-translate-x-0.5" />
-              <span className="font-medium">{contest?.name || t("feather-nav-contests")}</span>
-            </Link>
-            <span className="text-border">•</span>
-            {contest?.wiki_dbname && (
-              <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 uppercase">
-                {contest.wiki_dbname}
-              </Badge>
-            )}
-            <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
-              {t("feather-jury-hub-badge")}
-            </Badge>
-          </div>
-
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-2xs">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span>{t("feather-jury-hub-title")}</span>
-          </h1>
-        </div>
+      <div className="flex flex-wrap justify-end gap-2.5">
 
         {/* Action Toolbar */}
         <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center">
@@ -321,7 +277,7 @@ export default function JuryHubClient({
               size="sm"
               onClick={handleRedistribute}
               disabled={isRedistributing}
-              className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
+              className="h-10 sm:h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
               title={t("feather-jury-btn-rebalance-hint")}
             >
               <RotateCw className={`h-3 w-3 ${isRedistributing ? "animate-spin" : ""}`} />
@@ -336,7 +292,7 @@ export default function JuryHubClient({
               className={buttonVariants({
                 variant: "outline",
                 size: "sm",
-                className: "h-8 text-xs gap-1.5 cursor-pointer shadow-2xs",
+                className: "h-10 sm:h-8 text-xs gap-1.5 cursor-pointer shadow-xs",
               })}
             >
               <Download className="h-3.5 w-3.5 opacity-80" />
@@ -348,16 +304,16 @@ export default function JuryHubClient({
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleExportCSV} className="text-xs cursor-pointer gap-2">
-                <FileText className="h-3.5 w-3.5 text-blue-500" />
-                <span>{t("feather-jury-export-csv")} (CSV)</span>
+                <FileText className="h-3.5 w-3.5 text-info" />
+                <span>{t("feather-jury-export-csv")}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportJSON} className="text-xs cursor-pointer gap-2">
-                <Code2 className="h-3.5 w-3.5 text-amber-500" />
-                <span>{t("feather-jury-export-json")} (JSON)</span>
+                <Code2 className="h-3.5 w-3.5 text-warning" />
+                <span>{t("feather-jury-export-json")}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportWikitableFile} className="text-xs cursor-pointer gap-2">
-                <Download className="h-3.5 w-3.5 text-emerald-500" />
-                <span>{t("feather-jury-export-wikitable")} (.txt)</span>
+                <Download className="h-3.5 w-3.5 text-success" />
+                <span>{t("feather-jury-export-wikitable")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -368,149 +324,17 @@ export default function JuryHubClient({
             className={buttonVariants({
               variant: "default",
               size: "sm",
-              className: "h-8 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs",
+              className: "h-10 sm:h-8 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs",
             })}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             <span>{t("feather-jury-open-queue")}</span>
-            <kbd className="hidden sm:inline-flex items-center text-[10px] font-mono font-semibold px-1 py-0.5 rounded bg-primary-foreground/20 text-primary-foreground ms-1">
+            <kbd className="hidden sm:inline-flex items-center text-xs font-mono font-semibold px-1 py-0.5 rounded bg-primary-foreground/20 text-primary-foreground ms-1">
               R
             </kbd>
           </Link>
         </div>
       </div>
-
-      {/* 2. Bento KPI Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        
-        {/* Metric 1: Total Submitted */}
-        <Card className="border-border/80 shadow-2xs bg-card/60">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-muted-foreground flex items-center justify-between">
-              <span>{t("feather-jury-stat-total-submitted")}</span>
-              <FileText className="h-3.5 w-3.5 text-muted-foreground/60" />
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
-              {stats ? n(stats.total_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              {contest?.wiki_dbname ? `${contest.wiki_dbname} submissions` : "All submissions"}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Metric 2: Pending Triage (Needs review) */}
-        <Card className="border-amber-500/30 bg-amber-500/5 shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                <span>{t("feather-jury-stat-pending")}</span>
-              </span>
-              <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-500/40 text-amber-700 dark:text-amber-400">
-                Backlog
-              </Badge>
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold font-mono text-amber-700 dark:text-amber-400">
-              {stats ? n(stats.pending_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <Link
-              href={`/contests/${code}/review`}
-              className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400 hover:underline mt-0.5 font-medium cursor-pointer"
-            >
-              <span>{t("feather-jury-btn-start-review")}</span>
-              <ChevronRight className="h-3 w-3" />
-            </Link>
-          </CardContent>
-        </Card>
-
-        {/* Metric 3: Accepted Articles */}
-        <Card className="border-emerald-500/30 bg-emerald-500/5 shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" />
-                <span>{t("feather-jury-stat-accepted")}</span>
-              </span>
-              {stats && stats.reviewed_articles > 0 && (
-                <Badge variant="outline" className="text-[9px] px-1 py-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 font-mono">
-                  {n(Math.round((stats.accepted_articles / stats.reviewed_articles) * 100))}% rate
-                </Badge>
-              )}
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
-              {stats ? n(stats.accepted_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Verified & counted
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Metric 4: Rejected / Disqualified */}
-        <Card className="border-destructive/30 bg-destructive/5 shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 pb-1">
-            <span className="text-[11px] font-medium text-destructive flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <XCircle className="h-3 w-3" />
-                <span>{t("feather-jury-stat-rejected")}</span>
-              </span>
-              {stats && stats.reviewed_articles > 0 && (
-                <Badge variant="outline" className="text-[9px] px-1 py-0 border-destructive/40 text-destructive font-mono">
-                  {n(Math.round((stats.rejected_articles / stats.reviewed_articles) * 100))}%
-                </Badge>
-              )}
-            </span>
-          </CardHeader>
-          <CardContent className="px-3.5 pb-3">
-            <div className="text-xl sm:text-2xl font-bold font-mono text-destructive">
-              {stats ? n(stats.rejected_articles) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Did not meet criteria
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 3. Overall Judging Progress Card */}
-      {stats && (
-        <Card className="border-border/80 shadow-2xs bg-card/60">
-          <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
-            <CardTitle className="text-xs sm:text-sm font-semibold flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              <span>{t("feather-jury-overall-progress")}</span>
-            </CardTitle>
-            <span className="font-mono text-xs font-bold text-primary">
-              {t(
-                "feather-jury-overall-judged",
-                stats.reviewed_articles,
-                stats.total_articles,
-                stats.progress_percent
-              )}
-            </span>
-          </CardHeader>
-          <CardContent className="p-4 space-y-2.5">
-            {/* Progress Track */}
-            <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden p-0.5 border border-border/40">
-              <div
-                className="h-full bg-primary rounded-full transition-all duration-500 shadow-2xs"
-                style={{ width: `${Math.min(100, Math.max(0, stats.progress_percent))}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium">
-              <span>{n(stats.reviewed_articles)} completed</span>
-              <span>{n(stats.pending_articles)} articles remaining</span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Jury Analytics Graphs */}
       {stats?.juries && stats.juries.length > 0 && (
@@ -519,7 +343,7 @@ export default function JuryHubClient({
 
       {/* 4. Tabbed Workspace: Workload, Decisions, and Wikitable */}
       <Tabs defaultValue="workload" className="space-y-4">
-        <TabsList className="bg-muted/70 p-1 border border-border/60">
+        <TabsList className="bg-muted/70 p-1 border border-border/60 max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="workload" className="text-xs gap-1.5 cursor-pointer">
             <Users className="h-3.5 w-3.5" />
             <span>{t("feather-jury-tab-workload")}</span>
@@ -536,12 +360,11 @@ export default function JuryHubClient({
 
         {/* Tab 1: Workload Distribution Table */}
         <TabsContent value="workload">
-          <Card className="border-border/80 shadow-2xs overflow-hidden bg-card/60">
+          <Card className="border-border/70 shadow-sm overflow-hidden bg-card">
             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Users className="h-4 w-4 text-primary" />
-                  <span>{t("feather-jury-workload-title")}</span>
+                        <span>{t("feather-jury-workload-title")}</span>
                 </CardTitle>
                 <CardDescription className="text-xs mt-0.5">
                   {t("feather-jury-workload-desc")}
@@ -566,7 +389,7 @@ export default function JuryHubClient({
                       <TableHead className="text-right text-xs">{t("feather-jury-col-accepted")}</TableHead>
                       <TableHead className="text-right text-xs">{t("feather-jury-col-rejected")}</TableHead>
                       <TableHead className="w-36 text-right text-xs">{t("feather-jury-col-progress")}</TableHead>
-                      <TableHead className="text-right text-xs">Action</TableHead>
+                      <TableHead className="text-right text-xs">{t("feather-jury-col-action")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -574,31 +397,31 @@ export default function JuryHubClient({
                       <TableRow key={jury.username} className="transition-colors hover:bg-muted/40">
                         <TableCell className="font-semibold text-xs sm:text-sm text-foreground">
                           <div className="flex items-center gap-2">
-                            <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px] uppercase shrink-0 border border-primary/20">
+                            <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase shrink-0 border border-primary/20">
                               {jury.username.charAt(0)}
                             </div>
                             <Link
                               href={`/contests/${code}/users/${encodeURIComponent(jury.username)}`}
-                              className="hover:text-primary hover:underline transition-colors truncate"
+                              className="hover:text-primary hover:underline transition-colors"
                             >
                               {jury.username}
                             </Link>
                             <UserBadge username={jury.username} contestRoles={contestRoles} />
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs">{n(jury.assigned)}</TableCell>
-                        <TableCell className="text-right font-mono text-xs font-semibold text-foreground">
+                        <TableCell className="text-right tabular-nums text-xs">{n(jury.assigned)}</TableCell>
+                        <TableCell className="text-right tabular-nums text-xs font-semibold text-foreground">
                           {n(jury.judged)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
-                          <span className={jury.remaining > 0 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-muted-foreground"}>
+                        <TableCell className="text-right tabular-nums text-xs">
+                          <span className={jury.remaining > 0 ? "text-warning dark:text-warning font-semibold" : "text-muted-foreground"}>
                             {n(jury.remaining)}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                        <TableCell className="text-right tabular-nums text-xs text-success font-medium">
                           {n(jury.accepted)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-destructive">
+                        <TableCell className="text-right tabular-nums text-xs text-destructive">
                           {n(jury.rejected)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -609,7 +432,7 @@ export default function JuryHubClient({
                                 style={{ width: `${jury.progress_percent}%` }}
                               />
                             </div>
-                            <span className="font-mono text-[11px] font-bold">{n(jury.progress_percent)}%</span>
+                            <span className="tabular-nums text-xs font-bold">{n(jury.progress_percent)}%</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
@@ -618,7 +441,7 @@ export default function JuryHubClient({
                             className={buttonVariants({
                               variant: "ghost",
                               size: "xs",
-                              className: "text-[11px] gap-1 cursor-pointer text-primary hover:text-primary",
+                              className: "text-xs gap-1 cursor-pointer text-primary hover:text-primary",
                             })}
                           >
                             <span>{t("feather-jury-action-review-assigned")}</span>
@@ -640,12 +463,11 @@ export default function JuryHubClient({
 
         {/* Tab 2: Decisions Breakdown Table */}
         <TabsContent value="decisions">
-          <Card className="border-border/80 shadow-2xs overflow-hidden bg-card/60">
+          <Card className="border-border/70 shadow-sm overflow-hidden bg-card">
             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>{t("feather-jury-decisions-title")}</span>
+                        <span>{t("feather-jury-decisions-title")}</span>
                 </CardTitle>
                 <CardDescription className="text-xs mt-0.5">
                   {t("feather-jury-decisions-desc")}
@@ -685,23 +507,23 @@ export default function JuryHubClient({
                             <UserBadge username={jury.username} contestRoles={contestRoles} />
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs font-bold text-foreground">
+                        <TableCell className="text-right tabular-nums text-xs font-bold text-foreground">
                           {n(jury.judged)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <TableCell className="text-right tabular-nums text-xs text-success font-semibold">
                           {n(jury.accepted)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-destructive">
+                        <TableCell className="text-right tabular-nums text-xs text-destructive">
                           {n(jury.rejected)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                           {n(jury.skipped)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs font-bold">
+                        <TableCell className="text-right tabular-nums text-xs font-bold">
                           <span
-                            className={`inline-flex px-1.5 py-0.5 rounded text-[11px] ${
+                            className={`inline-flex px-1.5 py-0.5 rounded text-xs ${
                               jury.acceptance_rate >= 50
-                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                                ? "bg-success/10 text-success border border-success/20"
                                 : "bg-muted text-muted-foreground border border-border/50"
                             }`}
                           >
@@ -723,7 +545,7 @@ export default function JuryHubClient({
 
         {/* Tab 3: On-Wiki Wikitable Export */}
         <TabsContent value="wikitable">
-          <Card className="border-border/80 shadow-2xs bg-card/60">
+          <Card className="border-border/70 shadow-sm bg-card">
             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/15 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -738,10 +560,10 @@ export default function JuryHubClient({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyWikitable}
-                className="h-8 text-xs gap-1.5 cursor-pointer shadow-2xs"
+                className="h-10 sm:h-8 text-xs gap-1.5 cursor-pointer shadow-xs"
               >
                 {copiedWikitable ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "High-throughput contest management and judging platform for Wikipedia and Wikimedia projects.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#171717",
+    background_color: "#f6f5f3",
+    theme_color: "#1c1b1a",
     categories: ["utilities", "productivity"],
     icons: [
       {

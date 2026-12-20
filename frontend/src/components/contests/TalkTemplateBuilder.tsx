@@ -299,7 +299,7 @@ export default function TalkTemplateBuilder({
                   handleItemChange(lastIdx, updated);
                 }
               }}
-              className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-muted/60 hover:bg-muted text-foreground border border-border/70 hover:border-primary/40 cursor-pointer transition-colors"
+              className="px-1.5 py-0.5 rounded text-[10px] tabular-nums font-medium bg-muted/60 hover:bg-muted text-foreground border border-border/70 hover:border-primary/40 cursor-pointer transition-colors"
               title={`${v.tag} — ${v.label}`}
             >
               <span className="text-primary font-bold">{v.tag}</span>

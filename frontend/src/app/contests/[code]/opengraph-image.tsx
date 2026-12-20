@@ -109,7 +109,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
             width: "450px",
             height: "450px",
             borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%)",
+            background: "radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, transparent 70%)",
           }}
         />
         <div
@@ -120,7 +120,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
             width: "400px",
             height: "400px",
             borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%)",
+            background: "radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, transparent 70%)",
           }}
         />
 
@@ -181,7 +181,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
               style={{
                 display: "flex",
                 alignItems: "center",
-                backgroundColor: isEnded ? "#27272a" : isLive ? "rgba(16, 185, 129, 0.15)" : "rgba(59, 130, 246, 0.15)",
+                backgroundColor: isEnded ? "#27272a" : isLive ? "rgba(255, 255, 255, 0.06)" : "rgba(59, 130, 246, 0.15)",
                 border: `1px solid ${isEnded ? "#3f3f46" : isLive ? "rgba(16, 185, 129, 0.35)" : "rgba(59, 130, 246, 0.35)"}`,
                 borderRadius: "9999px",
                 padding: "6px 16px",
@@ -303,7 +303,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
             <span style={{ fontSize: "12px", fontWeight: 600, color: "#34d399", textTransform: "uppercase", letterSpacing: "0.5px" }}>
               Accepted
             </span>
-            <span style={{ fontSize: "24px", fontWeight: 800, color: "#10b981" }}>
+            <span style={{ fontSize: "24px", fontWeight: 800, color: "#e5e5e5" }}>
               {acceptedArticles} {totalArticles > 0 ? `(${acceptanceRate}%)` : ""}
             </span>
           </div>

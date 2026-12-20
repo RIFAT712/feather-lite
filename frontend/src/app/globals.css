@@ -20,6 +20,16 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
+  --color-medal-gold: var(--medal-gold);
+  --color-scrim: var(--scrim);
+  --color-medal-silver: var(--medal-silver);
+  --color-medal-bronze: var(--medal-bronze);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
@@ -48,100 +58,136 @@
   --radius-2xl: calc(var(--radius) * 1.5);
   --radius-3xl: calc(var(--radius) * 1.75);
   --radius-4xl: calc(var(--radius) * 2);
+  /* One elevation scale for every shadow utility (values below, per theme). */
+  --shadow-2xs: var(--elev-0);
+  --shadow-xs: var(--elev-0);
+  --shadow-sm: var(--elev-1);
+  --shadow: var(--elev-1);
+  --shadow-md: var(--elev-2);
+  --shadow-lg: var(--elev-3);
+  --shadow-xl: var(--elev-3);
+  --shadow-2xl: var(--elev-3);
+  /* inset-shadow-well: sunken fields. inset-shadow-highlight: top edge of raised controls. */
+  --inset-shadow-well: var(--inset);
+  --inset-shadow-highlight: var(--hl);
 }
+
+/* ============================================================
+   Themes. Surfaces (page, cards, borders, text) are the same soft
+   black on off-white in every theme, never pure #000/#fff. A colour
+   theme (html[data-theme="..."], chosen in the appearance menu) only
+   changes the accent: buttons, links, focus rings, active tabs.
+     --h / --nc   neutral tint hue / chroma (shared by all themes)
+     --ph --pc    accent hue / chroma
+     --pl  --pfl  accent lightness and its text lightness, light mode
+     --pld --pfd  the same for dark mode (mid-tone at full chroma with dark
+                  text: readable as a button and as a link, never pastel)
+   success / warning / destructive mark statuses and never change with
+   the theme. Components use tokens (bg-primary, text-success/80 ...),
+   never Tailwind palettes or literals: `pnpm check:colors` enforces it.
+   ============================================================ */
+:root, [data-theme="graphite"] {
+  --h: 85; --nc: 0.003;
+  --ph: 85; --pc: 0.004; --pl: 0.25; --pfl: 0.975; --pld: 0.92; --pfd: 0.22;
+}
+[data-theme="ink"]    { --ph: 264; --pc: 0.13; --pl: 0.46; --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
+[data-theme="forest"] { --ph: 158; --pc: 0.11; --pl: 0.44; --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
+[data-theme="plum"]   { --ph: 318; --pc: 0.12; --pl: 0.44; --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
+[data-theme="ember"]  { --ph: 42;  --pc: 0.13; --pl: 0.5;  --pfl: 0.975; --pld: 0.7;  --pfd: 0.2; }
 
 :root {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", sans-serif;
-  --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", sans-serif;
-  --font-serif: "Linux Libertine", Georgia, Times, "Source Serif 4", serif;
-  --font-mono: ui-monospace, Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
   color-scheme: light;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", sans-serif;
+  --font-heading: var(--font-sans);
+  --font-serif: "Linux Libertine", Georgia, Times, "Source Serif 4", serif;
+  --font-mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 0.5rem;
   --scrollbar-track: transparent;
-  --scrollbar-thumb: oklch(0.6 0 0);
-  --scrollbar-thumb-hover: oklch(0.4 0 0);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  /* Stats chart marks only (never text); validated for color-vision deficiency. */
+  --scrollbar-thumb: oklch(0.84 var(--nc) var(--h));
+  --scrollbar-thumb-hover: oklch(0.7 var(--nc) var(--h));
+  /* Elevation: 0 hairline (controls), 1 resting (cards), 2 raised (hover,
+     sticky bars), 3 floating (menus, popovers, dialogs). Layered and soft;
+     the shadow takes the theme's tint. --hl is the top highlight of raised
+     controls (buttons, active tabs). */
+  --sh: oklch(0.25 calc(var(--nc) * 3) var(--h));
+  --elev-0: 0 1px 1px color-mix(in oklch, var(--sh) 6%, transparent);
+  --elev-1: 0 1px 2px color-mix(in oklch, var(--sh) 6%, transparent), 0 2px 6px -1px color-mix(in oklch, var(--sh) 7%, transparent);
+  --elev-2: 0 1px 2px color-mix(in oklch, var(--sh) 6%, transparent), 0 6px 16px -4px color-mix(in oklch, var(--sh) 12%, transparent);
+  --elev-3: 0 2px 4px color-mix(in oklch, var(--sh) 6%, transparent), 0 16px 40px -8px color-mix(in oklch, var(--sh) 22%, transparent);
+  --hl: inset 0 1px 0 oklch(1 0 0 / 0.14);
+  --inset: inset 0 1px 2px color-mix(in oklch, var(--sh) 7%, transparent);
+  --background: oklch(0.966 var(--nc) var(--h)); --foreground: oklch(0.23 calc(var(--nc) * 1.4) var(--h));
+  --card: oklch(0.992 calc(var(--nc) * 0.5) var(--h)); --card-foreground: var(--foreground);
+  --popover: var(--card); --popover-foreground: var(--foreground);
+  --primary: oklch(var(--pl) var(--pc) var(--ph)); --primary-foreground: oklch(var(--pfl) calc(var(--nc) * 0.6) var(--h));
+  --secondary: oklch(0.945 var(--nc) var(--h)); --secondary-foreground: oklch(0.27 calc(var(--nc) * 1.4) var(--h));
+  --muted: oklch(0.945 var(--nc) var(--h)); --muted-foreground: oklch(0.48 calc(var(--nc) * 1.6) var(--h));
+  --accent: oklch(0.935 calc(var(--nc) + var(--pc) * 0.18) var(--ph)); --accent-foreground: oklch(calc(var(--pl) - 0.04) var(--pc) var(--ph));
+  --destructive: oklch(0.52 0.18 27); --destructive-foreground: var(--primary-foreground);
+  --success: oklch(0.5 0.1 165); --success-foreground: var(--primary-foreground);
+  --warning: oklch(0.55 0.11 65); --warning-foreground: var(--primary-foreground);
+  --info: var(--primary); --info-foreground: var(--primary-foreground);
+  --border: oklch(0.9 var(--nc) var(--h)); --input: oklch(0.855 calc(var(--nc) * 1.3) var(--h)); --ring: oklch(calc(var(--pl) + 0.12) var(--pc) var(--ph));
+  --chart-1: var(--primary); --chart-2: oklch(0.47 0.12 150); --chart-3: oklch(0.52 0.12 70); --chart-4: oklch(0.5 0.19 27); --chart-5: oklch(0.6 var(--nc) var(--h));
+  /* Chart marks only (never text). Status trio validated for color-vision
+     deficiency; pending is under 3:1 on white, so charts carry labels and a
+     table view. */
   --chart-accepted: oklch(0.52 0.115 172); --chart-pending: oklch(0.76 0.15 72); --chart-rejected: oklch(0.55 0.2 27);
-  --chart-neutral: oklch(0.55 0 0);
-  --heat-1: oklch(0.62 0 0); --heat-2: oklch(0.5 0 0); --heat-3: oklch(0.37 0 0); --heat-4: oklch(0.22 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.375rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --chart-neutral: oklch(0.55 var(--nc) var(--h));
+  /* Dims the page behind dialogs. */
+  --scrim: oklch(0.18 var(--nc) var(--h) / 0.32);
+  /* Leaderboard medals: icons only. */
+  --medal-gold: oklch(0.72 0.14 85); --medal-silver: oklch(0.66 0.01 85); --medal-bronze: oklch(0.58 0.11 55);
+  /* Heatmap ramp (one hue): step 1 is >= 3:1 on the card; zero is an outlined empty cell. */
+  --heat-1: oklch(0.62 0.07 180); --heat-2: oklch(0.5 0.08 180); --heat-3: oklch(0.37 0.07 180); --heat-4: oklch(0.22 0.04 180);
+  --sidebar: oklch(0.96 var(--nc) var(--h)); --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent); --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border); --sidebar-ring: var(--ring);
+}
+.dark {
+  color-scheme: dark;
+  --scrollbar-thumb: oklch(0.36 var(--nc) var(--h));
+  --scrollbar-thumb-hover: oklch(0.48 var(--nc) var(--h));
+  /* Shadows barely read on dark: each level adds a faint top highlight. */
+  --elev-0: inset 0 1px 0 oklch(1 0 0 / 0.03), 0 1px 1px oklch(0 0 0 / 0.3);
+  --elev-1: inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 2px oklch(0 0 0 / 0.35), 0 3px 8px -2px oklch(0 0 0 / 0.3);
+  --elev-2: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 2px 4px oklch(0 0 0 / 0.35), 0 8px 20px -4px oklch(0 0 0 / 0.45);
+  --elev-3: inset 0 1px 0 oklch(1 0 0 / 0.07), 0 4px 8px oklch(0 0 0 / 0.35), 0 20px 48px -8px oklch(0 0 0 / 0.6);
+  --hl: inset 0 1px 0 oklch(1 0 0 / 0.22);
+  --inset: inset 0 1px 2px oklch(0 0 0 / 0.25);
+  --background: oklch(0.195 calc(var(--nc) * 1.4) var(--h)); --foreground: oklch(0.93 var(--nc) var(--h));
+  --card: oklch(0.235 calc(var(--nc) * 1.4) var(--h));
+  --popover: oklch(0.26 calc(var(--nc) * 1.4) var(--h));
+  --primary: oklch(var(--pld) var(--pc) var(--ph)); --primary-foreground: oklch(var(--pfd) calc(var(--nc) * 1.4) var(--h));
+  --secondary: oklch(0.285 calc(var(--nc) * 1.4) var(--h)); --secondary-foreground: var(--foreground);
+  --muted: oklch(0.285 calc(var(--nc) * 1.4) var(--h)); --muted-foreground: oklch(0.72 calc(var(--nc) * 1.4) var(--h));
+  --accent: oklch(0.3 calc(var(--nc) * 1.4 + var(--pc) * 0.2) var(--ph)); --accent-foreground: oklch(0.93 calc(var(--nc) + var(--pc) * 0.25) var(--ph));
+  --destructive: oklch(0.7 0.15 22); --destructive-foreground: oklch(0.22 calc(var(--nc) * 1.4) var(--h));
+  --success-foreground: var(--destructive-foreground); --warning-foreground: var(--destructive-foreground);
+  --success: oklch(0.76 0.1 165);
+  --warning: oklch(0.8 0.1 75);
+  --border: oklch(0.32 calc(var(--nc) * 1.4) var(--h)); --input: oklch(0.37 calc(var(--nc) * 1.5) var(--h)); --ring: oklch(var(--pld) var(--pc) var(--ph));
+  --chart-2: oklch(0.75 0.14 150); --chart-3: oklch(0.8 0.13 80); --chart-4: oklch(0.7 0.17 22); --chart-5: oklch(0.6 var(--nc) var(--h));
+  --chart-accepted: oklch(0.66 0.115 182); --chart-pending: oklch(0.7 0.15 75); --chart-rejected: oklch(0.6 0.19 25);
+  --chart-neutral: oklch(0.65 var(--nc) var(--h));
+  --scrim: oklch(0.08 var(--nc) var(--h) / 0.55);
+  --medal-gold: oklch(0.8 0.13 85); --medal-silver: oklch(0.76 0.01 85); --medal-bronze: oklch(0.68 0.1 55);
+  --heat-1: oklch(0.5 0.07 180); --heat-2: oklch(0.64 0.08 180); --heat-3: oklch(0.79 0.07 180); --heat-4: oklch(0.94 0.03 180);
+  --sidebar: oklch(0.22 calc(var(--nc) * 1.4) var(--h));
 }
 
-.dark {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", sans-serif;
-  --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, "Noto Sans Bengali", "Kalpurush", "SolaimanLipi", sans-serif;
-  --font-serif: "Linux Libertine", Georgia, Times, "Source Serif 4", serif;
-  --font-mono: ui-monospace, Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
-  color-scheme: dark;
-  --scrollbar-track: transparent;
-  --scrollbar-thumb: oklch(0.48 0 0);
-  --scrollbar-thumb-hover: oklch(0.68 0 0);
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-accepted: oklch(0.66 0.115 182); --chart-pending: oklch(0.7 0.15 75); --chart-rejected: oklch(0.56 0.2 25);
-  --chart-neutral: oklch(0.65 0 0);
-  --heat-1: oklch(0.5 0 0); --heat-2: oklch(0.64 0 0); --heat-3: oklch(0.79 0 0); --heat-4: oklch(0.94 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Theme picker dot: an element with data-theme="x" previews that theme's accent. */
+.theme-swatch { background: oklch(var(--pl) var(--pc) var(--ph)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent); }
+.dark .theme-swatch { background: oklch(var(--pld) var(--pc) var(--ph)); }
+
+/* Headings use the heading face; numbers line up without monospace. */
+h1, h2, h3 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.01em;
+}
+.tabular-nums, td, th {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {

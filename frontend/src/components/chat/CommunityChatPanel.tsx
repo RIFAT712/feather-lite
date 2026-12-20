@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { loginHref, requestedLang } from "@/lib/langParam";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchChatMessages,
@@ -33,7 +32,6 @@ import {
   Info,
   Layers,
   MessageCircle,
-  ExternalLink,
 } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
@@ -78,9 +76,7 @@ export default function CommunityChatPanel({
 }: CommunityChatPanelProps) {
   const { t, formatDate, n } = useI18n();
   const queryClient = useQueryClient();
-  const pathname = usePathname();
-  const isStandaloneChatPage = pathname?.endsWith("/chat");
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Active channel: "local" (contest chat) vs "campaign" (umbrella lounge)
   const [activeChannel, setActiveChannel] = useState<"local" | "campaign">("local");
@@ -136,11 +132,11 @@ export default function CommunityChatPanel({
 
   const messages: CommunityChatMessage[] = messagesData?.items || [];
 
-  // Scroll to bottom when messages update
+  // Keep the newest message in view by scrolling the list itself. scrollIntoView would also
+  // scroll the page, pulling the contest header and tabs out of sight.
   useEffect(() => {
-    if (messages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
+    const el = listRef.current;
+    if (el && messages.length > 0) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   // Mutation: Post Message
@@ -223,11 +219,12 @@ export default function CommunityChatPanel({
   const cannotPost = !currentUsername || isUserMuted || isUserBanned || (myStatus && !myStatus.can_chat);
 
   return (
-    <Card className="border border-border/80 shadow-xs bg-card overflow-hidden">
+    <Card className="border border-border/70 shadow-sm bg-card overflow-hidden">
       {/* Header with Channel Switcher and Security Actions */}
       <CardHeader className="p-3.5 sm:p-4 border-b border-border/60 bg-muted/20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Channel Tabs */}
+          {/* Channel switcher: only when there is a second (campaign) channel to switch to */}
+          {(isUmbrella || parentContestId) ? (
           <div className="flex items-center gap-1.5 p-1 rounded-lg bg-muted/60 border border-border/40 w-fit">
             <button
               type="button"
@@ -252,11 +249,12 @@ export default function CommunityChatPanel({
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Layers className="h-3.5 w-3.5 text-amber-500" />
+                <Layers className="h-3.5 w-3.5 text-warning" />
                 <span>{t("feather-chat-tab-campaign")}</span>
               </button>
             )}
           </div>
+          ) : <span aria-hidden="true" />}
 
           {/* Right Status Actions & Admin Tools */}
           <div className="flex items-center gap-2">
@@ -265,32 +263,19 @@ export default function CommunityChatPanel({
               size="sm"
               onClick={() => refetchMessages()}
               disabled={isFetchingMessages}
-              className="h-7 px-2 text-[11px] gap-1 cursor-pointer"
+              className="h-10 sm:h-7 px-2 text-xs gap-1 cursor-pointer"
               title={t("feather-chat-refresh-title")}
             >
               <RefreshCw className={`h-3 w-3 ${isFetchingMessages ? "animate-spin" : ""}`} />
             </Button>
 
-            {!isStandaloneChatPage && (
-              <Link href={`/contests/${contestCode}/chat`}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2.5 text-[11px] gap-1.5 font-medium cursor-pointer"
-                  title={t("feather-chat-open-full")}
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span className="hidden md:inline">{t("feather-chat-open-full")}</span>
-                </Button>
-              </Link>
-            )}
 
             {isJuryOrAdmin && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsLogDialogOpen(true)}
-                className="h-7 px-2.5 text-[11px] gap-1.5 font-medium cursor-pointer border-primary/30 text-primary hover:bg-primary/5"
+                className="h-10 sm:h-7 px-2.5 text-xs gap-1.5 font-medium cursor-pointer border-primary/30 text-primary hover:bg-primary/5"
               >
                 <Shield className="h-3.5 w-3.5" />
                 <span>{t("feather-chat-mod-drawer-title")}</span>
@@ -310,8 +295,8 @@ export default function CommunityChatPanel({
         )}
 
         {isUserMuted && !isUserBanned && (
-          <div className="p-3 bg-amber-500/10 border-b border-amber-500/30 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-200">
-            <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+          <div className="p-3 bg-warning/10 border-b border-warning/30 flex items-center gap-2.5 text-xs text-warning dark:text-warning">
+            <Clock className="h-4 w-4 shrink-0 text-warning" />
             <span className="font-medium">
               {t(
                 "feather-chat-timed-out-banner",
@@ -334,7 +319,7 @@ export default function CommunityChatPanel({
               variant="ghost"
               size="sm"
               onClick={() => setAutoModError(null)}
-              className="h-6 px-2 text-[10px]"
+              className="h-6 px-2 text-xs"
             >
               {t("feather-chat-mod-dismiss")}
             </Button>
@@ -342,7 +327,7 @@ export default function CommunityChatPanel({
         )}
 
         {/* Messages Stream Container */}
-        <div className="h-[55dvh] min-h-[260px] sm:h-[420px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3.5 bg-muted/5">
+        <div ref={listRef} className="h-[min(60dvh,520px)] min-h-[260px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3.5 bg-muted/5">
           {isLoadingMessages ? (
             <div className="h-full flex items-center justify-center text-xs text-muted-foreground gap-2">
               <RefreshCw className="h-4 w-4 animate-spin text-primary" />
@@ -351,13 +336,10 @@ export default function CommunityChatPanel({
           ) : messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
               <div className="h-10 w-10 rounded-full bg-muted/60 flex items-center justify-center mb-2.5">
-                <MessageSquare className="h-5 w-5 text-muted-foreground/60" />
+                <MessageSquare className="h-5 w-5 text-muted-foreground" />
               </div>
               <p className="text-xs font-medium text-foreground max-w-sm">
                 {t("feather-chat-empty")}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-1 max-w-xs">
-                {t("feather-chat-rules-hint")}
               </p>
             </div>
           ) : (
@@ -374,7 +356,7 @@ export default function CommunityChatPanel({
                   {/* Avatar / Brand Icon */}
                   <div className="shrink-0 mt-0.5">
                     <div
-                      className={`h-7 w-7 rounded-full flex items-center justify-center font-bold text-[11px] border ${
+                      className={`h-7 w-7 rounded-full flex items-center justify-center font-bold text-xs border ${
                         isSysopOrJury
                           ? "bg-primary/10 text-primary border-primary/25"
                           : "bg-muted text-foreground/80 border-border"
@@ -396,12 +378,12 @@ export default function CommunityChatPanel({
                       <UserBadge username={msg.username} role={msg.user_role as any} contestRoles={contestRoles} />
 
                       {msg.is_campaign_chat && (
-                        <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-500/30 text-amber-600">
+                        <Badge variant="outline" className="text-xs px-1 py-0 border-warning/30 text-warning">
                           {t("feather-chat-badge-campaign")}
                         </Badge>
                       )}
 
-                      <span className="text-[10px] text-muted-foreground ml-auto">
+                      <span className="text-xs text-muted-foreground ml-auto">
                         {formatDate(msg.created_at)}
                       </span>
 
@@ -427,14 +409,14 @@ export default function CommunityChatPanel({
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               onClick={() => openModerationModal(msg.username, "warn")}
-                              className="gap-1.5 cursor-pointer text-amber-600 dark:text-amber-400"
+                              className="gap-1.5 cursor-pointer text-warning dark:text-warning"
                             >
                               <AlertTriangle className="h-3.5 w-3.5" />
                               <span>{t("feather-chat-mod-action-warn")}</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => openModerationModal(msg.username, "timeout")}
-                              className="gap-1.5 cursor-pointer text-orange-600 dark:text-orange-400"
+                              className="gap-1.5 cursor-pointer text-warning dark:text-warning"
                             >
                               <Clock className="h-3.5 w-3.5" />
                               <span>{t("feather-chat-mod-action-timeout")}</span>
@@ -453,8 +435,8 @@ export default function CommunityChatPanel({
 
                     {/* Content */}
                     {msg.is_deleted ? (
-                      <p className="mt-1 text-muted-foreground italic flex items-center gap-1.5 text-[11px]">
-                        <ShieldAlert className="h-3 w-3 text-muted-foreground/60 shrink-0" />
+                      <p className="mt-1 text-muted-foreground italic flex items-center gap-1.5 text-xs">
+                        <ShieldAlert className="h-3 w-3 text-muted-foreground shrink-0" />
                         <span>{t("feather-chat-deleted-msg", msg.deleted_reason || t("feather-chat-deleted-default-reason"))}</span>
                       </p>
                     ) : (
@@ -467,7 +449,6 @@ export default function CommunityChatPanel({
               );
             })
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Input Composer Section */}
@@ -498,7 +479,7 @@ export default function CommunityChatPanel({
                         : t("feather-chat-muted-placeholder")
                       : t("feather-chat-input-placeholder")
                   }
-                  className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-border bg-background text-base sm:text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-border bg-background text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                   maxLength={1000}
                 />
                 <Button
@@ -513,12 +494,12 @@ export default function CommunityChatPanel({
               </div>
 
               {/* Guidelines Hint */}
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground px-1">
-                <span className="flex items-center gap-1 truncate">
-                  <Info className="h-2.5 w-2.5 shrink-0" />
+              <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                <span className="flex min-w-0 items-start gap-1">
+                  <Info className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{t("feather-chat-rules-hint")}</span>
                 </span>
-                <span className="shrink-0 ml-2 font-mono">{n(messageText.length)}/{n(1000)}</span>
+                <span className="shrink-0 ml-2 tabular-nums">{n(messageText.length)}/{n(1000)}</span>
               </div>
             </form>
           )}
@@ -658,22 +639,22 @@ export default function CommunityChatPanel({
                             ? "secondary"
                             : "outline"
                         }
-                        className="text-[10px] uppercase font-mono px-1.5 py-0"
+                        className="text-xs uppercase tabular-nums px-1.5 py-0"
                       >
                         {t(`feather-chat-mod-act-${log.action}`)}
                       </Badge>
                       {log.timeout_until && (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {t("feather-chat-until-date", formatDate(log.timeout_until))}
                         </span>
                       )}
                     </div>
                     {log.reason && (
-                      <p className="text-[11px] text-muted-foreground truncate max-w-md">
+                      <p className="text-xs text-muted-foreground truncate max-w-md">
                         {log.reason}
                       </p>
                     )}
-                    <div className="text-[10px] text-muted-foreground/80">
+                    <div className="text-xs text-muted-foreground">
                       {t("feather-chat-by-moderator", log.moderated_by)} • {formatDate(log.created_at)}
                     </div>
                   </div>
@@ -689,9 +670,9 @@ export default function CommunityChatPanel({
                         setModReason(t("feather-chat-mod-reason-lifted"));
                         moderateMutation.mutate();
                       }}
-                      className="h-7 px-2 text-[11px] gap-1 shrink-0 cursor-pointer"
+                      className="h-10 sm:h-7 px-2 text-xs gap-1 shrink-0 cursor-pointer"
                     >
-                      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                      <CheckCircle2 className="h-3 w-3 text-success" />
                       <span>{t("feather-chat-mod-lift-btn")}</span>
                     </Button>
                   )}

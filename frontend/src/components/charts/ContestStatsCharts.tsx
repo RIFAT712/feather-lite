@@ -83,12 +83,7 @@ export function StatusDonut({ counts }: { counts: { accepted: number; pending: n
             offset += len;
             return seg;
           })}
-          <text x="70" y="68" textAnchor="middle" className="fill-foreground text-[22px] font-bold">
-            {n(total)}
-          </text>
-          <text x="70" y="86" textAnchor="middle" className="fill-muted-foreground text-[10px]">
-            {t("feather-stats-chart-articles")}
-          </text>
+
         </svg>
         <ul className="w-full space-y-2 text-sm">
           {STATUS.map(({ key, color, label, Icon }) => (
@@ -196,7 +191,7 @@ export function WordHistogram({ buckets, minWords }: { buckets: ContestWordBucke
         {[0, top / 2, top].map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth="1" />
-            <text x={pad.l - 6} y={y(v) + 3} textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">
+            <text x={pad.l - 6} y={y(v) + 3} textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
               {n(v)}
             </text>
           </g>
@@ -216,7 +211,7 @@ export function WordHistogram({ buckets, minWords }: { buckets: ContestWordBucke
                 <title>{`${bandLabel(b)}: ${n(b.count)}`}</title>
               </rect>
               {(i % labelEvery === 0 || !b.to) && (
-                <text x={pad.l + i * slot} y={H - 10} className="fill-muted-foreground text-[10px] tabular-nums">
+                <text x={pad.l + i * slot} y={H - 10} className="fill-muted-foreground text-xs tabular-nums">
                   {b.to ? n(b.from) : `${n(b.from)}+`}
                 </text>
               )}
@@ -226,7 +221,7 @@ export function WordHistogram({ buckets, minWords }: { buckets: ContestWordBucke
         {minX !== null && (
           <g>
             <line x1={minX} x2={minX} y1={pad.t} y2={pad.t + plotH} stroke="var(--foreground)" strokeWidth="1.5" />
-            <text x={minX + 4} y={pad.t + 9} className="fill-foreground text-[10px] font-medium">
+            <text x={minX + 4} y={pad.t + 9} className="fill-foreground text-xs font-medium">
               {t("feather-stats-chart-words-min", n(minWords))}
             </text>
           </g>
@@ -266,7 +261,7 @@ export function SubmissionHeatmap({ grid, timeZone }: { grid: number[][]; timeZo
   return (
     <div>
       <div className="overflow-x-auto">
-        <div className="grid min-w-[440px] grid-cols-[2.5rem_repeat(24,minmax(0,1fr))] gap-[2px] text-[10px]">
+        <div className="grid min-w-[440px] grid-cols-[2.5rem_repeat(24,minmax(0,1fr))] gap-[2px] text-xs">
           <span />
           {hours.map((h) => (
             <span key={h} className="text-center text-muted-foreground tabular-nums">
@@ -288,7 +283,7 @@ export function SubmissionHeatmap({ grid, timeZone }: { grid: number[][]; timeZo
           ))}
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{t("feather-stats-chart-heatmap-tz", timeZone)}</span>
         <span className="inline-flex items-center gap-1">
           {t("feather-stats-chart-heatmap-less")}

@@ -126,7 +126,7 @@ export const LIGHT_CSS = `
     line-height: 1.75;
     margin: 0;
     padding: 16px 20px 48px;
-    max-width: 900px;
+    max-width: 72ch;
   }
   a { color: #2563eb !important; text-decoration: none; }
   a:visited { color: #7c3aed !important; }
@@ -158,7 +158,7 @@ export const DARK_CSS = `
     line-height: 1.75;
     margin: 0;
     padding: 16px 20px 48px;
-    max-width: 900px;
+    max-width: 72ch;
   }
   a { color: #60a5fa !important; text-decoration: none; }
   a:visited { color: #c084fc !important; }
@@ -184,11 +184,30 @@ export const DARK_CSS = `
   img { max-width: 100%; height: auto; }
 `;
 
+// Keys typed while the article has focus never reach the review console (the iframe is
+// sandboxed), so shortcut keys are forwarded to the parent. Space, arrows and paging keys
+// stay here: they scroll the article.
+export const KEY_FORWARD_JS = `
+  (function() {
+    function send(e, up) {
+      if (e.ctrlKey || e.metaKey) return;
+      var k = e.key;
+      if (k !== 'Escape' && (k.length !== 1 || k === ' ')) return;
+      parent.postMessage({ type: 'rq-key', up: up, key: k, shiftKey: e.shiftKey, altKey: e.altKey, repeat: e.repeat }, '*');
+    }
+    document.addEventListener('keydown', function(e) { send(e, false); });
+    document.addEventListener('keyup', function(e) { send(e, true); });
+  })();
+`;
+
 export function buildWikiPreviewSrcdoc(
   html: string,
   wikiUrl: string = "https://bn.wikipedia.org",
   isDark: boolean = false,
-  lang: string = "bn"
+  lang: string = "bn",
+  // The console's surface colour (resolved by the parent, the frame can't read its tokens),
+  // so the article sits on the same colour as the bars around it, not on pure white.
+  surface: string = ""
 ): string {
   const safeWikiUrl = wikiUrl.endsWith("/") ? wikiUrl : `${wikiUrl}/`;
   const baseHref = safeWikiUrl.includes("/wiki/") ? safeWikiUrl : `${safeWikiUrl}wiki/`;
@@ -200,11 +219,12 @@ export function buildWikiPreviewSrcdoc(
 <head>
 <meta charset="utf-8">
 <base href="${baseHref}">
-<style>${css}</style>
+<style>${css}html { max-width: none; } body { margin: 0 auto; }${surface ? `html, body { background: ${surface} !important; }` : ""}</style>
 </head>
 <body class="mw-body mw-parser-output">
 ${body}
 <script>${COLLAPSIBLE_JS}<\/script>
+<script>${KEY_FORWARD_JS}<\/script>
 </body>
 </html>`;
 }

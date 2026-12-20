@@ -60,8 +60,8 @@ export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputPro
             onBlur?.(e);
           }}
           className={cn(
-            "peer block w-full rounded-md border border-input/90 bg-transparent px-3.5 h-11 text-xs sm:text-sm text-foreground transition-all duration-150 outline-none cursor-text",
-            "focus:border-primary focus:ring-1 focus:ring-primary",
+            "peer block w-full rounded-md border border-input/90 bg-transparent inset-shadow-well hover:border-muted-foreground/40 px-3.5 h-11 text-xs sm:text-sm text-foreground transition-all duration-150 outline-none cursor-text",
+            "focus:border-ring focus:ring-3 focus:ring-ring/40 focus:hover:border-ring",
             error && "border-destructive focus:border-destructive focus:ring-destructive",
             disabled && "cursor-not-allowed opacity-50 bg-muted/30",
             className
@@ -150,7 +150,7 @@ export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTe
           }}
           className={cn(
             "peer block w-full rounded-md border border-input/90 bg-transparent px-3.5 py-3 text-xs sm:text-sm text-foreground transition-all duration-150 outline-none leading-relaxed cursor-text",
-            "focus:border-primary focus:ring-1 focus:ring-primary",
+            "focus:border-ring focus:ring-3 focus:ring-ring/40 focus:hover:border-ring",
             error && "border-destructive focus:border-destructive focus:ring-destructive",
             disabled && "cursor-not-allowed opacity-50 bg-muted/30",
             className

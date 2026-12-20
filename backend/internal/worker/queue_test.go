@@ -88,7 +88,7 @@ func newQueueFixture(t *testing.T, submitterToken, organizerToken, requestedBy s
 	f.organizerID, _ = res.LastInsertId()
 
 	res, err = db.Exec(`INSERT INTO contests (code, name, wiki_url, wiki_lang, start_date, end_date, status, add_talk_template, talk_template_name, created_by_id)
-		VALUES ('q1', 'Queue Contest', 'https://bn.wikipedia.org', 'bn', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'active', 1, 'Contest|user=$USER', ?)`, f.organizerID)
+		VALUES ('q1', 'Queue Contest', 'https://bn.wikipedia.org', 'bn', CURRENT_TIMESTAMP, ?, 'active', 1, 'Contest|user=$USER', ?)`, sqlTime(time.Now().Add(30*24*time.Hour)), f.organizerID)
 	if err != nil {
 		t.Fatalf("insert contest: %v", err)
 	}
@@ -315,5 +315,40 @@ func TestCaptchaFailsJobImmediately(t *testing.T) {
 	f.w.processNextJob()
 	if status, _, jobErr := f.job(t); status != "failed" || !strings.Contains(jobErr, "CAPTCHA") {
 		t.Fatalf("status=%q err=%q, want failed with CAPTCHA reason", status, jobErr)
+	}
+}
+
+// An expired contest still marked 'active' (nothing flips the status when
+// end_date passes) must not delay a running contest's jobs (AGENTS.md 5.M).
+func TestRunningContestJobsBeforeExpiredActiveContest(t *testing.T) {
+	valid := testJWT(t, time.Now().Add(time.Hour).Unix())
+	f := newQueueFixture(t, valid, "", "submitter")
+	calls := stubEdits(t, nil)
+	// q1 ended yesterday but its status was never changed from 'active'.
+	if _, err := f.db.Exec(`UPDATE contests SET end_date = ? WHERE code = 'q1'`, sqlTime(time.Now().Add(-24*time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := f.db.Exec(`INSERT INTO contests (code, name, wiki_url, wiki_lang, start_date, end_date, status, add_talk_template, talk_template_name, created_by_id)
+		VALUES ('q2', 'Running Contest', 'https://bn.wikipedia.org', 'bn', CURRENT_TIMESTAMP, ?, 'active', 1, 'Contest|user=$USER', ?)`,
+		sqlTime(time.Now().Add(7*24*time.Hour)), f.organizerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, _ := res.LastInsertId()
+	res, err = f.db.Exec(`INSERT INTO articles (contest_id, title, submitter_id, status) VALUES (?, 'Running Article', ?, 'pending')`, running, f.submitterID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, _ := res.LastInsertId()
+	if !f.w.Enqueue(models.TalkPageJob{ContestID: running, ArticleID: art, Title: "Running Article", RequestedByID: f.submitterID}) {
+		t.Fatal("Enqueue failed")
+	}
+	<-f.w.notifyCh
+
+	f.w.processNextJob()
+
+	if len(*calls) != 1 || (*calls)[0].title != "Talk:Running Article" {
+		t.Fatalf("first edit = %+v, want the running contest's article", *calls)
 	}
 }

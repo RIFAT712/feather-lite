@@ -4,15 +4,12 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import {
-  Sun,
-  Moon,
   Feather,
   Loader2,
   Sparkles,
   BookOpen,
   Layers,
   ArrowLeft,
-  PanelLeftClose,
   PanelLeftOpen,
   Settings2,
   Search,
@@ -24,16 +21,52 @@ import {
   MessageSquare,
   AlertCircle,
   RefreshCw,
+  Pin,
+  PinOff,
+  PanelLeftClose,
+  ChevronLeft,
+  Copy,
+  Eye,
+  MoreHorizontal,
+  Keyboard,
+  Plus,
+  Pencil,
+  ChevronDown,
 } from "lucide-react";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
+import { QueueDoneDrawing } from "@/components/feather/illustrations";
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
+import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 import { useI18n } from "@/i18n/I18nContext";
-import "@wikimedia/codex/dist/codex.style.css";
 import "./ReviewQueue.css";
 import {
-  cdxIconArticle,
   cdxIconArticleCheck,
   cdxIconArrowPrevious,
   cdxIconCheck,
@@ -44,7 +77,6 @@ import {
   cdxIconCopy,
   cdxIconLinkExternal,
   cdxIconLock,
-  cdxIconMenu,
   cdxIconSearch,
   cdxIconNext,
   cdxIconTrash,
@@ -165,7 +197,13 @@ const shortcutKeyLabel = (key: string) => {
   return (key || "").toUpperCase();
 };
 
-const UNDO_WINDOW_MS = 2000;
+const UNDO_WINDOW_MS = 8000;
+// Each jury's own note presets (none by default), inserted by clicking a chip or pressing 1-9.
+// ponytail: stored per browser like the shortcuts; move to the server if juries want them on every device.
+const PRESETS_KEY = "review_queue_note_presets";
+const MAX_PRESETS = 9;
+// The reason a jury is typing survives a reload or a dropped connection until the decision is saved.
+const draftKey = (code: string, articleId: number) => `rq-draft:${code}:${articleId}`;
 const PANEL_MIN = 260,
   PANEL_MAX = 640,
   PANEL_DEFAULT = 340;
@@ -208,6 +246,9 @@ interface ReviewQueueClientProps {
   initialContest?: Contest | null;
   initialUser?: UserSession | null;
   initialArticles?: KeysetResponse | null;
+  initialArticleId?: number | null;
+  initialCommentId?: number | null;
+  initialOpenDiscussion?: boolean;
 }
 
 export default function ReviewQueueClient({
@@ -215,25 +256,16 @@ export default function ReviewQueueClient({
   initialContest,
   initialUser,
   initialArticles,
+  initialArticleId,
+  initialCommentId,
+  initialOpenDiscussion,
 }: ReviewQueueClientProps) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const { t, n } = useI18n();
 
   const [contest, setContest] = useState<Contest | null>(initialContest || null);
 
-  // Contest metric mode (word vs byte evaluation)
-  const isWordBased = Boolean(
-    contest?.rank_by_words ||
-    ((contest?.min_words ?? 0) > 0 && (contest?.min_bytes ?? 0) === 0)
-  );
-  const isByteBased = Boolean(
-    !contest?.rank_by_words &&
-    (contest?.min_bytes ?? 0) > 0 &&
-    (contest?.min_words ?? 0) === 0
-  );
-  const showBytes = !isWordBased;
-  const showWords = !isByteBased;
   const [user, setUser] = useState<UserSession | null>(initialUser || null);
   const [userLoaded, setUserLoaded] = useState<boolean>(() => Boolean(initialUser));
 
@@ -261,7 +293,11 @@ export default function ReviewQueueClient({
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [mobileTab, setMobileTab] = useState<"list" | "review">("list");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // The queue opens over the article (Q or the queue button) and closes after a pick;
+  // a jury can pin it as a side rail on this device.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [queuePinned, setQueuePinned] = useState(false);
+  const [editPresetsOpen, setEditPresetsOpen] = useState(false);
 
   // Raw-wikitext side panel
   const [showWikitext, setShowWikitext] = useState(false);
@@ -310,6 +346,11 @@ export default function ReviewQueueClient({
 
   const commentBoxRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const previewRequestIdRef = useRef(0);
+  // Parsed articles by "<wiki>::<title>". The theme is applied when the srcdoc is built,
+  // so switching light/dark never refetches. Prefetched entries make the next article instant.
+  const previewCacheRef = useRef(new Map<string, { html: string | null; wikitext: string }>());
+  const previewInflightRef = useRef(new Map<string, Promise<{ html: string | null; wikitext: string }>>());
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastPreviewKeyRef = useRef("");
   const undoExpiryTimerRef = useRef<any>(null);
   const wikitextCopyTimerRef = useRef<any>(null);
@@ -317,6 +358,23 @@ export default function ReviewQueueClient({
   const lockHeartbeatTimerRef = useRef<any>(null);
   const heldKeysRef = useRef<Set<string>>(new Set());
   const awaitingFirstSelectionRef = useRef(true);
+  // ?article=<id> (from a notification): opened as soon as that article has loaded.
+  const deepLinkIdRef = useRef<number | null>(initialArticleId || null);
+  const deepLinkDiscussionRef = useRef(Boolean(initialOpenDiscussion));
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notePresets, setNotePresets] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]");
+      if (Array.isArray(saved)) setNotePresets(saved.filter((p) => typeof p === "string").slice(0, MAX_PRESETS));
+    } catch {}
+  }, []);
+  const saveNotePresets = (next: string[]) => {
+    setNotePresets(next);
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(next));
+    } catch {}
+  };
 
   // Initial local storage hydration
   useEffect(() => {
@@ -325,6 +383,10 @@ export default function ReviewQueueClient({
       if (savedWikitext === "1") {
         setShowWikitext(true);
         setPreviewPane("wikitext");
+      }
+      if (localStorage.getItem("review_queue_pinned") === "1") {
+        setQueuePinned(true);
+        setSidebarCollapsed(false);
       }
       const savedWidth = Number(localStorage.getItem("review_queue_panel_width"));
       if (savedWidth && savedWidth >= PANEL_MIN && savedWidth <= PANEL_MAX) {
@@ -511,6 +573,30 @@ export default function ReviewQueueClient({
   const wikiBase = contest?.wiki_url || "https://bn.wikipedia.org";
   const articleUrl = (title: string) => `${wikiBase}/wiki/${encodeURIComponent(title)}`;
 
+  // One action=parse per article, shared by the open article and the prefetch.
+  const loadParse = useCallback((title: string, base: string) => {
+    const key = `${base}::${title}`;
+    const cached = previewCacheRef.current.get(key);
+    if (cached) return Promise.resolve(cached);
+    const inflight = previewInflightRef.current.get(key);
+    if (inflight) return inflight;
+    const p = fetch(
+      `${base}/w/api.php?action=parse&page=${encodeURIComponent(title)}&format=json&prop=text%7Cwikitext&redirects=1&origin=*`
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        const entry = { html: data.parse?.text?.["*"] ?? null, wikitext: data.parse?.wikitext?.["*"] ?? "" };
+        const cache = previewCacheRef.current;
+        cache.set(key, entry);
+        // ponytail: FIFO cap; an LRU only matters if juries jump around a lot.
+        if (cache.size > 30) cache.delete(cache.keys().next().value as string);
+        return entry;
+      })
+      .finally(() => previewInflightRef.current.delete(key));
+    previewInflightRef.current.set(key, p);
+    return p;
+  }, []);
+
   // Fetch article preview
   const fetchPreview = useCallback(
     async (title: string, force: boolean = false) => {
@@ -520,37 +606,36 @@ export default function ReviewQueueClient({
         return;
       }
       lastPreviewKeyRef.current = previewKey;
+      if (force) previewCacheRef.current.delete(`${base}::${title}`);
 
       const requestId = ++previewRequestIdRef.current;
-      setIsLoadingPreview(true);
-      setPreviewSrcdoc("");
-      setWikitextSource("");
+      if (!previewCacheRef.current.has(`${base}::${title}`)) {
+        setIsLoadingPreview(true);
+        setPreviewSrcdoc("");
+        setWikitextSource("");
+      }
       try {
-        const res = await fetch(
-          `${base}/w/api.php?action=parse&page=${encodeURIComponent(
-            title
-          )}&format=json&prop=text%7Cwikitext&redirects=1&origin=*`
-        );
-        const data = await res.json();
-        const body =
-          data.parse?.text?.["*"] ?? `<p style="color:#94a3b8">${t("feather-review-wikitext-empty")}</p>`;
+        const data = await loadParse(title, base);
         if (requestId !== previewRequestIdRef.current) return;
-        const wikitext = data.parse?.wikitext?.["*"] ?? "";
-        setWikitextSource(wikitext);
-        setPreviewSrcdoc(buildWikiPreviewSrcdoc(body, base, isDark, contest?.wiki_lang || "bn"));
+        const body =
+          data.html ?? `<p style="color:#94a3b8">${t("feather-review-wikitext-empty")}</p>`; // color-ok: styles inside the sandboxed preview iframe, which cannot read the page tokens
+        setWikitextSource(data.wikitext);
+        const area = document.querySelector(".rq-review-area");
+        const surface = area ? getComputedStyle(area).backgroundColor : "";
+        setPreviewSrcdoc(buildWikiPreviewSrcdoc(body, base, isDark, contest?.wiki_lang || "bn", surface));
       } catch (e) {
         console.error(e);
         if (requestId === previewRequestIdRef.current) {
           lastPreviewKeyRef.current = "";
           setPreviewSrcdoc(
-            `<!DOCTYPE html><html><body style="color:#20364d;background:#f5f8fb;padding:24px">${t("feather-review-preview-error")}</body></html>`
+            `<!DOCTYPE html><html><body style="color:#20364d;background:#f5f8fb;padding:24px">${t("feather-review-preview-error")}</body></html>` // color-ok: shown inside the preview iframe, which cannot read the page tokens
           );
         }
       } finally {
         if (requestId === previewRequestIdRef.current) setIsLoadingPreview(false);
       }
     },
-    [contest?.wiki_lang, contest?.wiki_url, isDark, t]
+    [contest?.wiki_lang, contest?.wiki_url, isDark, loadParse, t]
   );
 
   useEffect(() => {
@@ -558,6 +643,11 @@ export default function ReviewQueueClient({
       fetchPreview(currentArticle.title);
     }
   }, [currentArticle?.title, fetchPreview]);
+
+  // The overlay queue closes once an article is picked; a pinned rail stays.
+  useEffect(() => {
+    if (currentArticle?.article_id && !queuePinned) setSidebarCollapsed(true);
+  }, [currentArticle?.article_id, queuePinned]);
 
   const getMyLatestDecision = useCallback(
     (article: any) => {
@@ -623,7 +713,11 @@ export default function ReviewQueueClient({
       const isDefaultBulk =
         prevComment === "Bulk reviewed" ||
         prevComment === t("feather-review-bulk-default-comment");
-      setComment(isDefaultBulk ? "" : prevComment);
+      let draft: string | null = null;
+      try {
+        draft = localStorage.getItem(draftKey(code, article.article_id));
+      } catch {}
+      setComment(draft ?? (isDefaultBulk ? "" : prevComment));
       fetchPreview(article.title);
 
       if (!isOwnArticle(article) && article.status === "pending") {
@@ -661,7 +755,7 @@ export default function ReviewQueueClient({
 
       setMobileTab("review");
     },
-    [currentArticle?.article_id, fetchPreview, getMyLatestComment, isOwnArticle, myUsername]
+    [code, currentArticle?.article_id, fetchPreview, getMyLatestComment, isOwnArticle, myUsername]
   );
 
   // Load contest & user data
@@ -900,6 +994,17 @@ export default function ReviewQueueClient({
     });
   }, [articles, isOwnerMode, isReReviewForViewer, viewAsUsernameLower]);
 
+  // Articles the viewer (or the jury an owner views as) has judged: for the progress tooltip.
+  const myJudgedCount = useMemo(
+    () =>
+      viewAsUsernameLower
+        ? articles.filter((a) =>
+            a.reviews?.some((r: any) => (r.reviewer || "").trim().toLowerCase() === viewAsUsernameLower)
+          ).length
+        : 0,
+    [articles, viewAsUsernameLower]
+  );
+
   const otherReviewedArticles = useMemo(() => {
     if (!myUsername || !isOwner) return [];
     return articles.filter(
@@ -916,12 +1021,47 @@ export default function ReviewQueueClient({
     const next = availableNewArticles[0];
     if (next) {
       awaitingFirstSelectionRef.current = false;
+      // Phones open on the article too; the queue is one tap away in the header.
       selectArticle(next);
-      if (typeof window !== "undefined" && window.innerWidth <= 768) {
-        setMobileTab("list");
-      }
     }
   }, [availableNewArticles, currentArticle, selectArticle]);
+
+  // Prefetch the next two queue articles while the jury reads, so a decision shows the
+  // next article at once. Skipped when the browser asks to save data.
+  useEffect(() => {
+    if (!currentArticle || isLoadingPreview) return;
+    if ((navigator as any).connection?.saveData) return;
+    const base = contest?.wiki_url || "https://bn.wikipedia.org";
+    availableNewArticles
+      .filter((a: any) => a.article_id !== currentArticle.article_id)
+      .slice(0, 2)
+      .forEach((a: any) => loadParse(a.title, base).catch(() => {}));
+  }, [currentArticle, isLoadingPreview, availableNewArticles, contest?.wiki_url, loadParse]);
+
+  const toggleQueuePin = () => {
+    const next = !queuePinned;
+    setQueuePinned(next);
+    setSidebarCollapsed(!next);
+    try {
+      localStorage.setItem("review_queue_pinned", next ? "1" : "0");
+    } catch {}
+  };
+
+  // Deep link: open ?article=<id> once it is in the loaded list (queue or judged).
+  useEffect(() => {
+    const id = deepLinkIdRef.current;
+    if (!id) return;
+    const target = articles.find((a) => a.article_id === id);
+    if (!target) return;
+    deepLinkIdRef.current = null;
+    awaitingFirstSelectionRef.current = false;
+    if (currentArticle?.article_id !== id) selectArticle(target);
+    else setMobileTab("review");
+    if (deepLinkDiscussionRef.current) {
+      deepLinkDiscussionRef.current = false;
+      setIsDiscussionOpen(true);
+    }
+  }, [articles, currentArticle, selectArticle]);
 
   // Status stats
   const statusStats = useMemo(() => {
@@ -1331,6 +1471,24 @@ export default function ReviewQueueClient({
     }
   };
 
+  // Typing a reason also keeps it on the device, so a reload or a lost connection doesn't lose it.
+  const updateComment = (value: string) => {
+    setComment(value);
+    if (!currentArticle) return;
+    try {
+      const k = draftKey(code, currentArticle.article_id);
+      if (value.trim()) localStorage.setItem(k, value);
+      else localStorage.removeItem(k);
+    } catch {}
+  };
+
+  const insertReason = (index: number) => {
+    const reason = notePresets[index];
+    if (!reason || comment.includes(reason)) return;
+    updateComment(comment.trim() ? `${comment.trim()}; ${reason}` : reason);
+    setReviewError("");
+  };
+
   const handleDecision = async (decision: "accepted" | "rejected") => {
     if (!currentArticle || isSubmitting) return;
     if (isLockedByOther) {
@@ -1339,6 +1497,12 @@ export default function ReviewQueueClient({
     }
     if (isSelfArticle) {
       toast.error(t("feather-review-coi-banner"));
+      return;
+    }
+    // A rejection always tells the submitter why.
+    if (decision === "rejected" && !comment.trim()) {
+      setReviewError(t("feather-review-reason-required"));
+      commentBoxRef.current?.focus();
       return;
     }
     clearInterval(lockHeartbeatTimerRef.current);
@@ -1365,6 +1529,9 @@ export default function ReviewQueueClient({
       await reviewArticle(reviewedArticleId, decision, reviewComment);
       rememberDecision(reviewedArticle, decision, reviewComment);
       setComment("");
+      try {
+        localStorage.removeItem(draftKey(code, reviewedArticleId));
+      } catch {}
 
       const optimisticReview = {
         reviewer: myUsername,
@@ -1449,7 +1616,7 @@ export default function ReviewQueueClient({
 
   const handleRemove = async () => {
     if (!currentArticle || isSubmitting) return;
-    if (!confirm(t("feather-review-remove-confirm", currentArticle.title))) return;
+    setConfirmDelete(false);
     setIsSubmitting(true);
     try {
       await deleteArticle(currentArticle.article_id);
@@ -1477,6 +1644,10 @@ export default function ReviewQueueClient({
 
   const handleBulkDecision = async (decision: "accepted" | "rejected") => {
     if (isSubmitting || !selectedForBulk.length) return;
+    if (decision === "rejected" && !bulkComment.trim()) {
+      toast.error(t("feather-review-reason-required"));
+      return;
+    }
     setIsSubmitting(true);
     const selectedIds = [...selectedForBulk];
     const currentWasSelected = selectedIds.includes(currentArticle?.article_id);
@@ -1732,6 +1903,14 @@ export default function ReviewQueueClient({
       const key = normalizeShortcutKey(event.key);
       if (heldKeysRef.current.has(key)) return;
       const action = SHORTCUT_ACTIONS.find((a) => shortcuts[a.id] === key)?.id;
+      // 1-9 insert the jury's own note presets, unless they rebound that digit to an action.
+      const reasonIndex = Number(key) - 1;
+      if (!action && currentArticle && reasonIndex >= 0 && reasonIndex < notePresets.length) {
+        if (isLockedByOther || isSelfArticle) return;
+        event.preventDefault();
+        insertReason(reasonIndex);
+        return;
+      }
       if (!action) return;
       // Undo needs no open article: after judging the last one, none is open.
       if (action === "undo" ? !lastDecision : !currentArticle) return;
@@ -1780,6 +1959,26 @@ export default function ReviewQueueClient({
   const handleShortcutRef = useRef(handleShortcut);
   handleShortcutRef.current = handleShortcut;
 
+  // Keys pressed inside the sandboxed article preview never reach this window, so after
+  // one click in the article A/R/S stopped working. The preview forwards them by
+  // postMessage; only messages from our own iframe are accepted (its origin is "null").
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data;
+      if (!d || d.type !== "rq-key" || e.source !== iframeRef.current?.contentWindow) return;
+      const ev = new KeyboardEvent(d.up ? "keyup" : "keydown", {
+        key: d.key,
+        shiftKey: !!d.shiftKey,
+        altKey: !!d.altKey,
+        repeat: !!d.repeat,
+      });
+      if (d.up) heldKeysRef.current.delete(normalizeShortcutKey(ev.key));
+      else handleShortcutRef.current(ev);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => handleShortcutRef.current(e);
     const onKeyUp = (e: KeyboardEvent) => heldKeysRef.current.delete(normalizeShortcutKey(e.key));
@@ -1815,7 +2014,7 @@ export default function ReviewQueueClient({
     // class: the base .rq-app tokens follow the site's own light/dark colors.
     // Defaulting to light flashed a light queue in dark mode on every load
     // and mismatched the server HTML.
-    <div className={`rq-app ${resolvedTheme ? (isDark ? "rq-theme-dark" : "rq-theme-light") : ""}`}>
+    <div className="rq-app">
       {!isLoading && userLoaded && !isAuthorized ? (
         <div className="rq-center-state rq-center-full">
           <div className="relative flex flex-col items-center justify-center p-8 sm:p-10 max-w-md w-full mx-4 rounded-2xl bg-card border border-destructive/30 shadow-2xl text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
@@ -1841,36 +2040,6 @@ export default function ReviewQueueClient({
       ) : isLoading || (isBackgroundLoading && !currentArticle) ? (
         <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-background">
           <div className="flex-1 flex flex-row gap-0 p-2 min-h-0">
-            {/* Left Drawer Skeleton */}
-            <div className="w-[340px] shrink-0 border border-border/80 rounded-lg bg-card/60 flex flex-col overflow-hidden">
-              <div className="p-3 border-b border-border flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-6 w-6 rounded-md" />
-                  <Skeleton className="h-4 w-28 rounded" />
-                </div>
-                <Skeleton className="h-5 w-5 rounded-md" />
-              </div>
-              <div className="p-2 border-b border-border/60">
-                <Skeleton className="h-8 w-full rounded-md" />
-              </div>
-              <div className="flex border-b border-border/60 p-1 gap-1">
-                <Skeleton className="h-7 flex-1 rounded" />
-                <Skeleton className="h-7 flex-1 rounded" />
-              </div>
-              <div className="flex-1 p-2 space-y-2 overflow-hidden">
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                  <div key={i} className="flex items-center justify-between p-2.5 rounded border border-border/40 bg-muted/20">
-                    <div className="space-y-1.5 flex-1">
-                      <Skeleton className="h-3.5 w-3/4 rounded" />
-                      <Skeleton className="h-2.5 w-1/3 rounded" />
-                    </div>
-                    <Skeleton className="h-4 w-4 rounded-sm" />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="w-1.5 bg-transparent" />
 
             {/* Right Review Area Skeleton */}
             <div className="flex-1 flex flex-col gap-2 min-w-0">
@@ -1933,9 +2102,9 @@ export default function ReviewQueueClient({
         <div className={`rq-layout ${mobileTab === "review" ? "is-mobile-review" : ""}`}>
           {/* LEFT COLUMN: QUEUE */}
           <aside
-            className={`rq-panel rq-queue-panel ${mobileTab !== "list" ? "mobile-hidden" : ""} ${
-              sidebarCollapsed ? "is-collapsed" : ""
-            } ${isResizing ? "is-resizing" : ""} ${selectedForBulk.length > 0 ? "has-bulk" : ""}`}
+            className={`rq-panel rq-queue-panel ${queuePinned ? "is-pinned" : "is-overlay"} ${
+              mobileTab !== "list" ? "mobile-hidden" : ""
+            } ${sidebarCollapsed ? "is-collapsed" : ""} ${isResizing ? "is-resizing" : ""} ${selectedForBulk.length > 0 ? "has-bulk" : ""}`}
             style={{ "--rq-panel-w": `${panelWidth}px` } as React.CSSProperties}
           >
             <header className="rq-panel-header">
@@ -1948,8 +2117,8 @@ export default function ReviewQueueClient({
                   <ArrowLeft className="h-4 w-4" />
                 </Link>
                 <span className="relative flex h-2 w-2 shrink-0" title="Live queue">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
                 </span>
                 <h2 className="rq-panel-title">{t("feather-review-queue-title")}</h2>
                 <div className="rq-titlebar-actions">
@@ -1965,11 +2134,27 @@ export default function ReviewQueueClient({
                     </button>
                   )}
                   <button
-                    className="rq-icon-btn rq-desktop-only"
-                    title={t("feather-review-collapse-drawer")}
-                    onClick={() => setSidebarCollapsed(true)}
+                    type="button"
+                    className={`rq-icon-btn rq-desktop-only ${queuePinned ? "is-active" : ""}`}
+                    aria-pressed={queuePinned ? "true" : "false"}
+                    title={t("feather-review-queue-pin")}
+                    aria-label={t("feather-review-queue-pin")}
+                    onClick={toggleQueuePin}
                   >
-                    <PanelLeftClose className="h-4 w-4" />
+                    {queuePinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="rq-icon-btn"
+                    title={`${t("feather-review-queue-close")} (Esc)`}
+                    aria-label={t("feather-review-queue-close")}
+                    onClick={() => {
+                      setSidebarCollapsed(true);
+                      if (currentArticle) setMobileTab("review");
+                    }}
+                  >
+                    <PanelLeftClose className="h-4 w-4 rq-desktop-only" />
+                    <X className="h-4 w-4 rq-mobile-only" />
                   </button>
                 </div>
               </div>
@@ -2014,14 +2199,14 @@ export default function ReviewQueueClient({
               )}
 
               {/* Search box with start icon and clear button */}
-              <div className="relative w-full my-1.5">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              <div className="relative w-full my-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full h-8 pl-8 pr-7 text-xs rounded-md bg-muted/40 border border-border/80 text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
+                  className="w-full h-9 pl-9 pr-8 text-sm rounded-md bg-background inset-shadow-well border border-input text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring transition-all"
                   aria-label={searchPlaceholder}
                 />
                 {searchQuery && (
@@ -2037,7 +2222,7 @@ export default function ReviewQueueClient({
               </div>
 
               {/* Tabs */}
-              <div className="flex items-center p-0.5 rounded-lg bg-muted/60 border border-border/40 text-xs font-medium" role="tablist" aria-label={t("feather-review-queue-title")}>
+              <div className="flex items-center border-b border-border -mx-4 px-4 text-sm" role="tablist" aria-label={t("feather-review-queue-title")}>
                 {listTabs.map((tab) => {
                   const isActive = activeTab.id === tab.id;
                   const isReReviewTab = tab.id === "rereview";
@@ -2047,28 +2232,24 @@ export default function ReviewQueueClient({
                       type="button"
                       role="tab"
                       aria-selected={isActive ? "true" : "false"}
-                      className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs transition-all ${
+                      className={`flex-1 flex items-center justify-center gap-2 -mb-px py-2.5 px-2 border-b-2 transition-colors ${
                         isActive
-                          ? "bg-background text-foreground shadow-xs font-semibold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/40 font-medium"
+                          ? "border-foreground text-foreground font-semibold"
+                          : "border-transparent text-muted-foreground hover:text-foreground font-medium"
                       }`}
                       onClick={() => setListTab(tab.id as any)}
                     >
                       <span className="truncate">{tab.label}</span>
                       {isReReviewTab && pendingReReviewCount > 0 && (
                         <span
-                          className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-amber-950 dark:bg-amber-500 dark:text-amber-950 leading-none shrink-0 animate-pulse"
+                          className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-warning text-warning-foreground leading-none shrink-0 animate-pulse"
                           title={t("feather-rereview-badge")}
                         >
                           {n(pendingReReviewCount)}
                         </span>
                       )}
                       <span
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums leading-none ${
-                          isActive
-                            ? "bg-primary/10 text-primary font-bold dark:bg-primary/20"
-                            : "bg-muted/80 text-muted-foreground"
-                        }`}
+                        className={`text-xs tabular-nums ${isActive ? "text-foreground" : "text-muted-foreground"}`}
                       >
                         {n(tab.count)}
                       </span>
@@ -2083,17 +2264,17 @@ export default function ReviewQueueClient({
                   <button
                     type="button"
                     onClick={() => setOnlyPendingReReview(!onlyPendingReReview)}
-                    className={`w-full py-1 px-2.5 rounded-md text-[11px] flex items-center justify-between gap-1.5 font-medium transition-all cursor-pointer ${
+                    className={`w-full py-1 px-2.5 rounded-md text-xs flex items-center justify-between gap-1.5 font-medium transition-all cursor-pointer ${
                       onlyPendingReReview
-                        ? "bg-amber-500/25 text-amber-900 dark:text-amber-200 border border-amber-500/50 font-bold"
+                        ? "bg-warning/15 text-warning border border-warning/40 font-bold"
                         : "bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-border/40"
                     }`}
                   >
                     <span className="flex items-center gap-1.5">
-                      <RefreshCw className={`h-3 w-3 ${onlyPendingReReview ? "animate-spin text-amber-600 dark:text-amber-400" : ""}`} />
+                      <RefreshCw className={`h-3 w-3 ${onlyPendingReReview ? "animate-spin text-warning" : ""}`} />
                       <span>{t("feather-filter-only-rereviews", n(pendingReReviewCount))}</span>
                     </span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                    <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-warning/15 text-warning">
                       {onlyPendingReReview ? t("feather-review-filter-active") : t("feather-review-filter-action")}
                     </span>
                   </button>
@@ -2123,16 +2304,6 @@ export default function ReviewQueueClient({
                     >
                       <XCircle className="h-3.5 w-3.5 stroke-[2.2]" />
                     </button>
-                    {isOwner && (
-                      <button
-                        type="button"
-                        className="rq-bbtn rq-bbtn-remove"
-                        onClick={handleBulkRemove}
-                        title={t("feather-review-bulk-delete", n(selectedForBulk.length))}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
                   </div>
                 </div>
                 {selectedForBulk.length > 1 && (
@@ -2231,9 +2402,9 @@ export default function ReviewQueueClient({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="rq-item-title">{article.title}</span>
                           {article.re_review_requested && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.2 rounded shrink-0">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning bg-warning/10 border border-warning/30 px-1.5 py-0.5 rounded-md shrink-0">
                               <RefreshCw className="h-2.5 w-2.5" />
-                              <span>{t("feather-review-tab-rereview")}</span>
+                              <span>{t("feather-rereview-badge")}</span>
                             </span>
                           )}
                         </div>
@@ -2289,8 +2460,17 @@ export default function ReviewQueueClient({
             </div>
           </aside>
 
-          {/* Resize handle */}
-          {!sidebarCollapsed && (
+          {/* Scrim behind the overlay queue: a click on the article closes it */}
+          {!queuePinned && (
+            <div
+              className={`rq-scrim rq-desktop-only ${sidebarCollapsed ? "is-hidden" : ""}`}
+              aria-hidden
+              onClick={() => setSidebarCollapsed(true)}
+            />
+          )}
+
+          {/* Resize handle (pinned rail only) */}
+          {queuePinned && !sidebarCollapsed && (
             <div
               className={`rq-resize-handle rq-desktop-only ${isResizing ? "is-resizing" : ""}`}
               role="separator"
@@ -2310,9 +2490,13 @@ export default function ReviewQueueClient({
             {!currentArticle ? (
               <div className="rq-center-state rq-center-full rq-panel">
                 <div className="rq-card-done">
-                  <div className="rq-done-icon">
-                    <CdxIcon icon={cdxIconArticleCheck} />
-                  </div>
+                  {availableNewArticles.length ? (
+                    <div className="rq-done-icon">
+                      <CdxIcon icon={cdxIconArticleCheck} />
+                    </div>
+                  ) : (
+                    <QueueDoneDrawing className="mx-auto mb-2" />
+                  )}
                   {availableNewArticles.length ? (
                     <>
                       <h3>{t("feather-review-empty-open-title")}</h3>
@@ -2339,43 +2523,33 @@ export default function ReviewQueueClient({
               <>
                 {/* PREVIEW (Top) */}
                 <main className="rq-panel rq-preview-panel">
-                  <div className="rq-flow-stats">
-                    <div
-                      className="rq-progress"
-                      role="progressbar"
-                      aria-valuenow={judgedPercent}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
-                    >
-                      <div className="rq-progress-track">
-                        <div className="rq-progress-fill" style={{ width: `${judgedPercent}%` }}></div>
-                      </div>
-                      <span className="rq-progress-text">
-                        {t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
-                      </span>
-                    </div>
-                  </div>
-
                   <header className="rq-article-header">
-                    {/* Sidebar Toggle (Desktop) */}
-                    {sidebarCollapsed && (
+                    {/* Back to the contest and the queue: icons only, and only while the queue is
+                        closed (the open queue has its own back arrow and close button). */}
+                    {(!queuePinned || sidebarCollapsed) && (
+                      <Link
+                        href={`/contests/${code}`}
+                        className="rq-back-link"
+                        title={`${t("feather-contest-back-to-contest")}: ${contest?.name || code}`}
+                        aria-label={`${t("feather-contest-back-to-contest")}: ${contest?.name || code}`}
+                      >
+                        <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
+                      </Link>
+                    )}
+                    {(!queuePinned || sidebarCollapsed) && (
                       <button
-                        className="rq-hamburger-btn rq-desktop-only"
-                        onClick={() => setSidebarCollapsed(false)}
-                        title={`${t("feather-review-expand-sidebar")} (Q)`}
+                        type="button"
+                        className="rq-queue-btn"
+                        onClick={() => {
+                          setSidebarCollapsed(false);
+                          setMobileTab("list");
+                        }}
+                        title={`${t("feather-review-tab-queue")}: ${n(contest?.pending_articles ?? newArticles.length)} (${shortcutKeyLabel(shortcuts.queue)})`}
+                        aria-label={`${t("feather-review-queue-open")}: ${n(contest?.pending_articles ?? newArticles.length)}`}
                       >
                         <PanelLeftOpen className="h-4 w-4" />
                       </button>
                     )}
-
-                    <button
-                      className="rq-back-btn rq-mobile-only"
-                      onClick={() => setMobileTab("list")}
-                      title={t("feather-review-back-to-queue")}
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                    </button>
 
                     <div className="rq-article-meta-area">
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -2384,50 +2558,26 @@ export default function ReviewQueueClient({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="rq-article-title-link"
-                          title={currentArticle.title}
+                          title={`${currentArticle.title} · ${t("feather-review-shortcut-wiki")}`}
                         >
-                          {currentArticle.title}
+                          {/* One link to the wiki: the title, marked with the external-link icon. */}
+                          <span className="rq-article-title-text">{currentArticle.title}</span>
+                          <CdxIcon icon={cdxIconLinkExternal} size={14} />
                         </a>
-                        <button
-                          type="button"
-                          className="rq-icon-btn"
-                          style={{ padding: "3px", width: "24px", height: "24px" }}
-                          title={t("feather-review-copy-title")}
-                          onClick={() => {
-                            navigator.clipboard.writeText(currentArticle.title);
-                            toast.success(t("feather-review-title-copied"));
-                          }}
-                        >
-                          <CdxIcon icon={cdxIconCopy} size={14} />
-                        </button>
                       </div>
                       <div className="rq-tags">
-                        <span className="rq-tag inline-flex items-center gap-1">
+                        <span className="rq-byline inline-flex items-center gap-1">
                           <span>{t("feather-review-by-author", currentArticle.submitted_by)}</span>
                           <UserBadge username={currentArticle.submitted_by} contestRoles={contestRoles} />
                         </span>
-                        {currentArticle.wiki_creator &&
-                          currentArticle.wiki_creator.toLowerCase() ===
-                            currentArticle.submitted_by.toLowerCase() && (
-                            <span
-                              className="rq-tag inline-flex items-center gap-1"
-                              style={{
-                                color: "var(--rq-success)",
-                                borderColor: "var(--rq-success)",
-                              }}
-                            >
-                              <Check className="h-3 w-3 inline" />
-                              <span>{t("feather-review-creator-badge")}</span>
+                        {isOwner && (ownerViewMode === "owner" || (selectedJudge && selectedJudge !== myUsername)) && (
+                          <span className="rq-tag rq-tag-view-as inline-flex items-center gap-1">
+                            <Eye className="h-3 w-3 shrink-0" aria-hidden />
+                            <span>
+                              {ownerViewMode === "owner"
+                                ? t("feather-review-viewing-as", t("feather-review-view-owner"))
+                                : t("feather-review-viewing-as", selectedJudge)}
                             </span>
-                          )}
-                        {showWords && currentArticle.word_count > 0 && (
-                          <span className="rq-tag">
-                            {t("feather-review-preview-words", n(currentArticle.word_count))}
-                          </span>
-                        )}
-                        {showBytes && currentArticle.byte_count > 0 && (
-                          <span className="rq-tag">
-                            {t("feather-review-preview-bytes", n(currentArticle.byte_count))}
                           </span>
                         )}
                         {currentArticle.wiki_creation_date && (
@@ -2467,83 +2617,127 @@ export default function ReviewQueueClient({
                       </div>
                     </div>
 
+                    {/* Progress: a real meter beside its label (the site's bar style), whole contest.
+                        The tooltip adds the full counts and the viewer's own judged count. */}
+                    <div
+                      className="rq-progress"
+                      role="progressbar"
+                      aria-valuenow={judgedPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={t("feather-review-progress-label")}
+                      aria-valuetext={t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}
+                      title={`${t("feather-review-progress-flow", n(judgedCount), n(judgeableTotal), n(judgedPercent))}\n${t("feather-review-progress-mine", n(myJudgedCount))}`}
+                    >
+                      <span className="rq-progress-track">
+                        <span className="rq-progress-fill" style={{ width: `${judgedPercent}%` }} />
+                      </span>
+                      <span className="rq-progress-text">{t("feather-review-progress-short", n(judgedPercent))}</span>
+                    </div>
+
                     <div className="rq-header-tools">
-                      <Link
-                        href={`/contests/${code}/jury`}
-                        className="rq-btn-secondary rq-desktop-only"
-                        title={t("feather-jury-hub-title")}
-                      >
-                        {t("feather-jury-hub-title")}
-                      </Link>
-
-                      <button
-                        type="button"
-                        className="rq-btn-secondary"
-                        title={isDark ? t("feather-review-switch-light") : t("feather-review-switch-dark")}
-                        aria-label={t("feather-theme-toggle") || "Toggle theme"}
-                        onClick={() => setTheme(isDark ? "light" : "dark")}
-                      >
-                        {isDark ? (
-                          <Sun className="h-3.5 w-3.5 text-amber-400" />
-                        ) : (
-                          <Moon className="h-3.5 w-3.5 text-blue-500" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        className={`rq-wikitext-switch ${showWikitext ? "is-on" : ""}`}
-                        role="switch"
-                        aria-checked={showWikitext ? "true" : "false"}
+                      {/* Wikitext on/off stays one click (or W) away: juries flip it constantly. */}
+                      <label
+                        className="rq-wikitext-toggle"
                         title={`${t("feather-review-wikitext")} (${shortcutKeyLabel(shortcuts.wikitext)})`}
-                        onClick={toggleWikitext}
                       >
-                        <span className="rq-switch-label">{t("feather-review-wikitext")}</span>
-                        <span className="rq-switch-track">
-                          <span className="rq-switch-knob"></span>
-                        </span>
-                      </button>
+                        <Switch size="sm" checked={showWikitext} onCheckedChange={() => toggleWikitext()} aria-label={t("feather-review-wikitext")} />
+                        <span className="rq-wikitext-toggle-text">{t("feather-review-wikitext")}</span>
+                      </label>
 
-                      <button
-                        type="button"
-                        className="rq-btn-secondary inline-flex items-center gap-1.5 cursor-pointer relative"
-                        title={t("feather-review-discussion")}
-                        onClick={() => setIsDiscussionOpen(true)}
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        <span className="rq-desktop-only">{t("feather-review-discussion")}</span>
-                        {currentArticle?.re_review_requested && (
-                          <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="rq-btn-secondary rq-help-btn rq-desktop-only"
-                        title={`${t("feather-review-shortcuts-title")} (/)`}
-                        aria-label={t("feather-review-shortcuts-title")}
-                        onClick={() => setShowShortcutHelp(true)}
-                      >
-                        ?
-                      </button>
-
-                      <a
-                        href={articleUrl(currentArticle.title)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rq-btn-secondary rq-wiki-link-btn"
-                        title={t("feather-review-open-wiki") || t("feather-review-wiki")}
-                      >
-                        <CdxIcon icon={cdxIconLinkExternal} />{" "}
-                        <span className="rq-desktop-only">{t("feather-review-wiki")}</span>
-                      </a>
+                      {/* Everything not used on every article: one menu, Delete last and behind its dialog. */}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          className="rq-btn-secondary rq-more-btn relative"
+                          title={t("feather-review-more-actions")}
+                          aria-label={t("feather-review-more-actions")}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                          {currentArticle?.re_review_requested && <span className="rq-more-dot" aria-hidden />}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-64">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              navigator.clipboard.writeText(currentArticle.title);
+                              toast.success(t("feather-review-title-copied"));
+                            }}
+                          >
+                            <Copy />
+                            {t("feather-review-copy-title")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setIsDiscussionOpen(true)}>
+                            <MessageSquare />
+                            {t("feather-review-discussion")}
+                            {currentArticle?.re_review_requested && <span className="rq-more-dot is-inline" aria-hidden />}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setShowShortcutHelp(true)}>
+                            <Keyboard />
+                            {t("feather-review-shortcuts-title")}
+                            <DropdownMenuShortcut>/</DropdownMenuShortcut>
+                          </DropdownMenuItem>
+                          {/* Owners review as any jury, or see every article (owner view). */}
+                          {isOwner && (
+                            <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                <Eye />
+                                {t("feather-review-view-as")}
+                                <span className="ms-auto max-w-28 truncate text-xs text-muted-foreground">
+                                  {ownerViewMode === "owner" ? t("feather-review-view-owner") : selectedJudge || myUsername}
+                                </span>
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuSubContent className="max-h-80 w-56">
+                                <DropdownMenuRadioGroup
+                                  value={ownerViewMode === "owner" ? "\u0000owner" : selectedJudge || myUsername}
+                                  onValueChange={(v: string) => {
+                                    if (v === "\u0000owner") {
+                                      setOwnerViewMode("owner");
+                                    } else {
+                                      setOwnerViewMode("judge");
+                                      setSelectedJudge(v);
+                                    }
+                                  }}
+                                >
+                                  <DropdownMenuRadioItem closeOnClick value={"\u0000owner"}>{t("feather-review-view-owner")}</DropdownMenuRadioItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                                    {t("feather-review-select-judge")}
+                                  </DropdownMenuLabel>
+                                  {juryList.map((j) => (
+                                    <DropdownMenuRadioItem closeOnClick key={j} value={j}>
+                                      {j}
+                                    </DropdownMenuRadioItem>
+                                  ))}
+                                </DropdownMenuRadioGroup>
+                              </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                          )}
+                          <DropdownMenuSeparator />
+                          <LanguageSwitcher submenu />
+                          <ThemeToggle submenu />
+                          {isOwner && (
+                            <>
+                              <DropdownMenuSeparator />
+                              {selectedForBulk.length > 0 && (
+                                <DropdownMenuItem variant="destructive" disabled={isSubmitting} onClick={handleBulkRemove}>
+                                  <Trash2 />
+                                  {t("feather-review-bulk-delete", n(selectedForBulk.length))}
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem variant="destructive" disabled={isSubmitting} onClick={() => setConfirmDelete(true)}>
+                                <Trash2 />
+                                {t("feather-review-action-delete")}
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </header>
 
                   {/* Active Review Lock Notice Banner */}
                   {isLockedByOther && (
                     <div className="rq-lock-banner" role="alert">
-                      <CdxIcon icon={cdxIconLock} className="h-4 w-4 shrink-0 text-amber-500 animate-pulse" />
+                      <CdxIcon icon={cdxIconLock} className="h-4 w-4 shrink-0 text-warning animate-pulse" />
                       <span>
                         {t("feather-review-lock-banner", currentArticle.locked_by)}
                       </span>
@@ -2562,19 +2756,19 @@ export default function ReviewQueueClient({
 
                   {/* Author Re-review Request Notice Banner */}
                   {currentArticle?.re_review_requested && (
-                    <div className="rq-rereview-banner flex items-center justify-between gap-3 p-2.5 px-4 bg-amber-500/15 border-b border-amber-500/30 text-amber-950 dark:text-amber-200 text-xs">
+                    <div className="rq-rereview-banner flex items-center justify-between gap-3 p-2.5 px-4 bg-warning/10 border-b border-warning/30 text-foreground text-sm">
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <RefreshCw className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <RefreshCw className="h-4 w-4 text-warning shrink-0" />
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-amber-900 dark:text-amber-200">
+                            <span className="font-bold text-foreground">
                               {t("feather-rereview-banner-title")}
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-mono">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-warning/15 text-warning tabular-nums">
                               {t("feather-review-preview-words", n(currentArticle.word_count || 0))} · {t("feather-review-preview-bytes", n(currentArticle.byte_count || 0))}
                             </span>
                           </div>
-                          <p className="italic text-[11px] text-amber-900/90 dark:text-amber-300/90 break-words line-clamp-1">
+                          <p className="italic text-xs text-muted-foreground break-words line-clamp-2">
                             &ldquo;{currentArticle.re_review_note || "Please re-evaluate my submission."}&rdquo;
                           </p>
                         </div>
@@ -2582,7 +2776,7 @@ export default function ReviewQueueClient({
                       <button
                         type="button"
                         onClick={() => setIsDiscussionOpen(true)}
-                        className="px-2.5 py-1 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded cursor-pointer shrink-0 transition-colors flex items-center gap-1.5"
+                        className="px-2.5 py-1 text-xs font-semibold bg-warning hover:bg-warning/90 text-warning-foreground rounded-md cursor-pointer shrink-0 transition-colors flex items-center gap-1.5"
                       >
                         <MessageSquare className="h-3 w-3" />
                         <span>{t("feather-open-discussion")}</span>
@@ -2657,6 +2851,7 @@ export default function ReviewQueueClient({
                       <>
                         <div className="rq-preview-pane rq-visual-pane">
                           <iframe
+                            ref={iframeRef}
                             className="rq-wiki-iframe"
                             sandbox="allow-scripts"
                             srcDoc={previewSrcdoc}
@@ -2711,7 +2906,7 @@ export default function ReviewQueueClient({
                           type="text"
                           className="rq-input pl-9"
                           value={comment}
-                          onChange={(e) => setComment(e.target.value)}
+                          onChange={(e) => updateComment(e.target.value)}
                           disabled={isSubmitting || isLockedByOther || isSelfArticle}
                           placeholder={
                             isLockedByOther
@@ -2721,6 +2916,48 @@ export default function ReviewQueueClient({
                               : t("feather-review-placeholder-note", shortcutKeyLabel(shortcuts.comment))
                           }
                         />
+                        {/* Presets open from the note box, so saving more never shrinks it. Keys 1-9 insert without opening. */}
+                        {!isLockedByOther && !isSelfArticle && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              className="rq-presets-btn"
+                              disabled={isSubmitting}
+                              title={t("feather-review-presets-label")}
+                            >
+                              {t("feather-review-presets-button")}
+                              {notePresets.length > 0 && <span className="tabular-nums">{n(notePresets.length)}</span>}
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent side="top" align="end" className="w-80">
+                              {notePresets.length === 0 ? (
+                                <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("feather-review-presets-empty")}</p>
+                              ) : (
+                                notePresets.map((preset, i) => (
+                                  <DropdownMenuItem key={preset} onClick={() => insertReason(i)}>
+                                    <kbd className="rq-kbd rq-desktop-only">{i + 1}</kbd>
+                                    <span className="min-w-0 flex-1 truncate">{preset}</span>
+                                  </DropdownMenuItem>
+                                ))
+                              )}
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={
+                                  !comment.trim() || notePresets.includes(comment.trim()) || notePresets.length >= MAX_PRESETS
+                                }
+                                onClick={() => saveNotePresets([...notePresets, comment.trim()])}
+                              >
+                                <Plus />
+                                {t("feather-review-preset-save")}
+                              </DropdownMenuItem>
+                              {notePresets.length > 0 && (
+                                <DropdownMenuItem onClick={() => setEditPresetsOpen(true)}>
+                                  <Pencil />
+                                  {t("feather-review-presets-edit")}
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </div>
 
                       <div className="rq-actions-wrapper">
@@ -2787,18 +3024,6 @@ export default function ReviewQueueClient({
                               {shortcutKeyLabel(shortcuts.skip)}
                             </kbd>
                           </button>
-                          {isOwner && (
-                            <button
-                              type="button"
-                              className="rq-btn-ghost rq-btn-remove"
-                              disabled={isSubmitting}
-                              onClick={handleRemove}
-                              title={t("feather-review-action-delete")}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />{" "}
-                              <span className="rq-desktop-only">{t("feather-review-action-delete")}</span>
-                            </button>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -2810,29 +3035,59 @@ export default function ReviewQueueClient({
         </div>
       )}
 
-      {/* Mobile Nav Tabs */}
-      <nav className="rq-mobile-nav">
-        <button
-          className={`rq-nav-btn ${mobileTab === "list" ? "is-active" : ""}`}
-          onClick={() => setMobileTab("list")}
-        >
-          <CdxIcon icon={cdxIconMenu} className="rq-nav-icon" />
-          <span className="rq-nav-label">{t("feather-review-tab-queue")}</span>
-          {(contest?.pending_articles ?? newArticles.length) > 0 && (
-            <span className="rq-nav-badge">
-              {n(contest?.pending_articles ?? newArticles.length)}
-            </span>
+
+      <Dialog open={confirmDelete && !!currentArticle} onOpenChange={(open) => !open && setConfirmDelete(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("feather-review-remove-confirm", currentArticle?.title || "")}</DialogTitle>
+            <DialogDescription>{t("feather-review-remove-confirm-desc")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+              {t("feather-submit-cancel")}
+            </Button>
+            <Button variant="destructive" disabled={isSubmitting} onClick={handleRemove}>
+              <Trash2 className="h-3.5 w-3.5" />
+              {t("feather-review-action-delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Removing a preset happens here, never next to the chip a jury is about to use. */}
+      <Dialog open={editPresetsOpen} onOpenChange={setEditPresetsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("feather-review-presets-label")}</DialogTitle>
+          </DialogHeader>
+          {notePresets.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("feather-review-presets-empty")}</p>
+          ) : (
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {notePresets.map((preset, i) => (
+                <li key={preset} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <kbd className="rq-kbd">{i + 1}</kbd>
+                  <span className="min-w-0 flex-1 break-words">{preset}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("feather-review-preset-remove", preset)}
+                    title={t("feather-review-preset-remove", preset)}
+                    onClick={() => saveNotePresets(notePresets.filter((p) => p !== preset))}
+                  >
+                    <Trash2 />
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
-        </button>
-        <button
-          className={`rq-nav-btn ${mobileTab === "review" ? "is-active" : ""}`}
-          onClick={() => setMobileTab("review")}
-          disabled={!currentArticle}
-        >
-          <CdxIcon icon={cdxIconArticle} className="rq-nav-icon" />
-          <span className="rq-nav-label">{t("feather-review-nav-review")}</span>
-        </button>
-      </nav>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditPresetsOpen(false)}>
+              {t("feather-review-shortcuts-close")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Undo toast */}
       {lastDecision && (
@@ -2989,6 +3244,7 @@ export default function ReviewQueueClient({
         <ArticleDiscussionModal
           isOpen={isDiscussionOpen}
           onClose={() => setIsDiscussionOpen(false)}
+          highlightCommentId={currentArticle?.article_id === initialArticleId ? initialCommentId || undefined : undefined}
           article={
             currentArticle
               ? ({

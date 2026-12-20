@@ -21,9 +21,6 @@ import MultiCommunityStatsPanel from "@/components/stats/MultiCommunityStatsPane
 import { StatusDonut, JuryActivityBars, WordHistogram, SubmissionHeatmap } from "@/components/charts/ContestStatsCharts";
 import { getProjectMeta, getOnwikiPageLink } from "@/lib/wikis";
 import {
-  ArrowLeft,
-  Calendar,
-  RotateCcw,
   TrendingUp,
   BarChart3,
   ExternalLink,
@@ -34,13 +31,10 @@ import {
   FileText,
   Users,
   Award,
-  Ribbon,
   ShieldCheck,
   Flame,
   Layers,
   ChevronRight,
-  Check,
-  UserCheck,
 } from "lucide-react";
 
 interface ContestStatsClientProps {
@@ -49,8 +43,8 @@ interface ContestStatsClientProps {
   initialStats?: ContestStatsResponse | null;
 }
 
-const ACCENT_COLOR = "#355b80";
-const TEAL_COLOR = "#17a2a8";
+const ACCENT_COLOR = "var(--chart-accepted)";
+const TEAL_COLOR = "var(--chart-pending)";
 const LOG_FLOOR = 0.9;
 const DECADES = [1, 10, 100, 1000, 10000, 100000];
 
@@ -59,7 +53,7 @@ export default function ContestStatsClient({
   initialContest,
   initialStats,
 }: ContestStatsClientProps) {
-  const { t, formatDate, n, convertDigits } = useI18n();
+  const { t, n, convertDigits } = useI18n();
 
   // Queries
   const { data: contest } = useQuery<Contest>({
@@ -72,7 +66,6 @@ export default function ContestStatsClient({
   const {
     data: stats,
     isError: isStatsError,
-    refetch: refetchStats,
   } = useQuery<ContestStatsResponse>({
     queryKey: ["contest-stats", code],
     queryFn: () => fetchContestStats(code),
@@ -83,7 +76,8 @@ export default function ContestStatsClient({
   });
 
   const { data: standings } = useQuery<StandingEntry[]>({
-    queryKey: ["standings", code],
+    // The dashboard's key for the unfiltered standings, so opening this tab reuses its data.
+    queryKey: ["standings", code, "all"],
     queryFn: () => fetchStandings(code),
     staleTime: 60 * 1000,
   });
@@ -125,12 +119,6 @@ export default function ContestStatsClient({
     total_contest_days: 0,
   };
 
-  const reviewed = (counts.accepted || 0) + (counts.rejected || 0);
-  const judgeable = reviewed + (counts.pending || 0);
-  const progressPercent = summary.progress_percent || (judgeable > 0 ? Math.round((reviewed / judgeable) * 100) : 0);
-  const acceptedPct = judgeable > 0 ? Math.round(((counts.accepted || 0) / judgeable) * 100) : 0;
-  const rejectedPct = judgeable > 0 ? Math.round(((counts.rejected || 0) / judgeable) * 100) : 0;
-  const pendingPct = judgeable > 0 ? Math.max(0, 100 - acceptedPct - rejectedPct) : 0;
 
   // Daily series data (with zoom filtering)
   const allDaily = useMemo(() => stats?.daily || [], [stats?.daily]);
@@ -200,9 +188,13 @@ export default function ContestStatsClient({
       const p3 = pts[Math.min(pts.length - 1, i + 2)];
 
       const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      // Clamp control points to the segment's own y-range: a Bézier stays inside
+      // its control hull, so the curve never overshoots below 0 or above a peak.
+      const lo = Math.min(p1.y, p2.y);
+      const hi = Math.max(p1.y, p2.y);
+      const cp1y = Math.min(hi, Math.max(lo, p1.y + (p2.y - p0.y) / 6));
       const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      const cp2y = Math.min(hi, Math.max(lo, p2.y - (p3.y - p1.y) / 6));
 
       d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
     }
@@ -351,134 +343,10 @@ export default function ContestStatsClient({
   const projectMeta = contest ? getProjectMeta(contest.wiki_dbname) : null;
 
   // Timing & Countdown
-  const now = new Date();
-  const startDate = contest?.start_date ? new Date(contest.start_date) : null;
-  const endDate = contest?.end_date ? new Date(contest.end_date) : null;
-
-  const isUpcoming = startDate ? now < startDate : false;
-  const isEnded = endDate ? now > endDate : false;
-  const isActive = !isUpcoming && !isEnded;
-
-  let countdownLabel = "";
-  if (isUpcoming && startDate) {
-    const diffDays = Math.ceil((startDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    countdownLabel = t("feather-stats-starts-in", diffDays);
-  } else if (isActive && endDate) {
-    const diffDays = Math.max(0, Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-    countdownLabel = t("feather-stats-days-remaining", diffDays);
-  } else if (isEnded) {
-    countdownLabel = t("feather-stats-concluded");
-  }
-
   return (
-    <div className="min-h-screen bg-background text-foreground pb-16">
-      {/* 1. Header Banner (Widescreen 1600px) */}
-      <div className="border-b border-border/70 bg-card/60 backdrop-blur-md sticky top-0 z-20">
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "ghost",
-                size: "sm",
-                className: "gap-1.5 text-xs text-muted-foreground hover:text-foreground h-8 px-2.5 cursor-pointer",
-              })}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>{t("feather-contest-back-to-contest")}</span>
-            </Link>
+    <div>
 
-            <div className="h-4 w-px bg-border/80 hidden sm:block" />
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground break-words min-w-0">
-                  {contest?.name || code}
-                </h1>
-                <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
-                  {code}
-                </Badge>
-                {projectMeta && (
-                  <Badge variant="secondary" className="text-[10px] gap-1">
-                    <span>{projectMeta.name}</span>
-                  </Badge>
-                )}
-                <Badge
-                  variant={isActive ? "default" : isUpcoming ? "outline" : "secondary"}
-                  className={`text-[10px] ${
-                    isActive
-                      ? "bg-emerald-600 hover:bg-emerald-600 text-white"
-                      : isUpcoming
-                      ? "border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-semibold"
-                      : ""
-                  }`}
-                >
-                  {isActive
-                    ? t("feather-contest-status-active")
-                    : isUpcoming
-                    ? t("feather-contest-status-upcoming")
-                    : t("feather-contest-status-ended")}
-                </Badge>
-
-                {countdownLabel && (
-                  <Badge
-                    variant="outline"
-                    className={`text-[10px] font-medium gap-1 hidden sm:inline-flex ${
-                      isUpcoming
-                        ? "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5"
-                        : isActive
-                        ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {isUpcoming ? (
-                      <Clock className="h-3 w-3 text-amber-500" />
-                    ) : isActive ? (
-                      <Flame className="h-3 w-3 text-emerald-500" />
-                    ) : (
-                      <CheckCircle2 className="h-3 w-3 text-muted-foreground" />
-                    )}
-                    <span>{countdownLabel}</span>
-                  </Badge>
-                )}
-
-                {contest?.start_date && contest?.end_date && (
-                  <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-muted-foreground ml-1.5 font-mono">
-                    <Calendar className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span>
-                      {formatDate(contest.start_date, { timeZone: contest.wiki_tz || "UTC" })} – {formatDate(contest.end_date, { timeZone: contest.wiki_tz || "UTC" })}
-                    </span>
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => refetchStats()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border/70 bg-card hover:bg-muted/50 text-xs text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-2xs"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>{t("feather-stats-refresh")}</span>
-            </button>
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "text-xs h-8 cursor-pointer gap-1",
-              })}
-            >
-              <span>{t("feather-contest-tab-submissions")}</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div className="space-y-6">
         {/* Error Alert */}
         {isStatsError && (
           <div className="p-4 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-semibold flex items-center gap-2">
@@ -489,257 +357,36 @@ export default function ContestStatsClient({
 
         {/* Multi-Community Campaign Statistics (Zury-inspired in Feather theme) */}
         {contest?.is_umbrella && (
-          <MultiCommunityStatsPanel
-            contest={contest}
-            standings={standings}
-            retentionPercent={summary.retention_percent ?? 100}
-            acceptedCount={counts.accepted}
-            acceptedWords={words.accepted_words}
-            totalParticipants={summary.total_participants}
-            totalSubmissions={summary.total_submissions}
-          />
+          <MultiCommunityStatsPanel contest={contest} />
         )}
 
-        {/* 2. Top Summary KPI Cards (Redesigned with shadcn blocks & icons) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* CARD 1: Submissions & Word Breakdown */}
-          <Card className="shadow-xs border-border/80 bg-card hover:border-border transition-colors">
-            <CardHeader className="p-4 sm:p-5 pb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t("feather-stats-submissions")}
-                </span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <FileText className="h-4 w-4" />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5 pt-0 space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="text-3xl sm:text-4xl font-extrabold text-foreground tabular-nums tracking-tight font-mono">
-                  {n(summary.total_submissions)}
-                </div>
-                {summary.this_week_submissions > 0 && (
-                  <Badge variant="secondary" className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-0.5 gap-1">
-                    <TrendingUp className="h-3 w-3" />
-                    +{n(summary.this_week_submissions)} {t("feather-stats-this-week")}
-                  </Badge>
-                )}
-              </div>
+        {/* Words: the one figure the contest header does not show (organizers quote it on-wiki). */}
+        <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-sm">
+          {[
+            { label: t("feather-stats-words-total"), value: words.total_words, tone: "text-foreground" },
+            { label: t("feather-stats-words-accepted"), value: words.accepted_words, tone: "text-success" },
+            { label: t("feather-stats-words-pending"), value: words.pending_words, tone: "text-warning" },
+            { label: t("feather-stats-words-rejected"), value: words.rejected_words, tone: "text-destructive" },
+          ].map((f) => (
+            <div key={f.label} className="flex items-baseline gap-1.5">
+              <dt className="text-muted-foreground">{f.label}</dt>
+              <dd className={`font-semibold tabular-nums ${f.tone}`}>{n(f.value)}</dd>
+            </div>
+          ))}
+        </dl>
 
-              {/* Word breakdown mini-list with proper Lucide icons */}
-              <div className="pt-3 border-t border-border/50 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between font-bold text-foreground py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5 text-primary/80" />
-                    <span>{t("feather-stats-words-total")}:</span>
-                  </span>
-                  <span className="font-mono tabular-nums">{n(words.total_words)}</span>
-                </div>
-                <div className="flex items-center justify-between text-muted-foreground text-xs py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                    <span>{t("feather-stats-words-accepted")}</span>
-                  </span>
-                  <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
-                    {n(words.accepted_words)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-muted-foreground text-xs py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span>{t("feather-stats-words-pending")}</span>
-                  </span>
-                  <span className="font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
-                    {n(words.pending_words)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-muted-foreground text-xs py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0" />
-                    <span>{t("feather-stats-words-rejected")}</span>
-                  </span>
-                  <span className="font-mono tabular-nums font-semibold text-rose-600 dark:text-rose-400">
-                    {n(words.rejected_words)}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* CARD 2: Participants & Reviewers */}
-          <Card className="shadow-xs border-border/80 bg-card hover:border-border transition-colors">
-            <CardHeader className="p-4 sm:p-5 pb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t("feather-stats-participants")}
-                </span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-500">
-                  <Users className="h-4 w-4" />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5 pt-0 space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="text-3xl sm:text-4xl font-extrabold text-foreground tabular-nums tracking-tight font-mono">
-                  {n(summary.total_participants)}
-                </div>
-                <Badge variant="outline" className="text-xs text-muted-foreground font-medium gap-1 border-border/70">
-                  <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                  <strong className="text-foreground">{n(summary.accepted_participants)}</strong> {t("feather-stats-accepted-participants")}
-                </Badge>
-              </div>
-
-              <div className="pt-3 border-t border-border/50 space-y-1.5 text-xs text-muted-foreground">
-                <div className="flex items-center justify-between py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <UserCheck className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                    <span>{t("feather-stats-reviewers")}:</span>
-                  </span>
-                  <span className="text-foreground">
-                    <strong className="font-bold">{n(summary.active_juries)} / {n(summary.total_juries || contest?.juries?.length || 0)}</strong> {t("feather-stats-active-reviewers")}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <Award className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                    <span>{t("feather-stats-reviews-given")}:</span>
-                  </span>
-                  <span className="font-bold text-foreground font-mono tabular-nums">
-                    {n(summary.total_reviews)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-0.5">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                    <span>{t("feather-stats-contest-creator")}:</span>
-                  </span>
-                  <span className="font-semibold text-foreground inline-flex items-center gap-1.5 min-w-0">
-                    <span className="break-words min-w-0">
-                      {contest?.created_by_username || "—"}
-                    </span>
-                    {contest?.created_by_username && (
-                      <UserBadge username={contest.created_by_username} contestRoles={contestRoles} />
-                    )}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* CARD 3: Review Progress */}
-          <Card className="shadow-xs border-border/80 bg-card hover:border-border transition-colors">
-            <CardHeader className="p-4 sm:p-5 pb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t("feather-stats-judging-progress")}
-                </span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-500">
-                  <Ribbon className="h-4 w-4" />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5 pt-0 space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight font-mono">
-                  {n(progressPercent)}%
-                </div>
-                <Badge variant="outline" className="text-xs text-muted-foreground font-mono border-border/70">
-                  {t("feather-stats-decided")}: <strong className="font-semibold text-foreground ml-1">{n(summary.decided_count)} / {n(counts.total)}</strong>
-                </Badge>
-              </div>
-
-              {/* Segmented Progress Bar */}
-              <div className="space-y-2">
-                <div className="h-2.5 w-full bg-muted/60 rounded-full overflow-hidden flex gap-[2px]">
-                  {acceptedPct > 0 && (
-                    <div
-                      style={{ width: `${acceptedPct}%` }}
-                      className="bg-emerald-500 transition-all duration-500"
-                      title={`${t("feather-stats-col-accepted")}: ${n(acceptedPct)}%`}
-                    />
-                  )}
-                  {rejectedPct > 0 && (
-                    <div
-                      style={{ width: `${rejectedPct}%` }}
-                      className="bg-rose-500 transition-all duration-500"
-                      title={`${t("feather-stats-col-rejected")}: ${n(rejectedPct)}%`}
-                    />
-                  )}
-                  <div
-                    style={{ width: `${Math.max(pendingPct, counts.total === 0 ? 0 : (acceptedPct === 0 && rejectedPct === 0 ? 100 : pendingPct))}%` }}
-                    className="bg-amber-400 transition-all duration-500"
-                    title={`${t("feather-stats-col-pending")}: ${n(pendingPct)}%`}
-                  />
-                </div>
-
-                {/* 3-Column Lucide Icon Badges (NO plain text glyphs or emojis) */}
-                <div className="grid grid-cols-3 gap-1.5 pt-1 text-xs">
-                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] whitespace-nowrap">
-                    <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
-                    <span>{n(counts.accepted)} ({n(acceptedPct)}%)</span>
-                  </div>
-                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-[11px] whitespace-nowrap">
-                    <XCircle className="h-3 w-3 shrink-0 text-rose-500" />
-                    <span>{n(counts.rejected)} ({n(rejectedPct)}%)</span>
-                  </div>
-                  <div className="flex items-center justify-center gap-1 px-1.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-semibold text-[11px] whitespace-nowrap">
-                    <Clock className="h-3 w-3 shrink-0 text-amber-500" />
-                    <span>{n(counts.pending)} ({n(pendingPct)}%)</span>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* CARD 4: Article Retention / Survival */}
-          <Card className="shadow-xs border-border/80 bg-card hover:border-border transition-colors">
-            <CardHeader className="p-4 sm:p-5 pb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {t("feather-stats-retention")}
-                </span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-500/10 text-teal-500">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5 pt-0 space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="text-3xl sm:text-4xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums tracking-tight font-mono">
-                  {n(100)}%
-                </div>
-                <Badge variant="outline" className="text-xs font-semibold text-teal-600 dark:text-teal-400 border-teal-500/30 bg-teal-500/10 rounded-md px-2 py-0.5 gap-1">
-                  <Check className="h-3 w-3" />
-                  {t("feather-stats-all-intact")}
-                </Badge>
-              </div>
-
-              <div className="pt-3 border-t border-border/50 space-y-1.5 text-xs">
-                <div className="flex items-center gap-1.5 font-medium text-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-500 shrink-0" />
-                  <span><strong className="font-bold">{n(counts.accepted)}</strong> {t("feather-stats-retention-desc")}.</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-normal flex items-start gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-teal-500/80 shrink-0 mt-0.5" />
-                  <span>{t("feather-stats-retention-note")}</span>
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
+        <h2 id="stats-sub-h" className="text-lg font-semibold tracking-tight pt-2">{t("feather-stats-submissions")}</h2>
         {/* 3. Section 1: Submissions by Day Interactive Chart (with Side KPIs) */}
-        <Card className="shadow-2xs border-border/80 overflow-hidden">
-          <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+        <Card className="rounded-xl overflow-hidden">
+          <CardHeader className="py-4 px-5 border-b border-border/60">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm sm:text-base font-bold text-foreground">
+                <CardTitle className="text-sm sm:text-base font-semibold text-foreground">
                   {t("feather-stats-daily-title")}
                 </CardTitle>
                 {zoomRange && (
-                  <Badge variant="secondary" className="text-[10px] gap-1">
+                  <Badge variant="secondary" className="text-xs gap-1">
                     <span>{convertDigits(zoomRange.from)} → {convertDigits(zoomRange.to)}</span>
                     <button
                       type="button"
@@ -762,7 +409,7 @@ export default function ContestStatsClient({
                       onClick={() => setShownSeries((s) => ({ ...s, submitted: !s.submitted }))}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                         shownSeries.submitted
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground line-through opacity-50"
                       }`}
                     >
@@ -778,7 +425,7 @@ export default function ContestStatsClient({
                       onClick={() => setShownSeries((s) => ({ ...s, judged: !s.judged }))}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                         shownSeries.judged
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground line-through opacity-50"
                       }`}
                     >
@@ -797,7 +444,7 @@ export default function ContestStatsClient({
                       onClick={() => setScaleType("linear")}
                       className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
                         scaleType === "linear"
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -808,7 +455,7 @@ export default function ContestStatsClient({
                       onClick={() => setScaleType("logarithmic")}
                       className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
                         scaleType === "logarithmic"
-                          ? "bg-background text-foreground shadow-2xs"
+                          ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -838,19 +485,19 @@ export default function ContestStatsClient({
 
                 {/* 3-Stage Progress Timeline */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-                  <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] space-y-1.5">
-                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                  <div className="p-4 rounded-xl border border-success/20 bg-success/[0.04] space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-success dark:text-success">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                       <span>{t("feather-stats-step1-title")}</span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-normal">
-                      {t("feather-stats-step1-desc", projectMeta?.name || contest?.wiki_dbname || "Wikipedia", contest?.min_words || 0, contest?.min_bytes || 0)}
+                      {t("feather-stats-step1-desc", projectMeta?.name || contest?.wiki_dbname || t("feather-project-wikipedia"), contest?.min_words || 0, contest?.min_bytes || 0)}
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl border border-indigo-500/20 bg-indigo-500/[0.04] space-y-1.5">
-                    <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                      <Users className="h-4 w-4 shrink-0 text-indigo-500" />
+                  <div className="p-4 rounded-xl border border-info/20 bg-info/[0.04] space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-info dark:text-info">
+                      <Users className="h-4 w-4 shrink-0 text-info" />
                       <span>{t("feather-stats-step2-title")}</span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-normal">
@@ -860,7 +507,7 @@ export default function ContestStatsClient({
 
                   <div className="p-4 rounded-xl border border-border/80 bg-muted/20 space-y-1.5">
                     <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-                      <Clock className="h-4 w-4 shrink-0 text-amber-500" />
+                      <Clock className="h-4 w-4 shrink-0 text-warning" />
                       <span>{t("feather-stats-step3-title")}</span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-normal">
@@ -884,14 +531,14 @@ export default function ContestStatsClient({
                   </Link>
 
                   <Link
-                    href={`/contests/${code}/jury`}
+                    href={`/contests/${code}?tab=jury`}
                     className={buttonVariants({
                       variant: "outline",
                       size: "sm",
                       className: "text-xs cursor-pointer gap-1.5",
                     })}
                   >
-                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-500" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-info" />
                     <span>{t("feather-review-nav-hub")}</span>
                   </Link>
 
@@ -947,7 +594,7 @@ export default function ContestStatsClient({
                           x={MARGIN.left - 10}
                           y={tick.y + 3.5}
                           textAnchor="end"
-                          className="fill-muted-foreground text-[10px] font-mono select-none"
+                          className="fill-muted-foreground text-xs tabular-nums select-none"
                         >
                           {tick.label}
                         </text>
@@ -961,7 +608,8 @@ export default function ContestStatsClient({
                         y={MARGIN.top}
                         width={Math.abs(dragState.currentX - dragState.startX)}
                         height={PLOT_HEIGHT}
-                        fill="rgba(53, 91, 128, 0.16)"
+                        fill={ACCENT_COLOR}
+                        fillOpacity={0.16}
                         stroke={ACCENT_COLOR}
                         strokeWidth="1"
                       />
@@ -1042,7 +690,7 @@ export default function ContestStatsClient({
                         x={tick.x}
                         y={MARGIN.top + PLOT_HEIGHT + 18}
                         textAnchor="middle"
-                        className="fill-muted-foreground text-[11px] font-mono select-none font-semibold"
+                        className="fill-muted-foreground text-xs tabular-nums select-none font-semibold"
                       >
                         {tick.label}
                       </text>
@@ -1055,7 +703,7 @@ export default function ContestStatsClient({
                     const isRightSide = tooltipPercent > 65;
                     return (
                       <div
-                        className="absolute pointer-events-none z-20 bg-card/95 dark:bg-popover/95 backdrop-blur-xs text-popover-foreground border border-border/80 shadow-lg rounded-lg p-2.5 min-w-[135px] font-sans text-xs flex flex-col gap-1.5 animate-in fade-in-0 duration-100"
+                        className="absolute pointer-events-none z-20 bg-card/95 dark:bg-popover/95 backdrop-blur-xs text-popover-foreground border border-border/70 shadow-lg rounded-lg p-2.5 min-w-[135px] font-sans text-xs flex flex-col gap-1.5 animate-in fade-in-0 duration-100"
                         style={{
                           ...(isRightSide
                             ? { right: `calc(${100 - tooltipPercent}% + 14px)` }
@@ -1063,14 +711,14 @@ export default function ContestStatsClient({
                           top: "24px",
                         }}
                       >
-                        <div className="font-bold font-mono text-[11px] text-foreground border-b border-border/40 pb-1">
+                        <div className="font-bold tabular-nums text-xs text-foreground border-b border-border/40 pb-1">
                           {convertDigits(daily[hoverIndex].date)}
                         </div>
                         {shownSeries.submitted && (
                           <div className="flex items-center gap-2 text-xs">
                             <span className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ backgroundColor: ACCENT_COLOR }} />
                             <span className="text-muted-foreground">{t("feather-stats-series-submitted")}:</span>
-                            <span className="font-bold font-mono text-foreground ms-auto">
+                            <span className="font-bold tabular-nums text-foreground ms-auto">
                               {n(daily[hoverIndex].count)}
                             </span>
                           </div>
@@ -1079,13 +727,13 @@ export default function ContestStatsClient({
                           <div className="flex items-center gap-2 text-xs">
                             <span className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ backgroundColor: TEAL_COLOR }} />
                             <span className="text-muted-foreground">{t("feather-stats-series-judged")}:</span>
-                            <span className="font-bold font-mono text-foreground ms-auto">
+                            <span className="font-bold tabular-nums text-foreground ms-auto">
                               {n(daily[hoverIndex].judged)}
                             </span>
                           </div>
                         )}
                         {shownSeries.words && daily[hoverIndex].words > 0 && (
-                          <div className="text-[10px] text-muted-foreground pt-0.5 border-t border-border/40 font-mono">
+                          <div className="text-xs text-muted-foreground pt-0.5 border-t border-border/40 tabular-nums">
                             {n(daily[hoverIndex].words)} {t("feather-unit-words", daily[hoverIndex].words)}
                           </div>
                         )}
@@ -1093,7 +741,7 @@ export default function ContestStatsClient({
                     );
                   })()}
 
-                  <div className="pt-2 text-center text-[11px] text-muted-foreground">
+                  <div className="pt-2 text-center text-xs text-muted-foreground">
                     {t("feather-stats-zoom-hint")}
                   </div>
                 </div>
@@ -1101,37 +749,37 @@ export default function ContestStatsClient({
                 {/* 4-Item Side Stats Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-border/60 bg-muted/10 divide-x divide-y sm:divide-y-0 divide-border/60 text-xs">
                   <div className="p-3.5 space-y-0.5 text-center">
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                    <div className="text-xs text-muted-foreground font-medium">
                       {t("feather-stats-busiest-day")}
                     </div>
                     <div className="text-lg font-black text-foreground tabular-nums">
                       {summary.busiest_day_count > 0 ? n(summary.busiest_day_count) : "—"}
                     </div>
-                    <div className="text-[11px] text-muted-foreground break-words min-w-0">
+                    <div className="text-xs text-muted-foreground break-words min-w-0">
                       {summary.busiest_day ? convertDigits(summary.busiest_day) : t("feather-stats-no-submissions-short")}
                     </div>
                   </div>
 
                   <div className="p-3.5 space-y-0.5 text-center">
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                    <div className="text-xs text-muted-foreground font-medium">
                       {t("feather-stats-daily-avg")}
                     </div>
                     <div className="text-lg font-black text-foreground tabular-nums">
                       {n(summary.daily_avg_submissions.toFixed(1))}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {t("feather-stats-over-days", summary.total_contest_days)}
                     </div>
                   </div>
 
                   <div className="p-3.5 space-y-0.5 text-center">
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                    <div className="text-xs text-muted-foreground font-medium">
                       {t("feather-stats-active-days")}
                     </div>
                     <div className="text-lg font-black text-foreground tabular-nums">
                       {n(summary.active_submission_days)}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {summary.total_contest_days > 0
                         ? t("feather-stats-of-contest", Math.round((summary.active_submission_days / summary.total_contest_days) * 100))
                         : `${n(0)}%`}
@@ -1139,13 +787,13 @@ export default function ContestStatsClient({
                   </div>
 
                   <div className="p-3.5 space-y-0.5 text-center">
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                    <div className="text-xs text-muted-foreground font-medium">
                       {t("feather-stats-this-week")}
                     </div>
                     <div className="text-lg font-black text-foreground tabular-nums">
                       {n(summary.this_week_submissions)}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {t("feather-stats-last-7-days")}
                     </div>
                   </div>
@@ -1159,9 +807,9 @@ export default function ContestStatsClient({
         {((stats?.word_histogram?.length ?? 0) > 0 || (stats?.submission_heatmap?.flat().some((v) => v > 0) ?? false)) && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {(stats?.word_histogram?.length ?? 0) > 0 && (
-              <Card className="shadow-2xs border-border/80">
+              <Card className="rounded-xl">
                 <CardHeader className="py-4 px-5 border-b border-border/60">
-                  <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-words-title")}</CardTitle>
+                  <CardTitle className="text-sm font-semibold text-foreground">{t("feather-stats-chart-words-title")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4">
                   <WordHistogram buckets={stats!.word_histogram!} minWords={stats?.min_words ?? 0} />
@@ -1169,9 +817,9 @@ export default function ContestStatsClient({
               </Card>
             )}
             {stats?.submission_heatmap?.flat().some((v) => v > 0) && (
-              <Card className="shadow-2xs border-border/80">
+              <Card className="rounded-xl">
                 <CardHeader className="py-4 px-5 border-b border-border/60">
-                  <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-heatmap-title")}</CardTitle>
+                  <CardTitle className="text-sm font-semibold text-foreground">{t("feather-stats-chart-heatmap-title")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4">
                   <SubmissionHeatmap grid={stats.submission_heatmap} timeZone={stats.time_zone || "UTC"} />
@@ -1181,20 +829,107 @@ export default function ContestStatsClient({
           </div>
         )}
 
+        {/* 5. Section 3: Cumulative Submissions & Words Growth Chart */}
+        {daily.length > 1 && (
+          <Card className="rounded-xl">
+            <CardHeader className="py-4 px-5 border-b border-border/60">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-success" />
+                  <CardTitle className="text-sm font-semibold text-foreground">
+                    {t("feather-stats-cumulative-title")}
+                  </CardTitle>
+                </div>
+                <div className="flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-success inline-block" />
+                    <span>{t("feather-stats-legend-words")} ({n(words.total_words)})</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
+                    <span>{t("feather-stats-legend-articles")} ({n(counts.total)})</span>
+                  </span>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              <div className="relative">
+                <svg viewBox="0 0 800 180" className="w-full h-auto overflow-visible select-none">
+                  {/* Gridlines */}
+                  <line x1="50" y1="20" x2="770" y2="20" stroke="currentColor" className="text-border/30" />
+                  <line x1="50" y1="75" x2="770" y2="75" stroke="currentColor" className="text-border/30" />
+                  <line x1="50" y1="130" x2="770" y2="130" stroke="currentColor" className="text-border/30" />
+
+                  {/* Cumulative Words Area & Line */}
+                  {(() => {
+                    const pts = daily.map((d, i) => {
+                      const x = 50 + (i / (daily.length - 1)) * 720;
+                      const y = 130 - (d.cumulative_words / maxCumWords) * 110;
+                      return { x, y };
+                    });
+                    const line = buildSmoothPath(pts);
+                    const area = `${line} L ${pts[pts.length - 1].x} 130 L ${pts[0].x} 130 Z`;
+                    return (
+                      <>
+                        <path d={area} fill="var(--chart-accepted)" fillOpacity={0.12} />
+                        <path d={line} fill="none" stroke="var(--chart-accepted)" strokeWidth="2.2" strokeLinecap="round" />
+                      </>
+                    );
+                  })()}
+
+                  {/* Cumulative Articles Line */}
+                  {(() => {
+                    const pts = daily.map((d, i) => {
+                      const x = 50 + (i / (daily.length - 1)) * 720;
+                      const y = 130 - (d.cumulative_count / maxCumCount) * 110;
+                      return { x, y };
+                    });
+                    const line = buildSmoothPath(pts);
+                    return (
+                      <path
+                        d={line}
+                        fill="none"
+                        stroke={ACCENT_COLOR}
+                        strokeWidth="2"
+                        strokeDasharray="4,4"
+                        strokeLinecap="round"
+                      />
+                    );
+                  })()}
+
+                  {/* X-axis labels */}
+                  {xTicks.map((tick, i) => (
+                    <text
+                      key={i}
+                      x={tick.x}
+                      y="152"
+                      textAnchor="middle"
+                      className="fill-muted-foreground text-xs tabular-nums select-none"
+                    >
+                      {tick.label}
+                    </text>
+                  ))}
+                </svg>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <h2 id="stats-people-h" className="text-lg font-semibold tracking-tight pt-2">{t("feather-stats-participants")}</h2>
         {/* 4. Section 2: Two Columns Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* COLUMN 1: Top 10 Participants OR Jury Panel Preview */}
           {counts.total === 0 ? (
-            <Card className="shadow-2xs border-border/80">
-              <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+            <Card className="rounded-xl">
+              <CardHeader className="py-4 px-5 border-b border-border/60">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-indigo-500" />
-                    <CardTitle className="text-sm font-bold text-foreground">
+                    <Users className="h-4 w-4 text-info" />
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {t("feather-contest-tab-juries")} ({n(contest?.juries?.length || summary.total_juries || 0)})
                     </CardTitle>
                   </div>
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground border-border/70">
+                  <Badge variant="outline" className="text-xs text-muted-foreground border-border/70">
                     {t("feather-stats-scarcity-badge")}
                   </Badge>
                 </div>
@@ -1215,7 +950,7 @@ export default function ContestStatsClient({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <Badge variant="outline" className="text-[10px] text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10 gap-1">
+                          <Badge variant="outline" className="text-xs text-success border-success/30 bg-success/10 gap-1">
                             <CheckCircle2 className="h-3 w-3" />
                             <span>{t("feather-stats-ready-to-review")}</span>
                           </Badge>
@@ -1242,25 +977,25 @@ export default function ContestStatsClient({
               </CardContent>
             </Card>
           ) : (
-            <Card className="shadow-2xs border-border/80">
-              <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+            <Card className="rounded-xl">
+              <CardHeader className="py-4 px-5 border-b border-border/60">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Flame className="h-4 w-4 text-amber-500" />
-                    <CardTitle className="text-sm font-bold text-foreground">
+                    <Flame className="h-4 w-4 text-warning" />
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {t("feather-stats-top-participants")}
                     </CardTitle>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1 font-medium text-success dark:text-success">
                       <CheckCircle2 className="h-3 w-3" />
                       <span>{t("feather-stats-col-accepted")}</span>
                     </span>
-                    <span className="flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+                    <span className="flex items-center gap-1 font-medium text-warning dark:text-warning">
                       <Clock className="h-3 w-3" />
                       <span>{t("feather-stats-col-pending")}</span>
                     </span>
-                    <span className="flex items-center gap-1 font-medium text-rose-600 dark:text-rose-400">
+                    <span className="flex items-center gap-1 font-medium text-destructive dark:text-destructive">
                       <XCircle className="h-3 w-3" />
                       <span>{t("feather-stats-col-rejected")}</span>
                     </span>
@@ -1282,7 +1017,7 @@ export default function ContestStatsClient({
                       <div key={p.username} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono text-[11px] text-muted-foreground w-4 text-right">
+                            <span className="tabular-nums text-xs text-muted-foreground w-4 text-right">
                               #{n(idx + 1)}
                             </span>
                             <Link
@@ -1293,10 +1028,10 @@ export default function ContestStatsClient({
                             </Link>
                             <UserBadge username={p.username} contestRoles={contestRoles} />
                           </div>
-                          <div className="flex items-center gap-2 text-xs font-mono shrink-0">
+                          <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
                             <span className="font-bold text-foreground">{n(p.total)} {t("feather-unit-articles", p.total)}</span>
                             {p.words > 0 && (
-                              <span className="text-muted-foreground text-[11px]">({n(p.words)} {t("feather-unit-words", p.words)})</span>
+                              <span className="text-muted-foreground text-xs">({n(p.words)} {t("feather-unit-words", p.words)})</span>
                             )}
                           </div>
                         </div>
@@ -1335,55 +1070,55 @@ export default function ContestStatsClient({
 
           {/* COLUMN 2: Status Breakdown & Largest Articles OR Contest Rules Preview */}
           {counts.total === 0 ? (
-            <Card className="shadow-2xs border-border/80">
-              <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+            <Card className="rounded-xl">
+              <CardHeader className="py-4 px-5 border-b border-border/60">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Award className="h-4 w-4 text-primary" />
-                    <CardTitle className="text-sm font-bold text-foreground">
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {t("feather-stats-rules-title")}
                     </CardTitle>
                   </div>
-                  <Badge variant="secondary" className="text-[10px]">
-                    {projectMeta?.name || contest?.wiki_dbname || "Wikipedia"}
+                  <Badge variant="secondary" className="text-xs">
+                    {projectMeta?.name || contest?.wiki_dbname || t("feather-project-wikipedia")}
                   </Badge>
                 </div>
               </CardHeader>
               <CardContent className="p-4 space-y-3.5">
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div className="p-3 rounded-lg border border-border/70 bg-card space-y-1">
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 font-medium">
+                    <div className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
                       <FileText className="h-3.5 w-3.5 text-primary" />
                       <span>{t("feather-stats-min-words")}</span>
                     </div>
-                    <div className="text-base font-bold text-foreground font-mono">
+                    <div className="text-base font-bold text-foreground tabular-nums">
                       {n(contest?.min_words || 0)} {t("feather-unit-words", contest?.min_words || 0)}
                     </div>
                   </div>
 
                   <div className="p-3 rounded-lg border border-border/70 bg-card space-y-1">
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 font-medium">
-                      <Layers className="h-3.5 w-3.5 text-indigo-500" />
+                    <div className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
+                      <Layers className="h-3.5 w-3.5 text-info" />
                       <span>{t("feather-stats-min-bytes")}</span>
                     </div>
-                    <div className="text-base font-bold text-foreground font-mono">
+                    <div className="text-base font-bold text-foreground tabular-nums">
                       {n(contest?.min_bytes || 0)} {t("feather-unit-bytes", contest?.min_bytes || 0)}
                     </div>
                   </div>
 
                   <div className="p-3 rounded-lg border border-border/70 bg-card space-y-1">
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 font-medium">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                    <div className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                       <span>{t("feather-stats-min-refs")}</span>
                     </div>
-                    <div className="text-base font-bold text-foreground font-mono">
+                    <div className="text-base font-bold text-foreground tabular-nums">
                       {n(contest?.min_refs || 0)} {t("feather-unit-refs", contest?.min_refs || 0)}
                     </div>
                   </div>
 
                   <div className="p-3 rounded-lg border border-border/70 bg-card space-y-1">
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 font-medium">
-                      <ShieldCheck className="h-3.5 w-3.5 text-teal-500" />
+                    <div className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
+                      <ShieldCheck className="h-3.5 w-3.5 text-success" />
                       <span>{t("feather-stats-talk-template")}</span>
                     </div>
                     <div className="text-xs font-semibold text-foreground font-mono break-words min-w-0">
@@ -1426,11 +1161,11 @@ export default function ContestStatsClient({
           ) : (
             <div className="space-y-6">
               {/* Status Breakdown & Avg Words */}
-              <Card className="shadow-2xs border-border/80">
-                <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
-                  <CardTitle className="text-sm font-bold text-foreground flex items-center justify-between">
+              <Card className="rounded-xl">
+                <CardHeader className="py-4 px-5 border-b border-border/60">
+                  <CardTitle className="text-sm font-semibold text-foreground flex items-center justify-between">
                     <span>{t("feather-stats-distribution-title")}</span>
-                    <span className="text-xs font-mono font-normal text-muted-foreground">
+                    <span className="text-xs tabular-nums font-normal text-muted-foreground">
                       {t("feather-stats-avg-per-article", Math.round(words.avg_words))}
                     </span>
                   </CardTitle>
@@ -1442,7 +1177,7 @@ export default function ContestStatsClient({
                   <div className="space-y-2 pt-2 border-t border-border/60">
                     <div className="text-xs font-bold text-foreground flex items-center justify-between">
                       <span>{t("feather-stats-largest-articles")}</span>
-                      <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                      <Sparkles className="h-3.5 w-3.5 text-warning" />
                     </div>
 
                     {stats?.largest_articles && stats.largest_articles.length > 0 ? (
@@ -1453,19 +1188,19 @@ export default function ContestStatsClient({
                             className="p-2.5 flex items-center justify-between gap-2 hover:bg-muted/30 transition-colors text-xs"
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-mono text-[11px] text-muted-foreground w-4 text-right">
+                              <span className="tabular-nums text-xs text-muted-foreground w-4 text-right">
                                 #{n(idx + 1)}
                               </span>
                               <span className="font-semibold text-foreground break-words min-w-0">
                                 {art.title}
                               </span>
-                              <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1 shrink-0">
+                              <span className="text-xs text-muted-foreground inline-flex items-center gap-1 shrink-0">
                                 <span>{t("feather-stats-by-submitter", art.submitter)}</span>
                                 <UserBadge username={art.submitter} contestRoles={contestRoles} />
                               </span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-mono font-bold text-primary">
+                              <span className="tabular-nums font-bold text-primary">
                                 {n(art.word_count)} {t("feather-unit-words", art.word_count)}
                               </span>
                               <Badge
@@ -1476,12 +1211,12 @@ export default function ContestStatsClient({
                                     ? "secondary"
                                     : "outline"
                                 }
-                                className={`text-[9px] px-1.5 py-0 capitalize ${
+                                className={`text-xs px-1.5 py-0 capitalize ${
                                   art.status === "accepted"
-                                    ? "bg-emerald-600 text-white"
+                                    ? "bg-success text-success-foreground"
                                     : art.status === "pending"
-                                    ? "bg-amber-500/10 text-amber-600"
-                                    : "text-rose-600"
+                                    ? "bg-warning/10 text-warning"
+                                    : "text-destructive"
                                 }`}
                               >
                                 {art.status === "accepted" ? t("feather-contest-filter-accepted") : art.status === "pending" ? t("feather-contest-filter-pending") : art.status === "rejected" ? t("feather-contest-filter-rejected") : art.status}
@@ -1502,96 +1237,11 @@ export default function ContestStatsClient({
           )}
         </div>
 
-        {/* 5. Section 3: Cumulative Submissions & Words Growth Chart */}
-        {daily.length > 1 && (
-          <Card className="shadow-2xs border-border/80">
-            <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-emerald-500" />
-                  <CardTitle className="text-sm font-bold text-foreground">
-                    {t("feather-stats-cumulative-title")}
-                  </CardTitle>
-                </div>
-                <div className="flex items-center gap-3 text-xs font-mono text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                    <span>{t("feather-stats-legend-words")} ({n(words.total_words)})</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
-                    <span>{t("feather-stats-legend-articles")} ({n(counts.total)})</span>
-                  </span>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5">
-              <div className="relative">
-                <svg viewBox="0 0 800 180" className="w-full h-auto overflow-visible select-none">
-                  {/* Gridlines */}
-                  <line x1="50" y1="20" x2="770" y2="20" stroke="currentColor" className="text-border/30" />
-                  <line x1="50" y1="75" x2="770" y2="75" stroke="currentColor" className="text-border/30" />
-                  <line x1="50" y1="130" x2="770" y2="130" stroke="currentColor" className="text-border/30" />
-
-                  {/* Cumulative Words Area & Line */}
-                  {(() => {
-                    const pts = daily.map((d, i) => {
-                      const x = 50 + (i / (daily.length - 1)) * 720;
-                      const y = 130 - (d.cumulative_words / maxCumWords) * 110;
-                      return { x, y };
-                    });
-                    const line = buildSmoothPath(pts);
-                    const area = `${line} L ${pts[pts.length - 1].x} 130 L ${pts[0].x} 130 Z`;
-                    return (
-                      <>
-                        <path d={area} fill="rgba(16, 185, 129, 0.12)" />
-                        <path d={line} fill="none" stroke="#10b981" strokeWidth="2.2" strokeLinecap="round" />
-                      </>
-                    );
-                  })()}
-
-                  {/* Cumulative Articles Line */}
-                  {(() => {
-                    const pts = daily.map((d, i) => {
-                      const x = 50 + (i / (daily.length - 1)) * 720;
-                      const y = 130 - (d.cumulative_count / maxCumCount) * 110;
-                      return { x, y };
-                    });
-                    const line = buildSmoothPath(pts);
-                    return (
-                      <path
-                        d={line}
-                        fill="none"
-                        stroke={ACCENT_COLOR}
-                        strokeWidth="2"
-                        strokeDasharray="4,4"
-                        strokeLinecap="round"
-                      />
-                    );
-                  })()}
-
-                  {/* X-axis labels */}
-                  {xTicks.map((tick, i) => (
-                    <text
-                      key={i}
-                      x={tick.x}
-                      y="152"
-                      textAnchor="middle"
-                      className="fill-muted-foreground text-[10px] font-mono select-none"
-                    >
-                      {tick.label}
-                    </text>
-                  ))}
-                </svg>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
+        <h2 id="stats-jury-h" className="text-lg font-semibold tracking-tight pt-2">{t("feather-stats-judging-progress")}</h2>
         {(stats?.jury_performance?.length ?? 0) > 0 && (
-          <Card className="shadow-2xs border-border/80">
+          <Card className="rounded-xl">
             <CardHeader className="py-4 px-5 border-b border-border/60">
-              <CardTitle className="text-sm font-bold text-foreground">{t("feather-stats-chart-jury-title")}</CardTitle>
+              <CardTitle className="text-sm font-semibold text-foreground">{t("feather-stats-chart-jury-title")}</CardTitle>
             </CardHeader>
             <CardContent className="p-4">
               <JuryActivityBars jury={stats!.jury_performance} />
@@ -1600,16 +1250,16 @@ export default function ContestStatsClient({
         )}
 
         {/* 6. Section 4: Reviewer / Jury Performance Table */}
-        <Card className="shadow-2xs border-border/80 overflow-hidden">
-          <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
+        <Card className="rounded-xl overflow-hidden">
+          <CardHeader className="py-4 px-5 border-b border-border/60">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-bold text-foreground">
+                <CardTitle className="text-sm font-semibold text-foreground">
                   {t("feather-stats-jury-table-title")}
                 </CardTitle>
               </div>
-              <span className="text-xs text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {n(stats?.jury_performance?.length || contest?.juries?.length || 0)} {t("feather-unit-reviewers", stats?.jury_performance?.length || contest?.juries?.length || 0)}
               </span>
             </div>
@@ -1630,10 +1280,10 @@ export default function ContestStatsClient({
                   <TableRow className="hover:bg-transparent bg-muted/40">
                     <TableHead className="text-xs whitespace-nowrap">{t("feather-stats-col-user")}</TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
-                    <TableHead className="text-right text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <TableHead className="text-right text-xs text-success whitespace-nowrap">
                       {t("feather-stats-col-accepted")}
                     </TableHead>
-                    <TableHead className="text-right text-xs text-rose-700 dark:text-rose-400 whitespace-nowrap">
+                    <TableHead className="text-right text-xs text-destructive whitespace-nowrap">
                       {t("feather-stats-col-rejected")}
                     </TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-rate")}</TableHead>
@@ -1655,30 +1305,30 @@ export default function ContestStatsClient({
                           <UserBadge username={jp.username} contestRoles={contestRoles} />
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-bold text-foreground">
+                      <TableCell className="text-right tabular-nums text-xs font-bold text-foreground">
                         {n(jp.total_reviews)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                      <TableCell className="text-right tabular-nums text-xs font-semibold text-success dark:text-success">
                         {n(jp.accepted_count)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-semibold text-rose-600 dark:text-rose-400">
+                      <TableCell className="text-right tabular-nums text-xs font-semibold text-destructive dark:text-destructive">
                         {n(jp.rejected_count)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-bold">
+                      <TableCell className="text-right tabular-nums text-xs font-bold">
                         <div className="inline-flex items-center gap-1.5">
                           <div className="w-12 h-1.5 bg-muted rounded-full overflow-hidden hidden sm:block">
                             <div
                               style={{ width: `${Math.round(jp.acceptance_rate)}%` }}
-                              className="h-full bg-emerald-500"
+                              className="h-full bg-success"
                             />
                           </div>
                           <span>{n(Math.round(jp.acceptance_rate))}%</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                         {n(jp.active_days)} {t("feather-unit-days", jp.active_days)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-[11px] text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                         {jp.last_reviewed_at ? convertDigits(jp.last_reviewed_at.slice(0, 10)) : "—"}
                       </TableCell>
                     </TableRow>
@@ -1700,10 +1350,10 @@ export default function ContestStatsClient({
                   <TableRow className="hover:bg-transparent bg-muted/40">
                     <TableHead className="text-xs whitespace-nowrap">{t("feather-stats-col-user")}</TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
-                    <TableHead className="text-right text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <TableHead className="text-right text-xs text-success whitespace-nowrap">
                       {t("feather-stats-col-accepted")}
                     </TableHead>
-                    <TableHead className="text-right text-xs text-rose-700 dark:text-rose-400 whitespace-nowrap">
+                    <TableHead className="text-right text-xs text-destructive whitespace-nowrap">
                       {t("feather-stats-col-rejected")}
                     </TableHead>
                     <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-rate")}</TableHead>
@@ -1720,23 +1370,23 @@ export default function ContestStatsClient({
                           <UserBadge username={jury} contestRoles={contestRoles} />
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-bold text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs font-bold text-muted-foreground">
                         {n(0)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                         {n(0)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                         {n(0)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                         —
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
                         {n(0)} {t("feather-unit-days", 0)}
                       </TableCell>
                       <TableCell className="text-right text-xs">
-                        <Badge variant="outline" className="text-[10px] text-emerald-600 dark:text-emerald-400 border-emerald-500/20 bg-emerald-500/5">
+                        <Badge variant="outline" className="text-xs text-success border-success/20 bg-success/5">
                           {t("feather-stats-assigned-ready")}
                         </Badge>
                       </TableCell>
@@ -1752,116 +1402,11 @@ export default function ContestStatsClient({
           </CardContent>
         </Card>
 
-        {/* 7. Section 5: Submitter Standings Preview */}
-        <Card className="shadow-2xs border-border/80 overflow-hidden">
-          <CardHeader className="py-4 px-5 border-b border-border/60 bg-muted/20">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-bold text-foreground">
-                  {t("feather-stats-results-title")}
-                </CardTitle>
-              </div>
-              <Link
-                href={`/contests/${code}`}
-                className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
-              >
-                <span>{t("feather-stats-view-results")}</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {!standings || standings.length === 0 ? (
-              <div className="p-8 text-center space-y-2">
-                <p className="text-xs text-muted-foreground">
-                  {t("feather-stats-standings-empty")}
-                </p>
-                <p className="text-xs text-muted-foreground/80">
-                  {t("feather-stats-standings-empty-desc")}
-                </p>
-                <div className="pt-2">
-                  <Link
-                    href={`/contests/${code}`}
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                      className: "text-xs cursor-pointer gap-1",
-                    })}
-                  >
-                    <span>{t("feather-stats-view-dashboard")}</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <Table className="table-fixed w-full">
-                <colgroup>
-                  <col className="w-16" />
-                  <col className="w-[40%] min-w-[140px]" />
-                  <col className="w-[100px]" />
-                  <col className="w-[100px]" />
-                  <col className="w-[100px]" />
-                  <col className="w-[100px]" />
-                </colgroup>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent bg-muted/40">
-                    <TableHead className="w-16 text-center text-xs whitespace-nowrap">
-                      {t("feather-stats-col-rank")}
-                    </TableHead>
-                    <TableHead className="text-xs whitespace-nowrap">
-                      {t("feather-stats-col-user")}
-                    </TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">
-                      {t("feather-stats-col-submitted")}
-                    </TableHead>
-                    <TableHead className="text-right text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      {t("feather-stats-col-accepted")}
-                    </TableHead>
-                    <TableHead className="text-right text-xs text-rose-700 dark:text-rose-400 whitespace-nowrap">
-                      {t("feather-stats-col-rejected")}
-                    </TableHead>
-                    <TableHead className="text-right text-xs text-amber-700 dark:text-amber-400 whitespace-nowrap">
-                      {t("feather-stats-col-pending")}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {standings.slice(0, 15).map((entry, idx) => (
-                    <TableRow key={entry.username} className="hover:bg-muted/30 transition-colors">
-                      <TableCell className="text-center font-mono text-xs font-semibold">
-                        #{n(idx + 1)}
-                      </TableCell>
-                      <TableCell className="text-xs font-semibold">
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            href={`/contests/${code}/users/${encodeURIComponent(entry.username)}`}
-                            className="hover:text-primary hover:underline font-semibold"
-                          >
-                            {entry.username}
-                          </Link>
-                          <UserBadge username={entry.username} contestRoles={contestRoles} />
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-semibold">
-                        {n(entry.submitted_count)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
-                        {n(entry.accepted_count)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-rose-700 dark:text-rose-400">
-                        {n(entry.rejected_count ?? 0)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums text-amber-700 dark:text-amber-400">
-                        {n(entry.pending_count ?? 0)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+        {/* The full ranking lives in the Standings tab. */}
+        <Link href={`/contests/${code}?tab=standings`} scroll={false} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-2">
+          {t("feather-stats-full-standings")}
+          <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+        </Link>
       </div>
     </div>
   );

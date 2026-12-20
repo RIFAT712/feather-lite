@@ -95,8 +95,8 @@ export const viewport: Viewport = {
   maximumScale: 5,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#171717" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#1c1b1a" },
   ],
 };
 
@@ -146,6 +146,10 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              try {
+                var pal = localStorage.getItem("feather_palette");
+                if (pal && /^[a-z]+$/.test(pal)) document.documentElement.dataset.theme = pal;
+              } catch (e) {}
               try {
                 var q = new URLSearchParams(location.search);
                 var saved = q.get("userlang") || q.get("uselang") || localStorage.getItem("feather_lang");

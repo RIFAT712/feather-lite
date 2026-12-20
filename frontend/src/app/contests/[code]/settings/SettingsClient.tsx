@@ -15,7 +15,6 @@ import {
   UserSession,
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
-import { getProjectMeta } from "@/lib/wikis";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -30,16 +29,11 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Calendar,
   CheckCircle,
   Clock,
   Layers,
   Save,
-  Settings,
-  Shield,
   Trash2,
   Users,
   AlertCircle,
@@ -68,16 +62,19 @@ interface SettingsClientProps {
   code: string;
   initialContest?: Contest | null;
   initialMe?: UserSession | null;
+  /** Told whenever the form starts or stops differing from the saved settings. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function SettingsClient({
   code,
   initialContest,
   initialMe,
+  onDirtyChange,
 }: SettingsClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   // Load contest & current user
   const { data: contest } = useQuery<Contest | null>({
@@ -187,9 +184,12 @@ export default function SettingsClient({
   // Fill the form once per contest. The query refetches on mount and focus (zero-stale rule), and
   // re-filling on every refetch overwrote what the organizer had already typed.
   const filledForContestId = useRef<number | null>(null);
-  useEffect(() => {
-    if (contest && filledForContestId.current !== contest.id) {
-      filledForContestId.current = contest.id;
+  // The form's snapshot when it was last filled: once the filled values render (the snapshot
+  // moves away from this), they become the saved baseline. Same-commit effects still see the old values.
+  const takeBaseline = useRef<string | null>(null);
+  const formSnapshotRef = useRef("");
+  const fillForm = (contest: Contest) => {
+      takeBaseline.current = formSnapshotRef.current;
       setEditName(contest.name || "");
       setEditDescription(contest.description || "");
       setEditOnwikiPageUrl(contest.onwiki_page_url || "");
@@ -244,8 +244,44 @@ export default function SettingsClient({
       setEditDistributeJuryQueue(contest.distribute_jury_queue ?? false);
       setEditJuries(contest.juries || []);
       setEditOrganizers(contest.organizers || []);
+  };
+
+  // Unsaved changes: the form compared with the values it was last filled with or saved as.
+  const formSnapshot = JSON.stringify([
+    editName, editDescription, editOnwikiPageUrl, editContestType, selectedExistingContests.map((c) => c.code),
+    editWikiDbName, editWikiURL, editWikiLang, editStatus, editStartDate, editEndDate, editTZ,
+    hasEditMinWords, editMinWords, hasEditMinBytes, editMinBytes, hasEditMinRefs, editMinRefs,
+    hasEditMaxSub, editMaxSub, editRuleCreator, editRuleWindow, editCustomCreationStart, editCustomCreationEnd,
+    editRuleNoRedirect, editRuleNoDisambig, editRuleMainspace, editRankByWords,
+    editAddTalkTemplate, editTalkTemplateName, editDistributeJuryQueue, editJuries, editOrganizers,
+  ]);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  useEffect(() => {
+    formSnapshotRef.current = formSnapshot;
+    if (takeBaseline.current !== null && takeBaseline.current !== formSnapshot) {
+      takeBaseline.current = null;
+      setSavedSnapshot(formSnapshot);
     }
+  }, [formSnapshot]);
+  // After the baseline effect on purpose: effects run in order, so on mount the snapshot ref already
+  // holds the defaults when the form is filled.
+  useEffect(() => {
+    if (contest && filledForContestId.current !== contest.id) {
+      filledForContestId.current = contest.id;
+      fillForm(contest);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fill once per contest id
   }, [contest]);
+  const isDirty = savedSnapshot !== null && formSnapshot !== savedSnapshot;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    if (!isDirty) return;
+    // Closing or reloading the page with unsaved settings asks first.
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,15 +298,15 @@ export default function SettingsClient({
       return;
     }
     if (!editStartDate || isNaN(new Date(editStartDate).getTime())) {
-      toast.error("Please provide a valid start date");
+      toast.error(t("feather-contest-settings-start-invalid"));
       return;
     }
     if (!editEndDate || isNaN(new Date(editEndDate).getTime())) {
-      toast.error("Please provide a valid end date");
+      toast.error(t("feather-contest-settings-end-invalid"));
       return;
     }
     if (new Date(editEndDate) < new Date(editStartDate)) {
-      toast.error("End date cannot be earlier than start date");
+      toast.error(t("feather-contest-settings-end-before-start"));
       return;
     }
     setIsSavingSettings(true);
@@ -323,6 +359,7 @@ export default function SettingsClient({
       await updateContest(code, payload);
 
       toast.success(t("feather-contest-settings-success"));
+      setSavedSnapshot(formSnapshot);
       queryClient.setQueryData(["contest", code], (prev: any) => {
         if (!prev) return prev;
         return {
@@ -341,7 +378,7 @@ export default function SettingsClient({
       await queryClient.invalidateQueries({ queryKey: ["standings", code] });
       router.refresh();
     } catch (err: any) {
-      toast.error(err.message || "Failed to save configuration");
+      toast.error(err.message || t("feather-contest-settings-save-failed"));
     } finally {
       setIsSavingSettings(false);
     }
@@ -356,13 +393,11 @@ export default function SettingsClient({
       queryClient.invalidateQueries({ queryKey: ["adminOverview"] });
       router.push("/");
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete contest");
+      toast.error(err.message || t("feather-contest-settings-delete-failed"));
       setIsDeletingContest(false);
     }
   };
 
-  const pMeta = getProjectMeta(editWikiDbName || contest?.wiki_dbname || "bnwiki");
-  const pName = t(`feather-project-${pMeta.id}`) || (locale === "bn" ? pMeta.nativeName : pMeta.name);
 
   // Ranking metric (accepted articles vs total words). A multi-community
   // campaign has it too: it orders the "All communities" leaderboard, while
@@ -372,15 +407,15 @@ export default function SettingsClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div>
             <label className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-4 w-4 text-warning" />
               <span>{t("feather-create-ranking-mode")}</span>
               <span className="text-destructive">*</span>
             </label>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               {t("feather-create-ranking-mode-desc")}
             </p>
           </div>
-          <Badge variant="outline" className="text-[10px] sm:text-[11px] self-start sm:self-auto font-mono text-muted-foreground border-border/80">
+          <Badge variant="outline" className="text-xs sm:text-xs self-start sm:self-auto tabular-nums text-muted-foreground border-border/80">
             {editRankByWords ? t("feather-create-rank-by-words") : t("feather-create-rank-by-articles")}
           </Badge>
         </div>
@@ -417,7 +452,7 @@ export default function SettingsClient({
                   <span className="h-4 w-4 rounded-full border border-border/80" />
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 {t("feather-create-rank-by-articles-desc")}
               </p>
             </div>
@@ -454,7 +489,7 @@ export default function SettingsClient({
                   <span className="h-4 w-4 rounded-full border border-border/80" />
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 {t("feather-create-rank-by-words-desc")}
               </p>
             </div>
@@ -464,118 +499,22 @@ export default function SettingsClient({
   );
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Navigation Breadcrumb */}
-      <div className="flex items-center justify-between gap-4">
-        <Link
-          href={`/contests/${code}`}
-          className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors group"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
-          <span>{t("feather-contest-back-to-contest")}</span>
-        </Link>
-
-        {contest && (
-          <div className="flex items-center gap-2">
-            {editContestType === "umbrella" ? (
-              <span className="text-xs text-primary flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-primary/30 bg-primary/10 font-medium">
-                <Layers className="h-3.5 w-3.5 shrink-0" />
-                <span>{t("feather-contest-type-umbrella")}</span>
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-border/70 bg-muted/30">
-                <img
-                  src={pMeta.icon}
-                  alt=""
-                  className="h-3.5 w-3.5 object-contain shrink-0"
-                  onError={(e) => {
-                    e.currentTarget.src = "/icons/projects/wikipedia.svg";
-                  }}
-                />
-                <span className="font-medium text-foreground">{pName}</span>
-                {editWikiLang && (
-                  <span className="text-[10px] font-mono text-muted-foreground uppercase">
-                    ({editWikiLang})
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+    <div className="space-y-6">
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
-        {/* Top Header Card with Quick Save */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl border border-border bg-card shadow-xs">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-primary/10 rounded-lg text-primary">
-                <Settings className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                    {t("feather-contest-settings-title")}
-                  </h1>
-                  <Badge variant="secondary" className="text-[10px] font-semibold text-primary bg-primary/10 px-2 py-0.5">
-                    {t("feather-contest-settings-admin-badge")}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {contest?.name ? `${contest.name} (${code})` : t("feather-contest-settings-desc")}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "h-8.5 px-3 text-xs cursor-pointer",
-              })}
-            >
-              {t("feather-submit-cancel")}
-            </Link>
-
-            <Button
-              type="submit"
-              disabled={isSavingSettings || !isOrganizer}
-              className="gap-2 cursor-pointer font-semibold shadow-xs h-8.5 px-4"
-            >
-              {isSavingSettings ? (
-                <>
-                  <Clock className="h-4 w-4 animate-spin" />
-                  <span>{t("feather-contest-settings-saving")}</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  <span>{t("feather-contest-settings-save")}</span>
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-
         {!isOrganizer && (
-          <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-3">
+          <div className="p-4 rounded-xl ring-1 ring-warning/25 bg-warning/10 text-warning text-xs flex items-center gap-3">
             <AlertCircle className="h-5 w-5 shrink-0" />
-            <span>You are currently viewing contest settings in read-only mode. Only assigned organizers, juries, or platform administrators can modify settings.</span>
+            <span>{t("feather-contest-settings-readonly")}</span>
           </div>
         )}
 
         {/* Section 1: Contest Setup & Basic Details */}
-        <Card className="border-border shadow-2xs relative z-30 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-setup")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-30 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-create-sec-setup")}</h2>
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Contest Name */}
             <FloatingInput
               label={t("feather-create-name-label")}
@@ -604,7 +543,7 @@ export default function SettingsClient({
                   <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>{t("feather-create-onwiki-page-label")}</span>
                 </label>
-                <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground border-border/70">
+                <Badge variant="outline" className="text-xs font-normal text-muted-foreground border-border/70">
                   {t("feather-create-opt-no-limit")}
                 </Badge>
               </div>
@@ -621,7 +560,7 @@ export default function SettingsClient({
                   className="pl-9 h-10 text-xs sm:text-sm bg-background border-border/70"
                 />
               </div>
-              <p className="text-[11px] text-muted-foreground leading-normal">
+              <p className="text-xs text-muted-foreground leading-normal">
                 {t("feather-create-onwiki-page-hint")}
               </p>
             </div>
@@ -676,7 +615,7 @@ export default function SettingsClient({
                 <label className="text-xs font-semibold text-foreground">
                   {t("feather-contest-settings-status")}
                 </label>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Active competitions accept participant submissions and allow evaluation.
                 </p>
               </div>
@@ -688,11 +627,11 @@ export default function SettingsClient({
                   disabled={!isOrganizer}
                   className={`px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     editStatus === "active"
-                      ? "bg-background text-foreground shadow-2xs font-semibold"
+                      ? "bg-background text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-success shrink-0" />
                   <span>{t("feather-contest-settings-status-active")}</span>
                 </button>
                 <button
@@ -701,11 +640,11 @@ export default function SettingsClient({
                   disabled={!isOrganizer}
                   className={`px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     editStatus === "ended"
-                      ? "bg-background text-foreground shadow-2xs font-semibold"
+                      ? "bg-background text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-warning shrink-0" />
                   <span>{t("feather-contest-settings-status-ended")}</span>
                 </button>
                 <button
@@ -714,7 +653,7 @@ export default function SettingsClient({
                   disabled={!isOrganizer}
                   className={`px-3 py-1.5 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     editStatus === "draft"
-                      ? "bg-background text-foreground shadow-2xs font-semibold"
+                      ? "bg-background text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -727,16 +666,13 @@ export default function SettingsClient({
         </Card>
 
         {/* Section 2: Timeline & Schedule */}
-        <Card className="border-border shadow-2xs relative z-25 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-contest-settings-dates")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-25 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-contest-settings-dates")}</h2>
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Unified Date Range Bar & Inline Duration Presets */}
-            <div className="rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors p-2.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors p-2.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
               <div className={`flex items-center gap-2 flex-wrap text-xs ${!isOrganizer ? "pointer-events-none opacity-60" : ""}`}>
                 {/* Start Date & Time */}
                 <DateTimePicker
@@ -759,7 +695,7 @@ export default function SettingsClient({
               {/* Inline Quick Duration Helpers */}
               {isOrganizer && (
                 <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/50 w-full sm:w-auto justify-end">
-                  <span className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mr-1">
+                  <span className="text-xs font-medium text-muted-foreground mr-1">
                     Preset:
                   </span>
                   <Button
@@ -767,7 +703,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(15)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-2xs"
+                    className="h-6 text-xs px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +15d
                   </Button>
@@ -776,7 +712,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(30)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-2xs"
+                    className="h-6 text-xs px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +30d
                   </Button>
@@ -785,7 +721,7 @@ export default function SettingsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => applyDuration(60)}
-                    className="h-6 text-[11px] px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-2xs"
+                    className="h-6 text-xs px-2 cursor-pointer font-medium bg-background hover:bg-muted border-border/80 shadow-xs"
                   >
                     +60d
                   </Button>
@@ -797,16 +733,11 @@ export default function SettingsClient({
 
         {/* Section 3: Qualification & Eligibility Rules (Standard only; Multi-Community uses autonomous local rules) */}
         {editContestType === "standard" ? (
-        <Card className="border-border shadow-2xs relative z-20 overflow-visible">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-primary shrink-0" />
-                <span>{t("feather-create-sec-rules")}</span>
-              </CardTitle>
-            </div>
+        <Card className="rounded-xl relative z-20 overflow-visible">
+          <CardHeader className="px-4 sm:px-6">
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-create-sec-rules")}</h2>
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {rankingSelector}
 
             {/* Quantitative Thresholds: Words, Bytes, References */}
@@ -815,7 +746,7 @@ export default function SettingsClient({
               <div
                 className={`p-3 rounded-lg border transition-all duration-150 ${
                   hasEditMinWords
-                    ? "bg-card border-primary/40 shadow-2xs"
+                    ? "bg-card border-primary/40 shadow-xs"
                     : "bg-muted/15 border-border/70 hover:bg-muted/25"
                 }`}
               >
@@ -832,11 +763,11 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinWords ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-xs px-1.5 py-0 h-5">
                       {editMinWords} words
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -855,13 +786,13 @@ export default function SettingsClient({
                     />
                     {isOrganizer && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Quick:</span>
+                        <span className="text-xs text-muted-foreground font-medium">Quick:</span>
                         {[50, 150, 300, 500].map((val) => (
                           <button
                             key={val}
                             type="button"
                             onClick={() => setEditMinWords(val)}
-                            className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               Number(editMinWords) === val
                                 ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
@@ -874,7 +805,7 @@ export default function SettingsClient({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal">
                     {t("feather-create-no-words-hint")}
                   </p>
                 )}
@@ -884,7 +815,7 @@ export default function SettingsClient({
               <div
                 className={`p-3 rounded-lg border transition-all duration-150 ${
                   hasEditMinBytes
-                    ? "bg-card border-primary/40 shadow-2xs"
+                    ? "bg-card border-primary/40 shadow-xs"
                     : "bg-muted/15 border-border/70 hover:bg-muted/25"
                 }`}
               >
@@ -901,11 +832,11 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinBytes ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-xs px-1.5 py-0 h-5">
                       {t("feather-review-preview-bytes", Number(editMinBytes) || 0)}
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -924,13 +855,13 @@ export default function SettingsClient({
                     />
                     {isOrganizer && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Quick:</span>
+                        <span className="text-xs text-muted-foreground font-medium">Quick:</span>
                         {[300, 1000, 3000, 5000].map((val) => (
                           <button
                             key={val}
                             type="button"
                             onClick={() => setEditMinBytes(val)}
-                            className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               Number(editMinBytes) === val
                                 ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
@@ -943,7 +874,7 @@ export default function SettingsClient({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal">
                     {t("feather-create-no-bytes-hint")}
                   </p>
                 )}
@@ -953,7 +884,7 @@ export default function SettingsClient({
               <div
                 className={`p-3 rounded-lg border transition-all duration-150 ${
                   hasEditMinRefs
-                    ? "bg-card border-primary/40 shadow-2xs"
+                    ? "bg-card border-primary/40 shadow-xs"
                     : "bg-muted/15 border-border/70 hover:bg-muted/25"
                 }`}
               >
@@ -970,11 +901,11 @@ export default function SettingsClient({
                   </label>
 
                   {hasEditMinRefs ? (
-                    <Badge variant="secondary" className="font-mono text-[11px] px-1.5 py-0 h-5">
+                    <Badge variant="secondary" className="tabular-nums text-xs px-1.5 py-0 h-5">
                       {editMinRefs} ref{Number(editMinRefs) > 1 ? "s" : ""}
                     </Badge>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    <span className="text-xs text-muted-foreground font-medium">
                       {t("feather-create-opt-no-limit")}
                     </span>
                   )}
@@ -993,13 +924,13 @@ export default function SettingsClient({
                     />
                     {isOrganizer && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-medium">Quick:</span>
+                        <span className="text-xs text-muted-foreground font-medium">Quick:</span>
                         {[1, 2, 3, 5].map((val) => (
                           <button
                             key={val}
                             type="button"
                             onClick={() => setEditMinRefs(val)}
-                            className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               Number(editMinRefs) === val
                                 ? "bg-primary text-primary-foreground border-primary"
                                 : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
@@ -1012,7 +943,7 @@ export default function SettingsClient({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal">
                     {t("feather-create-no-refs-hint")}
                   </p>
                 )}
@@ -1046,8 +977,8 @@ export default function SettingsClient({
             </div>
 
             {/* Structural Wiki Criteria Matrix */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-border/60">
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+            <div className="divide-y divide-border/60 rounded-lg border border-border/70">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-creator")}
                 </span>
@@ -1058,7 +989,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-window")}
                 </span>
@@ -1069,7 +1000,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-redirect")}
                 </span>
@@ -1080,7 +1011,7 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <span className="text-xs text-foreground font-medium">
                   {t("feather-create-rule-disambig")}
                 </span>
@@ -1091,12 +1022,12 @@ export default function SettingsClient({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-2.5 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none sm:col-span-2">
+              <label className="flex min-h-11 items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer select-none">
                 <div>
                   <div className="text-xs font-semibold text-foreground">
                     {t("feather-contest-settings-rule-mainspace")}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {t("feather-contest-settings-rule-mainspace-hint")}
                   </div>
                 </div>
@@ -1122,12 +1053,12 @@ export default function SettingsClient({
         </Card>
         ) : (
         <>
-        <Card className="border-border shadow-2xs relative z-20 overflow-visible">
+        <Card className="rounded-xl relative z-20 overflow-visible">
           <CardContent className="pt-4 px-4 sm:px-6 pb-1">
             {rankingSelector}
           </CardContent>
         </Card>
-        <Card className="border-border/70 bg-muted/20 shadow-2xs">
+        <Card className="rounded-xl bg-muted/30 shadow-xs">
           <CardContent className="p-4 sm:p-5 flex items-start gap-3.5">
             <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
               <CheckCircle className="h-5 w-5" />
@@ -1147,14 +1078,11 @@ export default function SettingsClient({
 
         {/* Section 4: Jury & Organizer Administration & Automation */}
         {editContestType === "standard" ? (
-        <Card className="border-border shadow-2xs relative z-10">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-create-sec-admin")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-10">
+          <CardHeader className="px-4 sm:px-6">
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-create-sec-admin")}</h2>
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="space-y-4 pt-1 px-4 sm:px-6 pb-5">
             {/* Part A: Jury & Organizer Usernames side-by-side */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <UserTagInput
@@ -1196,11 +1124,11 @@ export default function SettingsClient({
                     <span className="text-xs font-bold text-foreground">
                       {t("feather-create-jury-distribution-shared")}
                     </span>
-                    <Badge variant={!editDistributeJuryQueue ? "default" : "outline"} className="text-[10px]">
+                    <Badge variant={!editDistributeJuryQueue ? "default" : "outline"} className="text-xs">
                       {t("feather-create-jury-distribution-recommended")}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-snug">
+                  <p className="text-xs text-muted-foreground leading-snug">
                     {t("feather-create-jury-distribution-shared-desc")}
                   </p>
                 </button>
@@ -1220,7 +1148,7 @@ export default function SettingsClient({
                       {t("feather-create-jury-distribution-divided")}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-snug">
+                  <p className="text-xs text-muted-foreground leading-snug">
                     {t("feather-create-jury-distribution-divided-desc")}
                   </p>
                 </button>
@@ -1235,7 +1163,7 @@ export default function SettingsClient({
                     <Layers className="h-3.5 w-3.5 text-primary" />
                     <span>{t("feather-create-add-template")}</span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {t("feather-create-add-template-hint")}
                   </div>
                 </div>
@@ -1266,14 +1194,11 @@ export default function SettingsClient({
           </CardContent>
         </Card>
         ) : (
-        <Card className="border-border shadow-2xs relative z-10">
-          <CardHeader className="py-3 px-4 sm:px-6 border-b border-border/50 bg-muted/20">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{t("feather-contest-organizers-label")}</span>
-            </CardTitle>
+        <Card className="rounded-xl relative z-10">
+          <CardHeader className="px-4 sm:px-6">
+            <h2 className="text-lg font-semibold tracking-tight">{t("feather-contest-organizers-label")}</h2>
           </CardHeader>
-          <CardContent className="pt-4 px-4 sm:px-6 pb-5">
+          <CardContent className="pt-1 px-4 sm:px-6 pb-5">
             <UserTagInput
               label={t("feather-create-organizers-label")}
               value={editOrganizers}
@@ -1287,27 +1212,27 @@ export default function SettingsClient({
         )}
 
         {/* Bottom Form Action Controls */}
-        <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card shadow-xs">
+        <div className="sticky bottom-3 z-40 flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 rounded-xl bg-card/90 backdrop-blur-md ring-1 ring-border/70 shadow-md">
           <div className="text-xs text-muted-foreground">
-            All changes take effect immediately across all participants and juries.
+            {t("feather-contest-settings-save-note")}
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
-              href={`/contests/${code}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "h-9 px-3.5 text-xs cursor-pointer",
-              })}
+            {/* Reset puts back the saved values; the bar always stays, so nothing shifts while editing. */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => contest && fillForm(contest)}
+              disabled={!isDirty || isSavingSettings}
+              className="h-11 sm:h-9 px-3.5 cursor-pointer"
             >
-              {t("feather-submit-cancel")}
-            </Link>
+              {t("feather-contest-settings-reset")}
+            </Button>
 
             <Button
               type="submit"
-              disabled={isSavingSettings || !isOrganizer}
-              className="gap-2 cursor-pointer font-semibold shadow-xs min-w-[140px] h-9"
+              disabled={isSavingSettings || !isOrganizer || !isDirty}
+              className="gap-2 cursor-pointer font-semibold shadow-xs min-w-[140px] h-11 sm:h-9"
             >
               {isSavingSettings ? (
                 <>
@@ -1327,17 +1252,17 @@ export default function SettingsClient({
 
       {/* Danger Zone: Delete Contest (Owner or Organizers only) */}
       {(isOwner || isContestOrganizer) && (
-        <div className="rounded-xl border border-destructive/25 dark:border-destructive/35 bg-card overflow-hidden shadow-xs mt-8">
+        <div className="rounded-xl ring-1 ring-destructive/30 bg-card overflow-hidden shadow-sm mt-8">
           <div className="px-4 sm:px-6 py-3 border-b border-destructive/15 bg-destructive/[0.03] dark:bg-destructive/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex items-center justify-center size-6 rounded-md bg-destructive/10 text-destructive ring-1 ring-destructive/20">
                 <AlertTriangle className="size-3.5" />
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-destructive">
+              <span className="text-xs font-medium text-destructive">
                 {t("feather-contest-danger-zone")}
               </span>
             </div>
-            <Badge variant="outline" className="border-destructive/30 text-destructive bg-destructive/5 text-[10px] font-medium">
+            <Badge variant="outline" className="border-destructive/30 text-destructive bg-destructive/5 text-xs font-medium">
               {t("feather-contest-danger-irreversible")}
             </Badge>
           </div>
@@ -1347,7 +1272,7 @@ export default function SettingsClient({
                 <h4 className="text-sm font-semibold text-foreground">
                   {t("feather-admin-delete")}
                 </h4>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-destructive bg-destructive/10 px-1.5 py-0.5 rounded border border-destructive/20">
+                <span className="text-xs font-medium text-destructive bg-destructive/10 px-1.5 py-0.5 rounded border border-destructive/20">
                   {t("feather-contest-danger-permanent")}
                 </span>
               </div>
@@ -1393,9 +1318,9 @@ export default function SettingsClient({
               </div>
               <div className="font-semibold text-foreground flex items-center justify-between">
                 <span>{contest.name}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">({contest.code})</span>
+                <span className="tabular-nums text-xs text-muted-foreground">({contest.code})</span>
               </div>
-              <div className="flex items-center gap-2 pt-1 border-t border-destructive/15 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-2 pt-1 border-t border-destructive/15 text-xs text-muted-foreground">
                 <span><strong>Wiki:</strong> {contest.wiki_dbname}</span>
                 <span>•</span>
                 <span><strong>Articles:</strong> {contest.total_articles ?? 0}</span>

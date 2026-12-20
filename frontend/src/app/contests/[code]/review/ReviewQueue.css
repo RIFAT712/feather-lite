@@ -1,151 +1,29 @@
 .rq-app {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --rq-font: var(--font-sans), system-ui, -apple-system, sans-serif;
-  
-  /* Feather standard theme tokens */
-  --rq-bg: var(--background, #09090b);
-  --rq-surface: var(--card, #18181b);
-  --rq-surface-alt: var(--muted, #27272a);
-  --rq-surface-hover: #2e2e33;
-  --rq-border: var(--border, rgba(255, 255, 255, 0.1));
-  --rq-border-light: rgba(255, 255, 255, 0.06);
-  
-  --rq-text: var(--foreground, #fafafa);
-  --rq-text-muted: var(--muted-foreground, #a1a1aa);
-  
-  --rq-accent: var(--primary, #fafafa);
-  --rq-accent-hover: #ffffff;
-  --rq-accent-bg: var(--secondary, #27272a);
-  
-  --rq-success: #10b981;
-  --rq-success-dark: #059669;
-  --rq-danger: #ef4444;
-  --rq-danger-dark: #dc2626;
-  --rq-warning: #f59e0b;
+  --rq-font: var(--font-sans);
+
+  /* Every colour is a site token (globals.css), so light/dark and the colour
+     themes (Graphite, Ink, Forest, Plum, Ember) reach the console exactly as
+     they reach the rest of Feather. Never add hex values or per-theme blocks. */
+  --rq-bg: var(--background);
+  --rq-surface: var(--card);
+  --rq-surface-alt: var(--muted);
+  --rq-surface-hover: var(--accent);
+  --rq-border: var(--border);
+  --rq-border-light: var(--border);
+  --rq-text: var(--foreground);
+  --rq-text-muted: var(--muted-foreground);
+  --rq-accent: var(--primary);
+  --rq-accent-hover: var(--primary);
+  --rq-accent-bg: var(--accent);
+  --rq-success: var(--success);
+  --rq-success-dark: var(--success);
+  --rq-danger: var(--destructive);
+  --rq-danger-dark: var(--destructive);
+  --rq-warning: var(--warning);
 }
 
-.rq-app.rq-theme-light {
-  /* Synchronized 1:1 with Feather platform light theme */
-  --rq-bg: #ffffff;
-  --rq-surface: #ffffff;
-  --rq-surface-alt: #f4f4f5;
-  --rq-surface-hover: #f4f4f5;
-  --rq-border: #e4e4e7;
-  --rq-border-light: #f4f4f5;
-  --rq-text: #09090b;
-  --rq-text-muted: #71717a;
-  --rq-accent: #18181b;
-  --rq-accent-hover: #09090b;
-  --rq-accent-bg: #f4f4f5;
-  --rq-success: #10b981;
-  --rq-success-dark: #059669;
-  --rq-danger: #ef4444;
-  --rq-danger-dark: #dc2626;
-  --rq-warning: #f59e0b;
-}
-
-.rq-app.rq-theme-dark {
-  /* Synchronized 1:1 with Feather platform dark theme */
-  --rq-bg: #09090b;
-  --rq-surface: #18181b;
-  --rq-surface-alt: #27272a;
-  --rq-surface-hover: #2e2e33;
-  --rq-border: rgba(255, 255, 255, 0.1);
-  --rq-border-light: rgba(255, 255, 255, 0.06);
-  --rq-text: #fafafa;
-  --rq-text-muted: #a1a1aa;
-  --rq-accent: #ffffff;
-  --rq-accent-hover: #e4e4e7;
-  --rq-accent-bg: #27272a;
-  --rq-success: #10b981;
-  --rq-success-dark: #059669;
-  --rq-danger: #ef4444;
-  --rq-danger-dark: #dc2626;
-  --rq-warning: #f59e0b;
-}
-
-.rq-app.rq-theme-dark .rq-panel,
-.rq-app.rq-theme-dark .rq-card-unauth,
-.rq-app.rq-theme-dark .rq-card-done {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.rq-app.rq-theme-dark .cdx-text-input__input,
-.rq-app.rq-theme-dark input.cdx-text-input__input {
-  background-color: var(--rq-surface-alt) !important;
-  color: var(--rq-text) !important;
-  border-color: var(--rq-border) !important;
-}
-
-.rq-app.rq-theme-dark .cdx-text-input__input:focus {
-  background-color: var(--rq-surface) !important;
-  border-color: var(--rq-accent) !important;
-  box-shadow: inset 0 0 0 1px var(--rq-accent) !important;
-}
-
-.rq-app.rq-theme-dark .cdx-text-input__input::placeholder {
-  color: var(--rq-text-muted) !important;
-}
-
-.rq-app.rq-theme-dark .cdx-text-input__icon,
-.rq-app.rq-theme-dark .cdx-text-input__clear-button {
-  color: var(--rq-text-muted) !important;
-}
-
-.rq-app.rq-theme-dark .cdx-text-input__clear-button:hover {
-  color: var(--rq-text) !important;
-}
-
-.rq-app.rq-theme-dark .rq-panel-scroll { background: var(--rq-surface-alt); }
-.rq-app.rq-theme-dark .rq-panel-scroll { scrollbar-color: var(--rq-border) var(--rq-surface); }
-.rq-app.rq-theme-dark .rq-panel-scroll::-webkit-scrollbar-track { background: var(--rq-surface); }
-.rq-app.rq-theme-dark .rq-panel-scroll::-webkit-scrollbar-thumb { background: var(--rq-border); }
-.rq-app.rq-theme-dark .rq-panel-scroll::-webkit-scrollbar-thumb:hover { background: var(--rq-text-muted); }
-
-.rq-app.rq-theme-dark .rq-cb {
-  color-scheme: dark;
-  background-color: var(--rq-surface-alt) !important;
-  accent-color: var(--rq-accent);
-}
-.rq-app.rq-theme-dark .rq-bulk-banner { background: var(--rq-accent-bg); border-bottom-color: var(--rq-border); }
-.rq-app.rq-theme-dark .rq-bulk-count { color: var(--rq-accent); }
-.rq-app.rq-theme-dark .rq-bulk-comment-panel { background: var(--rq-surface); border-bottom-color: var(--rq-border-light); }
-.rq-app.rq-theme-dark .rq-input,
-.rq-app.rq-theme-dark textarea.rq-input {
-  background: var(--rq-surface-alt) !important;
-  color: var(--rq-text) !important;
-  border-color: var(--rq-border) !important;
-}
-.rq-app.rq-theme-dark .rq-input:focus,
-.rq-app.rq-theme-dark textarea.rq-input:focus {
-  background: var(--rq-surface-alt) !important;
-  color: var(--rq-text) !important;
-  border-color: var(--rq-accent) !important;
-}
-.rq-app.rq-theme-dark .rq-input::placeholder { color: var(--rq-text-muted) !important; }
-.rq-app.rq-theme-dark .rq-preview-container { background: var(--rq-bg); }
-.rq-app.rq-theme-dark .rq-btn-ghost {
-  background: var(--rq-surface-alt);
-  border: 1px solid var(--rq-border);
-  color: var(--rq-text-muted);
-}
-.rq-app.rq-theme-dark .rq-btn-ghost:hover:not(:disabled) {
-  background: var(--rq-surface-hover);
-  color: var(--rq-text);
-}
-.rq-app.rq-theme-dark .rq-spinner { border-color: var(--rq-border); }
-.rq-app.rq-theme-dark .rq-wikitext-switch { background: var(--rq-surface); }
-.rq-app.rq-theme-dark .rq-wikitext-switch.is-on { color: var(--rq-accent); border-color: var(--rq-border); background: var(--rq-accent-bg); }
-.rq-app.rq-theme-dark .rq-pane-tabs { background: var(--rq-surface); }
-.rq-app.rq-theme-dark .rq-wikitext-pane { background: var(--rq-surface-alt); border-left-color: var(--rq-border-light); }
-.rq-app.rq-theme-dark .rq-wikitext-bar { background: var(--rq-surface); }
-.rq-app.rq-theme-dark .rq-error-msg { background: #3b1818; border-color: #7f1d1d; color: #fca5a5; }
-.rq-app.rq-theme-dark .rq-panel-header,
-.rq-app.rq-theme-dark .rq-group-header,
-.rq-app.rq-theme-dark .rq-article-header,
-.rq-app.rq-theme-dark .rq-mobile-nav { color: var(--rq-text); }
-
-* { box-sizing: border-box; }
+.rq-app, .rq-app * { box-sizing: border-box; }
 
 .rq-app {
   display: flex;
@@ -163,8 +41,8 @@
 .rq-app *::-webkit-scrollbar-thumb { background: var(--rq-border); border-radius: 4px; }
 .rq-app *::-webkit-scrollbar-thumb:hover { background: var(--rq-text-muted); }
 
-button, input, textarea { font-family: inherit; }
-button { cursor: pointer; }
+.rq-app :is(button, input, textarea) { font-family: inherit; }
+.rq-app button { cursor: pointer; }
 
 .rq-center-state {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -179,7 +57,7 @@ button { cursor: pointer; }
   border-radius: 16px;
   padding: 40px 32px;
   max-width: 420px;
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-2);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -201,26 +79,22 @@ button { cursor: pointer; }
 .rq-spinner-sm { width: 24px; height: 24px; border-width: 2px; }
 @keyframes rq-spin { to { transform: rotate(360deg); } }
 
-/* --- 2-COLUMN LAYOUT (DESKTOP) --- */
+/* --- LAYOUT -------------------------------------------------------------
+   One flat frame like the site's own pages: no gutter, no floating cards,
+   hairlines between the parts. The article gets everything the two bars leave. */
 .rq-layout {
+  position: relative;
   display: flex;
   flex-direction: row;
-  /* No gap: the 5px splitter between the panel and the review area is the
-     separator, and an 8px gap either side of it made that 21px. */
-  gap: 0;
-  padding: 8px;
   height: 100%;
   min-height: 0;
 }
 
 .rq-panel {
   background: var(--rq-surface);
-  border: 1px solid var(--rq-border);
-  border-radius: 8px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(32, 54, 77, .08);
 }
 
 /* --- QUEUE PANEL (COLLAPSIBLE) --- */
@@ -230,17 +104,11 @@ button { cursor: pointer; }
   fill: currentColor !important;
 }
 .rq-app .rq-icon-btn .cdx-icon,
-.rq-app .rq-hamburger-btn .cdx-icon,
-.rq-app .rq-back-btn .cdx-icon,
-.rq-app .rq-group-header .cdx-icon,
-.rq-app .rq-nav-btn .cdx-icon {
+.rq-app .rq-group-header .cdx-icon {
   color: var(--rq-text-muted) !important;
 }
 .rq-app .rq-icon-btn:hover .cdx-icon,
-.rq-app .rq-hamburger-btn:hover .cdx-icon,
-.rq-app .rq-back-btn:hover .cdx-icon,
-.rq-app .rq-group-header:hover .cdx-icon,
-.rq-app .rq-nav-btn:hover .cdx-icon {
+.rq-app .rq-group-header:hover .cdx-icon {
   color: var(--rq-text) !important;
 }
 .rq-app .rq-btn .cdx-icon,
@@ -254,11 +122,8 @@ button { cursor: pointer; }
   width: var(--rq-panel-w, 340px);
   flex-shrink: 0;
   overflow: hidden;
-  transition: width 160ms var(--ease-out);
+  border-right: 1px solid var(--rq-border);
 }
-/* The collapse animation is a transition on width; a drag sets width every
-   pointermove, so the same transition would make the panel lag the cursor. */
-.rq-queue-panel.is-resizing { transition: none; }
 
 /* Splitter between the queue and the review area. Desktop only -- the mobile
    breakpoint hides .rq-desktop-only and gives the panel the full width. */
@@ -292,15 +157,18 @@ button { cursor: pointer; }
 .rq-resize-handle.is-resizing::after { opacity: 1; }
 .rq-resize-handle:hover, .rq-resize-handle.is-resizing { background: var(--rq-surface-hover); }
 .rq-resize-handle:focus-visible { outline: 2px solid var(--rq-accent); outline-offset: -2px; }
-/* Desktop only. On mobile the panel IS the screen, governed by mobileTab, and
-   an unscoped collapse rule would hand phone users a blank list -- harmless
-   while the default was false, a regression the moment it became true. */
+/* Desktop: the queue is closed until called (Q or the header's queue button) and
+   then opens OVER the article, closing again after a pick. Pinned, it is a rail. */
 @media (min-width: 769px) {
-  .rq-queue-panel.is-collapsed {
-    width: 0;
-    border: none;
+  .rq-queue-panel.is-collapsed { display: none; }
+  .rq-queue-panel.is-overlay {
+    position: absolute; top: 0; bottom: 0; left: 0; z-index: 40;
+    width: min(var(--rq-panel-w, 340px), 90vw);
+    box-shadow: var(--elev-3);
   }
 }
+.rq-scrim { position: absolute; inset: 0; z-index: 35; background: var(--scrim); }
+.rq-scrim.is-hidden { opacity: 0; pointer-events: none; }
 
 /* One row: live dot, name, and the three icon actions. Replaces the old
    header-top plus the all-caps "Jury Workspace" eyebrow and Live pill, which
@@ -314,7 +182,7 @@ button { cursor: pointer; }
 .rq-panel-titlebar .rq-panel-title {
   margin: 0;
   flex: 1;
-  font-size: 0.88rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--rq-text);
   letter-spacing: -0.01em;
@@ -354,17 +222,16 @@ button { cursor: pointer; }
 }
 
 .rq-panel-header {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--rq-border);
+  padding: 14px 16px 0;
   background: var(--rq-surface);
 }
 .rq-panel-title { margin: 0; font-size: .95rem; font-weight: 600; color: var(--rq-text); }
 .rq-owner-switcher { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; background: none; }
 .rq-owner-switcher-label { color: var(--rq-text-muted); font-size: .75rem; font-weight: 600; }
 .rq-owner-mode-buttons { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--rq-bg); border: 1px solid var(--rq-border-light); }
-.rq-owner-mode-buttons button { border: 0; border-radius: 4px; padding: 3px 9px; background: transparent; color: var(--rq-text-muted); font-size: .73rem; font-weight: 600; cursor: pointer; transition: all 120ms ease; }
+.rq-owner-mode-buttons button { border: 0; border-radius: 4px; padding: 3px 9px; background: transparent; color: var(--rq-text-muted); font-size: .75rem; font-weight: 600; cursor: pointer; transition: all 120ms ease; }
 .rq-owner-mode-buttons button:hover:not(.is-active) { color: var(--rq-text); }
-.rq-owner-mode-buttons button.is-active { background: #2563eb !important; color: #ffffff !important; }
+.rq-owner-mode-buttons button.is-active { background: var(--primary) !important; color: var(--primary-foreground) !important; }
 .rq-owner-judge-select { min-width: 90px; flex: 1; padding: 3px 7px; border: 1px solid var(--rq-border-light); border-radius: 6px; background: var(--rq-surface); color: var(--rq-text); font-size: .75rem; }
 
 .rq-panel-scroll { flex: 1; overflow-y: auto; }
@@ -375,41 +242,27 @@ button { cursor: pointer; }
 /* `overflow: hidden` used to clip the list's own rounded corners. With the
    border and radius gone it only broke the decision headings: an ancestor
    clip between a sticky element and its scroll container stops the sticky. */
-.rq-list { list-style: none; padding: 0; margin: 0; background: var(--rq-surface-alt); border: 0; border-radius: 0; }
-.rq-list-loading { padding: 8px 12px 12px; color: var(--rq-text-muted); font-size: .72rem; text-align: center; }
+.rq-list { list-style: none; padding: 4px 0; margin: 0; background: var(--rq-surface); border: 0; border-radius: 0; }
+.rq-list-loading { padding: 8px 12px 12px; color: var(--rq-text-muted); font-size: .75rem; text-align: center; }
+/* Rows like the site's own lists (Standings, submissions): full width, one hairline
+   between rows, a hover tint. The open article gets a faint tint and a bolder title,
+   no boxed card or edge bar. */
 .rq-list-item {
   position: relative;
-  border-radius: 6px;
-  margin: 1px 4px;
-  padding: 8px 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  border: none;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--rq-border-light);
+  border-radius: 0;
   background: transparent;
   cursor: pointer;
-  transition: background 140ms var(--ease-out), color 140ms var(--ease-out);
+  transition: background 120ms var(--ease-out);
 }
-.rq-list-item:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 0;
-  height: 1px;
-  background: var(--rq-border-light);
-}
-.rq-list-item:hover {
-  background: var(--rq-surface-hover);
-}
-.rq-list-item.is-active {
-  background: var(--rq-surface-hover);
-  box-shadow: inset 3px 0 0 #2563eb;
-}
-.rq-app.rq-theme-dark .rq-list-item.is-active {
-  background: #27272a;
-  box-shadow: inset 3px 0 0 #3b82f6;
-}
+.rq-list-item:hover { background: var(--rq-surface-hover); }
+.rq-list-item.is-active { background: color-mix(in oklab, var(--primary) 6%, var(--rq-surface)); }
 
 .rq-fade-enter-active, .rq-fade-leave-active {
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
@@ -440,7 +293,7 @@ button { cursor: pointer; }
   display: flex; align-items: center; gap: 6px;
   width: 100%; padding: 4px 12px;
   border: 0; background: none;
-  color: var(--rq-text-muted); font: inherit; font-size: .7rem; font-weight: 700;
+  color: var(--rq-text-muted); font: inherit; font-size: .75rem; font-weight: 700;
   text-align: left; cursor: pointer;
 }
 .rq-decision-toggle:hover { background: var(--rq-surface-hover); }
@@ -453,37 +306,41 @@ button { cursor: pointer; }
 .rq-panel-search.cdx-text-input { width: 100%; }
 .rq-panel-search .cdx-text-input__input-wrapper { width: 100%; background: transparent; }
 
-.rq-cb-wrapper { display: flex; align-items: center; }
+/* Checkboxes are for bulk actions: shown on hover, on keyboard focus, or once a
+   selection exists, so the list is a plain list the rest of the time. */
+.rq-cb-wrapper { display: flex; align-items: center; opacity: 0; transition: opacity 120ms var(--ease-out); }
+.rq-list-item:hover .rq-cb-wrapper,
+.rq-cb-wrapper:focus-within,
+.rq-queue-panel.has-bulk .rq-cb-wrapper { opacity: 1; }
+@media (hover: none) { .rq-cb-wrapper { opacity: 1; } }
 .rq-cb {
-  width: 15px;
-  height: 15px;
-  accent-color: #2563eb;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
   cursor: pointer;
   border-radius: 4px;
 }
 
-.rq-item-content { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+/* Title on the first line, submitter under it. */
+.rq-item-content { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.rq-item-content > div:first-child { flex-wrap: nowrap; min-width: 0; }
 /* 1.5, not 1.2: Bengali and Devanagari stack vowel signs above and below the
    baseline and the tighter figure clipped them. The entry title is the only
    content in this panel -- everything else is chrome -- so it gets the room. */
-.rq-item-title { flex: 1; min-width: 0; font-size: 0.88rem; line-height: 1.5; font-weight: 500; color: var(--rq-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rq-list-item.is-active .rq-item-title { color: var(--rq-text); font-weight: 600; }
+.rq-item-title { flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.5; font-weight: 500; color: var(--rq-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rq-list-item.is-active .rq-item-title { font-weight: 600; }
 .rq-item-meta {
-  flex-shrink: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.68rem;
+  font-size: .75rem;
   line-height: 1.4;
   color: var(--rq-text-muted);
-  background: var(--rq-surface-alt);
-  border: 1px solid var(--rq-border);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-family: var(--font-mono, monospace);
-  font-weight: 500;
 }
 /* Keyboard focus, which is not the open article: an outline rather than a
    background, so it reads on top of the selected and decision tints. */
-.rq-list-item.is-focused { outline: 2px solid var(--rq-accent); outline-offset: -2px; }
+.rq-list-item.is-focused { box-shadow: inset 0 0 0 2px var(--ring); }
 /* The list takes DOM focus so aria-activedescendant is announced; the focused
    row is the visible indicator, so a ring round the whole list is noise. */
 .rq-list:focus, .rq-list:focus-visible { outline: none; }
@@ -504,7 +361,7 @@ button { cursor: pointer; }
   z-index: 6;
   background: var(--rq-surface);
   border-top: 1px solid var(--rq-border);
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-3);
 }
 .rq-queue-panel.has-bulk .rq-panel-scroll { padding-bottom: 82px; }
 
@@ -525,32 +382,25 @@ button { cursor: pointer; }
 }
 .rq-bbtn {
   width: 26px; height: 26px; border-radius: 6px; border: none; display: flex; align-items: center; justify-content: center;
-  color: #fff; transition: transform 140ms var(--ease-out), filter 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  transition: transform 140ms var(--ease-out), filter 140ms var(--ease-out), background-color 140ms var(--ease-out);
   cursor: pointer;
 }
 .rq-bbtn:hover:not(:disabled) { filter: brightness(1.15); }
 .rq-bbtn:active:not(:disabled) { transform: scale(0.95); }
-.rq-bbtn-accept { background: var(--rq-success-dark, #059669); }
-.rq-bbtn-accept:hover:not(:disabled) { background: var(--rq-success, #10b981); }
-.rq-bbtn-reject { background: var(--rq-danger-dark, #dc2626); }
-.rq-bbtn-reject:hover:not(:disabled) { background: var(--rq-danger, #ef4444); }
-.rq-bbtn-remove {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: var(--rq-danger);
-}
-.rq-bbtn-remove:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.3);
-  color: #fff;
-}
+.rq-bbtn-accept { background: var(--success); color: var(--success-foreground); }
+.rq-bbtn-accept:hover:not(:disabled) { background: color-mix(in oklab, var(--success) 88%, var(--foreground)); }
+.rq-bbtn-reject { background: var(--destructive); color: var(--destructive-foreground); }
+.rq-bbtn-reject:hover:not(:disabled) { background: color-mix(in oklab, var(--destructive) 88%, var(--foreground)); }
 
 /* --- REVIEW AREA (PREVIEW + DECISION) --- */
 .rq-review-area {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   min-width: 0;
+  background: var(--rq-surface);
+  overflow: hidden;
   /* Without this the area grows to its content (the whole wikitext), the
      page clips it, and the wikitext pane can never scroll (mobile). */
   min-height: 0;
@@ -562,84 +412,46 @@ button { cursor: pointer; }
   min-height: 0;
 }
 .rq-article-header {
-  display: flex; flex-wrap: wrap; align-items: center; padding: 6px 16px;
+  position: relative; display: flex; flex-wrap: nowrap; align-items: center; min-height: 44px; padding: 5px 12px;
   background: var(--rq-surface); border-bottom: 1px solid var(--rq-border); gap: 8px 12px;
 }
-.rq-hamburger-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--rq-border);
-  background: var(--rq-surface); color: var(--rq-text);
-  transition: transform 160ms var(--ease-out), background 160ms var(--ease-out);
-}
-.rq-hamburger-btn:hover { background: var(--rq-surface-hover); }
-.rq-hamburger-btn:active { transform: scale(0.95); }
 
-.rq-back-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--rq-border);
-  background: var(--rq-surface); color: var(--rq-text);
-  transition: transform 160ms var(--ease-out), background 160ms var(--ease-out);
-}
-.rq-back-btn:active { transform: scale(0.95); }
 .rq-mobile-only { display: none; }
 
-.rq-article-meta-area { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; flex-direction: row; align-items: center; gap: 6px 10px; }
+/* One header row: the title keeps its place, the tags scroll sideways if they ever
+   run out of room (broken rules first, so those are never the part scrolled away). */
+.rq-article-meta-area { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; }
+.rq-article-meta-area > div:first-child { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 .rq-article-title-link {
   flex: 0 1 auto; min-width: 0; max-width: 100%;
-  font-size: 1rem; font-weight: 700; color: var(--rq-text); text-decoration: none;
-  font-family: 'Linux Libertine', Georgia, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--rq-text); text-decoration: none;
+  font-family: var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: color 160ms var(--ease-out);
 }
 .rq-article-title-link:hover { color: var(--rq-accent-hover); }
 
 /* margin-right: auto keeps the tags with the title they describe; without it
    the title grew to fill the strip and stranded them beside the buttons. */
-.rq-tags { display: flex; flex-wrap: wrap; flex-shrink: 1; min-width: 0; gap: 6px; align-items: center; margin-right: auto; }
-.rq-tag { font-size: 0.7rem; font-weight: 500; color: var(--rq-text-muted); background: var(--rq-surface-alt); padding: 2px 8px; border-radius: 5px; white-space: nowrap; }
-.rq-tag-locked { background: #fff1d6; color: #8a5a00; display: flex; align-items: center; gap: 4px; }
+.rq-tags { display: flex; flex-wrap: nowrap; flex: 1 1 0; min-width: 0; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+.rq-tag { font-size: .75rem; font-weight: 500; line-height: 1.4; color: var(--rq-text-muted); background: var(--rq-surface-alt); border: 1px solid var(--rq-border); padding: 3px 8px; border-radius: calc(var(--radius) * 0.8); white-space: nowrap; }
+.rq-tag-locked { background: color-mix(in oklab, var(--warning) 14%, transparent); color: var(--warning); display: flex; align-items: center; gap: 4px; }
 .rq-tag-verdict { font-weight: 600; }
-.rq-tag-accepted { background: #dff6e9; color: var(--rq-success-dark); border: 1px solid rgba(5, 150, 105, 0.2); }
-.rq-tag-rejected { background: #fde4e4; color: var(--rq-danger-dark); border: 1px solid rgba(220, 38, 38, 0.2); }
-.rq-tag-skipped { background: #edf0f3; color: var(--rq-text-muted); border: 1px solid rgba(113, 113, 122, 0.2); }
-
-.rq-app.rq-theme-dark .rq-tag-accepted {
-  background: rgba(16, 185, 129, 0.15) !important;
-  color: #34d399 !important;
-  border: 1px solid rgba(16, 185, 129, 0.3) !important;
-}
-.rq-app.rq-theme-dark .rq-tag-rejected {
-  background: rgba(239, 68, 68, 0.15) !important;
-  color: #f87171 !important;
-  border: 1px solid rgba(239, 68, 68, 0.3) !important;
-}
-.rq-app.rq-theme-dark .rq-tag-skipped {
-  background: rgba(161, 161, 170, 0.15) !important;
-  color: #d4d4d8 !important;
-  border: 1px solid rgba(161, 161, 170, 0.25) !important;
-}
-.rq-app.rq-theme-dark .rq-tag-locked {
-  background: rgba(245, 158, 11, 0.15) !important;
-  color: #fbbf24 !important;
-  border: 1px solid rgba(245, 158, 11, 0.3) !important;
-}
+.rq-tag-accepted { background: color-mix(in oklab, var(--success) 12%, transparent); color: var(--success); border: 1px solid color-mix(in oklab, var(--success) 30%, transparent); }
+.rq-tag-rejected { background: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); border: 1px solid color-mix(in oklab, var(--destructive) 30%, transparent); }
+.rq-tag-skipped { background: var(--muted); color: var(--muted-foreground); border: 1px solid var(--border); }
 
 .rq-lock-banner {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: #fef3c7;
-  border-bottom: 1px solid #fde68a;
-  color: #92400e;
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--warning) 30%, transparent);
+  color: var(--foreground);
   font-size: 0.84rem;
   font-weight: 500;
   width: 100%;
   flex-shrink: 0;
-}
-.rq-app.rq-theme-dark .rq-lock-banner {
-  background: #2a1c05;
-  border-bottom: 1px solid #452c08;
-  color: #fde047;
 }
 
 .rq-coi-banner {
@@ -647,55 +459,27 @@ button { cursor: pointer; }
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: #fee2e2;
-  border-bottom: 1px solid #fecaca;
-  color: #991b1b;
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--destructive) 30%, transparent);
+  color: var(--foreground);
   font-size: 0.84rem;
   font-weight: 500;
   width: 100%;
   flex-shrink: 0;
 }
-.rq-app.rq-theme-dark .rq-coi-banner {
-  background: #371313;
-  border-bottom: 1px solid #5c1d1d;
-  color: #fca5a5;
-}
 
 .rq-btn-secondary {
-  display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 500;
   color: var(--rq-text); background: var(--rq-surface); border: 1px solid var(--rq-border);
-  padding: 8px 14px; border-radius: 8px; text-decoration: none;
+  padding: 8px 14px; border-radius: var(--radius); text-decoration: none; box-shadow: var(--elev-0);
   transition: transform 160ms var(--ease-out), background 160ms var(--ease-out);
 }
 .rq-btn-secondary:active { transform: scale(0.97); }
 .rq-btn-secondary:hover { background: var(--rq-surface-hover); }
-.rq-wiki-link-btn { color: var(--rq-accent); border-color: var(--rq-border); background: var(--rq-accent-bg); }
-.rq-wiki-link-btn:hover { background: var(--rq-surface-hover); }
 
-.rq-header-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.rq-header-tools .rq-btn-secondary { padding: 4px 10px; font-size: .78rem; gap: 6px; }
+.rq-header-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.rq-header-tools .rq-btn-secondary { height: 32px; padding: 0 10px; font-size: .8125rem; gap: 6px; }
 .rq-header-tools .rq-icon-btn { width: 28px; height: 28px; }
-
-/* Wikitext switch: pairs the label with a track/knob so its state reads at a
-   glance next to the article title. */
-.rq-wikitext-switch {
-  display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px;
-  border: 1px solid var(--rq-border); border-radius: 8px; background: var(--rq-surface);
-  color: var(--rq-text-muted); font-size: .78rem; font-weight: 650; white-space: nowrap;
-  transition: background 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
-}
-.rq-wikitext-switch:hover { background: var(--rq-surface-hover); }
-.rq-wikitext-switch.is-on { color: var(--rq-accent-hover); border-color: #312e81; background: #1e1b4b; }
-.rq-switch-track {
-  position: relative; width: 30px; height: 16px; border-radius: 999px;
-  background: var(--rq-border); transition: background 160ms var(--ease-out);
-}
-.rq-switch-knob {
-  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
-  background: #fff; transition: transform 160ms var(--ease-out);
-}
-.rq-wikitext-switch.is-on .rq-switch-track { background: var(--rq-accent); }
-.rq-wikitext-switch.is-on .rq-switch-knob { background: var(--rq-bg); transform: translateX(14px); }
 
 /* Mobile pane picker: visual and raw are mutually exclusive on small screens. */
 .rq-pane-tabs {
@@ -704,7 +488,7 @@ button { cursor: pointer; }
 }
 .rq-pane-tabs button {
   flex: 1; min-height: 32px; border: 1px solid var(--rq-border-light); border-radius: 7px;
-  background: var(--rq-surface); color: var(--rq-text-muted); font-size: .74rem; font-weight: 650;
+  background: var(--rq-surface); color: var(--rq-text-muted); font-size: .75rem; font-weight: 650;
 }
 .rq-pane-tabs button.is-active { background: var(--rq-accent); border-color: var(--rq-accent); color: var(--rq-surface); }
 
@@ -720,13 +504,13 @@ button { cursor: pointer; }
   flex-shrink: 0;
 }
 .rq-wikitext-heading {
-  font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+  font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
   color: var(--rq-text-muted);
 }
 .rq-wikitext-copy {
   display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 8px;
   border: 1px solid var(--rq-border-light); border-radius: 6px; background: var(--rq-surface);
-  color: var(--rq-text); font-size: .7rem; font-weight: 600;
+  color: var(--rq-text); font-size: .75rem; font-weight: 600;
   transition: background 160ms var(--ease-out);
 }
 .rq-wikitext-copy:hover:not(:disabled) { background: var(--rq-surface-hover); }
@@ -748,16 +532,25 @@ button { cursor: pointer; }
   border-top: 1px solid var(--rq-border);
 }
 .rq-decision-body {
-  padding: 8px 16px;
+  padding: 8px 12px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
+.rq-decision-body > .rq-error-msg { flex-basis: 100%; }
+/* Desktop: presets never take width from the note. They float in a strip above the
+   bar while the jury is writing (focus in the bar: click the note or press C);
+   keys 1-9 insert them at any time. */
+.rq-review-area > .rq-decision-panel { position: relative; z-index: 20; overflow: visible; }
+
 .rq-decision-form {
+  flex: 1 1 480px;
+  min-width: 0;
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .rq-help-guide { color: var(--rq-accent); font-size: 0.75rem; text-decoration: underline; white-space: nowrap; }
@@ -766,9 +559,9 @@ button { cursor: pointer; }
   color: var(--rq-danger);
   font-size: 0.82rem;
   padding: 8px 12px;
-  background: rgba(239, 68, 68, 0.1);
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
   border-radius: 8px;
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  border: 1px solid color-mix(in oklab, var(--destructive) 28%, transparent);
 }
 
 .rq-input-wrapper {
@@ -779,15 +572,16 @@ button { cursor: pointer; }
 
 .rq-input {
   width: 100%;
-  background: var(--rq-surface-alt);
-  border: 1px solid var(--rq-border);
-  border-radius: 8px;
+  background: var(--background);
+  border: 1px solid var(--input);
+  box-shadow: var(--inset);
+  border-radius: var(--radius);
   padding: 8px 14px;
   color: var(--rq-text);
-  font-size: 0.85rem;
-  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  font-size: 0.875rem;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
   resize: none;
-  height: 40px; /* Fixed height for 1-2 lines */
+  height: 32px;
   line-height: 1.4;
 }
 .rq-input.pl-9 {
@@ -795,9 +589,8 @@ button { cursor: pointer; }
 }
 .rq-input:focus {
   outline: none;
-  border-color: var(--rq-accent);
-  background: var(--rq-surface);
-  box-shadow: inset 0 0 0 1px var(--rq-accent);
+  border-color: var(--ring);
+  box-shadow: var(--inset), 0 0 0 3px color-mix(in oklab, var(--ring) 35%, transparent);
 }
 /* Must follow `.rq-input`, whose 40px height and 8px/16px padding it
    overrides -- the bulk box shares that class for the theme rules only.
@@ -836,16 +629,15 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 14px;
-  height: 40px;
-  border-radius: 8px;
-  font-size: 0.85rem;
+  padding: 0 12px;
+  height: 32px;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
   font-weight: 600;
   border: none;
-  color: #fff;
   transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--elev-0), var(--hl);
 }
 .rq-btn:disabled {
   opacity: 0.5;
@@ -857,27 +649,31 @@ button { cursor: pointer; }
 }
 
 .rq-btn-accept {
-  background: #059669;
+  background: var(--success);
+  color: var(--success-foreground);
 }
 .rq-btn-accept:hover:not(:disabled) {
-  background: #10b981;
+  background: color-mix(in oklab, var(--success) 88%, var(--foreground));
 }
 .rq-btn-accept .rq-kbd {
-  background: rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  color: #ffffff;
+  background: color-mix(in oklab, var(--success-foreground) 18%, transparent);
+  border: 1px solid color-mix(in oklab, var(--success-foreground) 35%, transparent);
+  color: var(--success-foreground);
 }
 
+/* Accept is the only solid button: Reject is outlined, Skip is ghost (no traffic light). */
 .rq-btn-reject {
-  background: #dc2626;
+  background: var(--rq-surface);
+  color: var(--destructive);
+  border: 1px solid color-mix(in oklab, var(--destructive) 55%, transparent);
 }
 .rq-btn-reject:hover:not(:disabled) {
-  background: #ef4444;
+  background: color-mix(in oklab, var(--destructive) 8%, var(--rq-surface));
 }
 .rq-btn-reject .rq-kbd {
-  background: rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  color: #ffffff;
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+  border: 1px solid color-mix(in oklab, var(--destructive) 30%, transparent);
+  color: var(--destructive);
 }
 
 .rq-kbd {
@@ -887,7 +683,7 @@ button { cursor: pointer; }
   padding: 2px 5px;
   border-radius: 4px;
   font-family: var(--font-mono, monospace);
-  font-size: 10px;
+  font-size: .75rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -898,9 +694,9 @@ button { cursor: pointer; }
   justify-content: center;
   gap: 6px;
   padding: 0 12px;
-  height: 40px;
-  border-radius: 8px;
-  font-size: 0.82rem;
+  height: 32px;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
   transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
@@ -911,13 +707,12 @@ button { cursor: pointer; }
 
 /* Skip button */
 .rq-btn-skip {
-  background: var(--rq-surface-alt);
-  border: 1px solid var(--rq-border);
-  color: var(--rq-text);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--rq-text-muted);
 }
+.rq-btn-skip:hover:not(:disabled) { background: var(--rq-surface-hover); color: var(--rq-text); }
 .rq-btn-skip:hover:not(:disabled) {
-  background: var(--rq-surface-hover);
-  color: var(--rq-text);
   border-color: var(--rq-border);
 }
 .rq-btn-skip .rq-kbd {
@@ -933,111 +728,10 @@ button { cursor: pointer; }
   color: var(--rq-text-muted);
 }
 .rq-btn-remove:hover:not(:disabled) {
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.12);
+  border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
+  color: var(--destructive);
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
 }
-
-/* --- MOBILE NAV --- */
-.rq-mobile-nav {
-  display: none; background: var(--rq-surface); border-top: 1px solid var(--rq-border);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.rq-app.rq-theme-light .rq-panel-scroll { background: var(--rq-surface-alt); }
-.rq-app.rq-theme-light .rq-panel-scroll { scrollbar-color: var(--rq-border) var(--rq-surface); }
-.rq-app.rq-theme-light .rq-panel-scroll::-webkit-scrollbar-track { background: var(--rq-surface); }
-.rq-app.rq-theme-light .rq-panel-scroll::-webkit-scrollbar-thumb { background: var(--rq-border); }
-.rq-app.rq-theme-light .rq-panel-scroll::-webkit-scrollbar-thumb:hover { background: var(--rq-text-muted); }
-
-.rq-app.rq-theme-light .rq-cb {
-  color-scheme: light;
-  background-color: var(--rq-surface-alt) !important;
-  accent-color: var(--rq-accent);
-}
-.rq-app.rq-theme-light .rq-bulk-banner { background: var(--rq-accent-bg); border-bottom-color: var(--rq-border); }
-.rq-app.rq-theme-light .rq-bulk-count { color: var(--rq-accent); }
-.rq-app.rq-theme-light .rq-bulk-comment-panel { background: var(--rq-surface); border-bottom-color: var(--rq-border-light); }
-.rq-app.rq-theme-light .rq-input,
-.rq-app.rq-theme-light textarea.rq-input {
-  background: var(--rq-surface-alt) !important;
-  color: var(--rq-text) !important;
-  border-color: var(--rq-border) !important;
-}
-.rq-app.rq-theme-light .rq-input:focus,
-.rq-app.rq-theme-light textarea.rq-input:focus {
-  background: var(--rq-surface) !important;
-  color: var(--rq-text) !important;
-  border-color: var(--rq-accent) !important;
-  box-shadow: inset 0 0 0 1px var(--rq-accent) !important;
-}
-.rq-app.rq-theme-light .rq-input::placeholder { color: var(--rq-text-muted) !important; }
-.rq-app.rq-theme-light .cdx-text-input__input,
-.rq-app.rq-theme-light input.cdx-text-input__input {
-  background-color: var(--rq-surface-alt) !important;
-  color: var(--rq-text) !important;
-  border-color: var(--rq-border) !important;
-}
-.rq-app.rq-theme-light .cdx-text-input__input:focus {
-  background-color: var(--rq-surface) !important;
-  border-color: var(--rq-accent) !important;
-  box-shadow: inset 0 0 0 1px var(--rq-accent) !important;
-}
-.rq-app.rq-theme-light .cdx-text-input__input::placeholder {
-  color: var(--rq-text-muted) !important;
-}
-.rq-app.rq-theme-light .cdx-text-input__icon,
-.rq-app.rq-theme-light .cdx-text-input__clear-button {
-  color: var(--rq-text-muted) !important;
-}
-.rq-app.rq-theme-light .rq-preview-container { background: var(--rq-bg); }
-.rq-app.rq-theme-light .rq-btn-skip {
-  background: var(--rq-surface-alt) !important;
-  border-color: var(--rq-border) !important;
-  color: var(--rq-text) !important;
-}
-.rq-app.rq-theme-light .rq-btn-skip:hover:not(:disabled) {
-  background: var(--rq-border) !important;
-}
-.rq-app.rq-theme-light .rq-btn-skip .rq-kbd {
-  background: var(--rq-surface) !important;
-  border-color: var(--rq-border) !important;
-  color: var(--rq-text-muted) !important;
-}
-.rq-app.rq-theme-light .rq-btn-remove {
-  background: var(--rq-surface-alt) !important;
-  border-color: var(--rq-border) !important;
-  color: var(--rq-text-muted) !important;
-}
-.rq-app.rq-theme-light .rq-btn-remove:hover:not(:disabled) {
-  background: #fee2e2 !important;
-  border-color: #fca5a5 !important;
-  color: #dc2626 !important;
-}
-.rq-app.rq-theme-light .rq-spinner { border-color: var(--rq-border); }
-
-.rq-app.rq-theme-light .rq-wikitext-switch { background: var(--rq-surface); }
-.rq-app.rq-theme-light .rq-wikitext-switch.is-on { color: var(--rq-accent); border-color: var(--rq-border); background: var(--rq-accent-bg); }
-.rq-app.rq-theme-light .rq-pane-tabs { background: var(--rq-surface); }
-.rq-app.rq-theme-light .rq-wikitext-pane { background: var(--rq-surface-alt); border-left-color: var(--rq-border-light); }
-.rq-app.rq-theme-light .rq-wikitext-bar { background: var(--rq-surface); }
-.rq-app.rq-theme-light .rq-error-msg { background: #fff0f0; border-color: #d99090; }
-.rq-app.rq-theme-light .rq-input:focus { background: var(--rq-surface-alt); }
-.rq-app.rq-theme-light .rq-panel-header,
-.rq-app.rq-theme-light .rq-group-header,
-.rq-app.rq-theme-light .rq-article-header,
-.rq-app.rq-theme-light .rq-mobile-nav { color: var(--rq-text); }
-.rq-nav-btn {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  padding: 12px 8px; background: none; border: none; color: var(--rq-text-muted);
-  transition: color 160ms var(--ease-out), transform 160ms var(--ease-out); position: relative;
-}
-.rq-nav-btn.is-active { color: var(--rq-accent-hover); }
-.rq-nav-btn:active { transform: scale(0.95); }
-.rq-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.rq-nav-icon { font-size: 1.4rem; }
-.rq-nav-label { font-size: 0.72rem; font-weight: 600; }
-.rq-nav-badge { position: absolute; top: 6px; right: 25%; background: var(--rq-accent); color: var(--rq-surface); font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; }
 
 /* --- RESPONSIVE LAYOUT --- */
 @media (max-width: 1024px) {
@@ -1058,67 +752,72 @@ button { cursor: pointer; }
   .rq-mobile-only { display: flex !important; }
   .mobile-hidden { display: none !important; }
 
-  .rq-app { padding-bottom: 60px; }
   .rq-layout { display: flex; flex-direction: column; padding: 0; gap: 0; }
   .rq-panel { border-radius: 0; border: none; border-bottom: 1px solid var(--rq-border); box-shadow: none; }
   .rq-queue-panel { flex: 1; transition: none; width: 100%; opacity: 1; }
   .rq-review-area { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; gap: 0; }
-  .rq-preview-panel { flex: 1; border-bottom: none; margin-bottom: 95px; }
+  .rq-preview-panel { flex: 1; border-bottom: none; }
 
   .rq-pane-tabs { display: flex !important; }
   .rq-preview-container.is-split { flex-direction: column; }
   .rq-preview-container.is-split .rq-wikitext-pane { flex: 1; border-left: none; border-top: none; }
   .rq-preview-container.is-split.is-showing-visual .rq-wikitext-pane { display: none; }
   .rq-preview-container.is-split.is-showing-wikitext .rq-visual-pane { display: none; }
-  .rq-wikitext-switch { height: 30px; gap: 6px; padding: 0 8px; font-size: .68rem; }
-  .rq-switch-track { width: 26px; height: 14px; }
-  .rq-switch-knob { width: 10px; height: 10px; }
-  .rq-wikitext-switch.is-on .rq-switch-knob { transform: translateX(12px); }
 
   .rq-panel-header { padding: 7px 10px; }
   .rq-panel-title { margin-bottom: 6px; font-size: .92rem; }
   .rq-owner-switcher { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; }
-  .rq-tabs button { padding: 5px 6px; font-size: .7rem; }
+  .rq-tabs button { padding: 5px 6px; font-size: .75rem; }
   .rq-owner-switcher-label { align-self: center; }
   .rq-owner-mode-buttons { justify-self: end; }
   .rq-owner-judge-select { grid-column: 1 / -1; width: 100%; min-height: 28px; }
-  .rq-list-item { min-height: 44px; padding: 8px 9px; gap: 6px; }
+  .rq-list-item { min-height: 52px; padding: 8px 12px; gap: 10px; }
   /* Mobile shrinks the type but keeps the leading: on a phone the queue IS
      the screen, and clipped vowel signs are worse here than anywhere. */
   .rq-item-title { font-size: .84rem; line-height: 1.5; }
-  .rq-item-meta { font-size: .66rem; line-height: 1.5; }
-  .rq-list-loading { padding: 7px 9px 9px; font-size: .68rem; }
-  .rq-article-header { min-height: 42px; padding: 5px 9px; gap: 7px; }
-  .rq-article-title-link { font-size: .92rem; }
+  .rq-item-meta { font-size: .75rem; line-height: 1.5; }
+  .rq-list-loading { padding: 7px 9px 9px; font-size: .75rem; }
+  .rq-article-header { flex-wrap: wrap; min-height: 44px; padding: 6px 8px; gap: 6px 8px; }
+  /* Phone header: [queue][title][wiki][⋯] on one row, the tags on one sideways-scrolling row below. */
+  .rq-article-meta-area { display: contents; }
+  .rq-article-meta-area > div:first-child { flex: 1 1 0; min-width: 0; max-width: none; }
+  .rq-tags { flex: 1 1 100%; order: 10; }
+  .rq-tags:empty { display: none; }
+  .rq-header-tools { flex: 0 0 auto; gap: 6px; }
+  .rq-header-tools .rq-btn-secondary, .rq-queue-btn { height: 40px; }
+
+  .rq-article-title-link { font-size: 1rem; }
   .rq-tags { gap: 4px; }
-  .rq-tag { padding: 3px 6px; font-size: .62rem; }
-  .rq-decision-panel { position: fixed; bottom: 60px; left: 0; right: 0; border-radius: 10px 10px 0 0; border: 1px solid var(--rq-border); border-bottom: none; box-shadow: 0 -5px 20px rgba(32, 54, 77, .1); z-index: 40; padding-bottom: env(safe-area-inset-bottom); }
-  .rq-decision-body { padding: 7px 9px; gap: 5px; }
+  .rq-tag { padding: 3px 6px; font-size: .75rem; }
+  /* In flow at the bottom of the review area, so it can never cover the article. */
+  .rq-review-area { border: 0; border-radius: 0; box-shadow: none; }
+  .rq-review-area > .rq-decision-panel { border-top: 1px solid var(--rq-border); }
+  .rq-decision-body { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
+
+  .rq-decision-form { flex: 0 0 auto; }
   .rq-decision-form { gap: 5px; }
-  .rq-input, .rq-bulk-comment-input { height: 36px; min-height: 36px; padding: 6px 9px; font-size: .78rem; }
+  /* 16px text: iOS Safari zooms into any smaller field on focus. */
+  .rq-input, .rq-bulk-comment-input { height: 40px; min-height: 40px; padding: 6px 9px; font-size: 1rem; }
   .rq-actions-wrapper, .rq-primary-actions, .rq-secondary-actions { gap: 5px; }
   .rq-btn { min-height: 36px; padding: 7px 9px; font-size: .78rem; }
   .rq-btn-ghost { min-height: 34px; padding: 6px 8px; }
-  .rq-actions-wrapper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .rq-actions-wrapper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 8px; }
   .rq-primary-actions, .rq-secondary-actions { display: contents; }
-  .rq-actions-wrapper .rq-desktop-only { display: inline !important; overflow: hidden; font-size: .62rem; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+  .rq-actions-wrapper .rq-desktop-only { display: inline !important; overflow: hidden; font-size: .75rem; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
   /* Keyboard hints mean nothing on a phone -- the row only has to fit fingers. */
   .rq-actions-wrapper .rq-kbd { display: none !important; }
-  .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-width: 0; min-height: 36px; flex-direction: row; justify-content: center; gap: 4px; padding: 4px 3px; font-size: .62rem; }
+  .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-width: 0; min-height: 44px; flex-direction: row; justify-content: center; gap: 6px; padding: 4px 6px; font-size: .75rem; }
   .rq-actions-wrapper .rq-btn .cdx-icon, .rq-actions-wrapper .rq-btn-ghost .cdx-icon { font-size: .95rem; flex-shrink: 0; }
   .rq-actions-wrapper .rq-btn span, .rq-actions-wrapper .rq-btn-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rq-error-msg { padding: 4px 7px; font-size: .7rem; }
-  .rq-mobile-nav { display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 60px; z-index: 50; }
-  .rq-bulk-bar { bottom: 60px; }
-  .rq-nav-btn { gap: 2px; }
-  .rq-nav-icon { font-size: 1.2rem; }
-  .rq-nav-label { font-size: .62rem; }
+  .rq-error-msg { padding: 4px 7px; font-size: .75rem; }
+
+  .rq-bulk-bar { bottom: 0; }
+  .rq-presets-btn { font-size: .8125rem; }
+
 }
 
 /* --- KEYBOARD SHORTCUTS, UNDO --------------------------------------------
-   Built entirely from the --rq-* tokens so the light theme switch
-   (.rq-app.rq-theme-light, which redefines those same tokens) applies without
-   needing a parallel set of overrides here. */
+   Built entirely from the --rq-* tokens, which follow the site theme. */
 
 .rq-kbd {
   display: inline-flex;
@@ -1133,7 +832,7 @@ button { cursor: pointer; }
   background: var(--rq-surface-alt);
   color: var(--rq-text-muted);
   font-family: var(--rq-font);
-  font-size: 0.66rem;
+  font-size: .75rem;
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
@@ -1142,30 +841,31 @@ button { cursor: pointer; }
 .rq-btn .rq-kbd { opacity: 0.75; }
 
 /* --- Undo toast --- */
+/* Top right of the article, just under the 44px header: never over the title,
+   the note box or the decision buttons. */
 .rq-undo-toast {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
+  right: 16px;
+  top: 56px;
   z-index: 60;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: min(560px, calc(100vw - 32px));
+  max-width: min(440px, calc(100vw - 32px));
   padding: 10px 12px 10px 16px;
   overflow: hidden; /* clips the countdown bar to the rounded corners */
   border: 1px solid var(--rq-border);
   border-radius: 10px;
   background: var(--rq-surface-alt);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--elev-3);
   font-size: 0.82rem;
   color: var(--rq-text);
   animation: rq-undo-in 160ms var(--ease-out);
 }
 
 @keyframes rq-undo-in {
-  from { opacity: 0; transform: translate(-50%, 8px); }
-  to   { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1251,7 +951,7 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--scrim);
 }
 
 .rq-help-panel {
@@ -1262,7 +962,7 @@ button { cursor: pointer; }
   border: 1px solid var(--rq-border);
   border-radius: 12px;
   background: var(--rq-surface);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--elev-3);
   overflow: hidden;
 }
 
@@ -1307,16 +1007,9 @@ button { cursor: pointer; }
 .rq-help-note {
   margin: 0;
   padding: 4px 16px 14px;
-  font-size: 0.74rem;
+  font-size: .75rem;
   color: var(--rq-text-muted);
   opacity: 0.8;
-}
-
-/* The queue is a full-screen workspace on desktop; on phones there is no
-   hardware keyboard to drive it, so the shortcut affordances stay hidden and
-   only the undo toast (which is touch-usable) remains. */
-@media (max-width: 768px) {
-  .rq-undo-toast { bottom: 76px; }
 }
 
 /* ── Rebindable shortcuts ──
@@ -1331,7 +1024,7 @@ button { cursor: pointer; }
   cursor: pointer;
   width: 100%;
   font: inherit;
-  font-size: 0.68rem;
+  font-size: .75rem;
   font-weight: 700;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
@@ -1355,7 +1048,7 @@ button { cursor: pointer; }
 
 .rq-help-error {
   margin: 10px 0 0;
-  font-size: 0.72rem;
+  font-size: .75rem;
   color: var(--rq-danger);
 }
 
@@ -1378,27 +1071,11 @@ button { cursor: pointer; }
   background: transparent;
   color: var(--rq-text-muted);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: .75rem;
   font-weight: 600;
   cursor: pointer;
 }
 .rq-help-reset:hover { border-color: var(--rq-accent); color: var(--rq-text); }
-
-/* Shortcut help button in the article header. Deliberately NOT inside
-   .rq-actions-wrapper: the mobile override there force-shows .rq-desktop-only,
-   which is exactly how the previous version of this button leaked onto phones. */
-/* Square, and the same 34px tall as the Wikitext switch beside it. Inheriting
-   .rq-btn-secondary's 8px 14px padding while zeroing the width collapsed it to
-   roughly half the height of its neighbours. */
-.rq-help-btn {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  justify-content: center;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1;
-}
 
 .rq-owner-special-link {
   padding: 4px 10px;
@@ -1415,27 +1092,131 @@ button { cursor: pointer; }
    tried and cut: the bar already carries "how far through am I", which is the
    only question the header needs to answer while judging, and four tiles spent
    real vertical space restating numbers nobody acts on mid-review. */
-.rq-flow-stats {
-  padding: 8px 16px 9px;
-  border-bottom: 1px solid var(--rq-border-light);
-}
-.rq-progress { display: flex; align-items: center; gap: 10px; }
+/* Progress: the site's meter (as on contest cards and stats), next to its label. */
+.rq-progress { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; cursor: default; }
 .rq-progress-track {
-  flex: 1;
-  height: 5px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--rq-surface-hover);
+  position: relative; display: block; width: 96px; height: 6px; overflow: hidden;
+  border-radius: 999px; background: var(--muted); box-shadow: var(--inset);
 }
-.rq-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--rq-accent);
-  transition: width 240ms var(--ease-out);
+.rq-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 240ms var(--ease-out); }
+.rq-progress-text { color: var(--rq-text-muted); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A contest rule the open article breaks now (passing rules are not shown). */
+
+/* Icon-only header buttons (theme, help, delete) are square at the site's 32px. */
+.rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
+.rq-header-tools .rq-btn-remove { width: 32px; padding: 0; justify-content: center; }
+@media (max-width: 768px) {
+  .rq-header-tools .rq-btn-secondary:not(:has(> span:not(.rq-desktop-only))):has(> svg:only-child),
+  .rq-header-tools .rq-btn-remove,
+  .rq-header-tools .rq-btn-secondary:has(> .rq-desktop-only) { width: 40px; padding: 0; justify-content: center; }
 }
-.rq-progress-text {
-  color: var(--rq-text-muted);
-  font-size: .7rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+
+/* --- Header controls ------------------------------------------------------ */
+.rq-queue-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  height: 32px; padding: 0 10px; border: 1px solid var(--rq-border); border-radius: var(--radius);
+  background: var(--rq-surface); color: var(--rq-text); font-size: .8125rem; font-weight: 500;
+  box-shadow: var(--elev-0); cursor: pointer;
+}
+.rq-queue-btn:hover { background: var(--rq-surface-hover); }
+.rq-more-btn { width: 32px; padding: 0; justify-content: center; cursor: pointer; }
+.rq-more-btn:hover { background: var(--rq-surface-hover); }
+.rq-more-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 999px; background: var(--warning); }
+.rq-more-dot.is-inline { position: static; margin-inline-start: auto; }
+
+/* Presets open from inside the note box; the note's width never depends on them. */
+.rq-presets-btn {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 4px;
+  height: calc(100% - 8px); padding: 0 8px; border: 0; border-radius: calc(var(--radius) - 2px);
+  background: var(--rq-surface-alt); color: var(--rq-text-muted); font-size: .75rem; font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+}
+.rq-presets-btn:hover:not(:disabled) { color: var(--rq-text); background: var(--rq-surface-hover); }
+.rq-presets-btn:disabled { opacity: .5; cursor: default; }
+.rq-input-wrapper:has(.rq-presets-btn) .rq-input { padding-right: 112px; }
+@media (max-width: 768px) {
+  .rq-queue-btn { height: 40px; }
+  .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-height: 48px; }
+}
+.rq-tag.rq-tag-view-as { color: var(--info); border-color: color-mix(in oklab, var(--info) 40%, transparent); background: color-mix(in oklab, var(--info) 10%, transparent); font-weight: 600; }
+.rq-wikitext-toggle {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px;
+  border-radius: var(--radius); color: var(--rq-text-muted); font-size: .8125rem; font-weight: 500;
+  cursor: pointer; user-select: none; white-space: nowrap;
+}
+.rq-wikitext-toggle:hover { color: var(--rq-text); background: var(--rq-surface-hover); }
+.rq-wikitext-toggle:has([data-checked]) { color: var(--rq-text); }
+@media (max-width: 768px) {
+  .rq-wikitext-toggle { height: 40px; padding: 0 6px; }
+  .rq-wikitext-toggle-text { display: none; } /* switch only: the title needs the row */
+}
+/* Title + external-link icon in one link; the text truncates, the icon never does. */
+.rq-article-title-link { display: inline-flex; align-items: center; gap: 4px; }
+.rq-article-title-link .cdx-icon { flex-shrink: 0; color: var(--rq-text-muted) !important; }
+.rq-article-title-link:hover .cdx-icon { color: var(--rq-accent-hover) !important; }
+.rq-article-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Back to the contest, with its name: the console's "where am I". */
+.rq-back-link {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px;
+  border-radius: var(--radius); color: var(--rq-text-muted); text-decoration: none;
+}
+.rq-back-link:hover { color: var(--rq-text); background: var(--rq-surface-hover); }
+/* Icon-only queue button (count in its tooltip). */
+.rq-queue-btn { width: 32px; padding: 0; justify-content: center; }
+/* The submitter is a fact, not a control: plain text, no pill. */
+.rq-byline { color: var(--rq-text-muted); font-size: .75rem; white-space: nowrap; }
+@media (max-width: 768px) {
+  .rq-back-link, .rq-queue-btn { width: 40px; height: 40px; }
+  /* Phone row 2: the byline, then the meter taking the rest of the row. */
+  .rq-progress { order: 11; flex: 1 1 120px; }
+  .rq-progress-track { flex: 1 1 auto; width: auto; }
+}
+@media (max-width: 768px) {
+  /* Line break after row 1; row 2 is the byline, then the meter filling the rest. */
+  .rq-article-header::after { content: ""; order: 9; flex-basis: 100%; height: 0; }
+  .rq-tags { flex: 0 1 auto; order: 10; }
+}
+@media (max-width: 768px) {
+  /* Phone header is two rows (~84px): sit just under it, full width. */
+  .rq-undo-toast { top: 92px; left: 8px; right: 8px; max-width: none; }
+}
+
+/* --- Finish (Maya's polish round): focus, depth, motion. No size changes. --- */
+.rq-app :is(.rq-btn, .rq-btn-ghost, .rq-queue-btn, .rq-back-link, .rq-more-btn, .rq-wikitext-toggle, .rq-presets-btn, .rq-undo-btn):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* The header lifts off the article instead of a hairline between equal greys. */
+.rq-article-header { border-bottom-color: transparent; box-shadow: var(--elev-1); z-index: 2; }
+.rq-input:hover:not(:focus) { border-color: color-mix(in oklab, var(--ring) 40%, var(--input)); }
+.rq-presets-btn { background: transparent; }
+.rq-btn:hover:not(:disabled) { box-shadow: var(--elev-1); }
+.rq-kbd { transition: opacity 120ms var(--ease-out); }
+.rq-btn .rq-kbd, .rq-btn-ghost .rq-kbd { opacity: .7; }
+.rq-btn:hover .rq-kbd, .rq-btn-ghost:hover .rq-kbd { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) and (min-width: 769px) {
+  .rq-queue-panel.is-overlay {
+    transition: translate 200ms var(--ease-out), opacity 200ms var(--ease-out), display 200ms allow-discrete;
+  }
+  @starting-style {
+    .rq-queue-panel.is-overlay { translate: -12px 0; opacity: 0; }
+  }
+  /* Pinned rail: slides in and out from the left edge while the article
+     widens, keeping its width so the list never reflows mid-motion. */
+  .rq-queue-panel.is-pinned {
+    transition: margin-left 220ms var(--ease-out), opacity 220ms var(--ease-out), display 220ms allow-discrete;
+  }
+  .rq-queue-panel.is-pinned.is-collapsed,
+  .rq-queue-panel.is-pinned.is-collapsed.is-resizing { margin-left: calc(-1 * var(--rq-panel-w, 340px)); opacity: 0; }
+  @starting-style {
+    .rq-queue-panel.is-pinned { margin-left: calc(-1 * var(--rq-panel-w, 340px)); opacity: 0; }
+  }
+  .rq-queue-panel.is-pinned.is-resizing { transition: none; }
+  /* Closing mirrors opening: slide and fade out, then display:none. */
+  .rq-queue-panel.is-overlay.is-collapsed { translate: -12px 0; opacity: 0; }
+  .rq-scrim { transition: opacity 200ms var(--ease-out); }
+  @starting-style { .rq-scrim { opacity: 0; } }
 }

@@ -277,7 +277,7 @@ export default function DateTimePicker({
       >
         <CalendarIcon className={cn("h-3.5 w-3.5 shrink-0", value ? "text-primary" : "text-muted-foreground")} />
         {label && (
-          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+          <span className="text-xs font-medium text-muted-foreground">
             {label}:
           </span>
         )}
@@ -515,11 +515,11 @@ export default function DateTimePicker({
           {/* Time Controls Section */}
           <div className="mt-3 pt-2.5 border-t border-border/60 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3 text-primary" />
                 Time Selector
               </span>
-              <span className="text-[11px] font-mono font-bold text-foreground">
+              <span className="text-[11px] tabular-nums font-bold text-foreground">
                 {timeFormatted}
               </span>
             </div>
@@ -579,7 +579,7 @@ export default function DateTimePicker({
                   max={12}
                   value={parsed.hour12}
                   onChange={(e) => handleHour12Change(parseInt(e.target.value) || 12)}
-                  className="w-10 h-7 text-center rounded border border-input bg-background font-mono text-xs font-bold outline-none focus:border-primary"
+                  className="w-10 h-7 text-center rounded border border-input bg-background tabular-nums text-xs font-bold outline-none focus:border-primary"
                 />
                 <span className="font-bold text-muted-foreground">:</span>
                 {/* Minute */}
@@ -589,7 +589,7 @@ export default function DateTimePicker({
                   max={59}
                   value={parsed.minute}
                   onChange={(e) => handleMinuteChange(parseInt(e.target.value) || 0)}
-                  className="w-10 h-7 text-center rounded border border-input bg-background font-mono text-xs font-bold outline-none focus:border-primary"
+                  className="w-10 h-7 text-center rounded border border-input bg-background tabular-nums text-xs font-bold outline-none focus:border-primary"
                 />
               </div>
 

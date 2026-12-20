@@ -8,14 +8,15 @@ import { useI18n } from "@/i18n/I18nContext";
  * Colors maintain clear contrast in both light and dark themes.
  */
 export const FEATHER_CHART_COLORS = {
-  primary: "#355b80",
-  teal: "#14b8a6",
-  emerald: "#10b981",
-  amber: "#f59e0b",
-  rose: "#f43f5e",
-  indigo: "#6366f1",
-  sky: "#0ea5e9",
-  slate: "#94a3b8",
+  // Monochrome: grays from the theme's chart tokens, so they follow dark mode.
+  primary: "var(--chart-accepted)",
+  teal: "var(--chart-rejected)",
+  emerald: "var(--chart-accepted)",
+  amber: "var(--chart-pending)",
+  rose: "var(--chart-rejected)",
+  indigo: "var(--chart-neutral)",
+  sky: "var(--chart-pending)",
+  slate: "var(--chart-neutral)",
 } as const;
 
 export interface ChartTooltipItem {
@@ -82,7 +83,7 @@ export function FeatherChartTooltip({
                 />
                 <span className="truncate">{entry.name}</span>
               </span>
-              <span className="font-mono font-bold tabular-nums text-foreground">
+              <span className="tabular-nums font-bold text-foreground">
                 {formatted}
                 {valueSuffix}
               </span>

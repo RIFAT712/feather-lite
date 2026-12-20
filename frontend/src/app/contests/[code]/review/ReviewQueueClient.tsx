@@ -26,7 +26,6 @@ import {
   Eye,
   MoreHorizontal,
   Keyboard,
-  Code2,
   Plus,
   Pencil,
   ChevronDown,
@@ -46,7 +45,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -59,6 +57,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import ThemeToggle from "@/components/layout/ThemeToggle";
 import { useI18n } from "@/i18n/I18nContext";
@@ -2521,7 +2520,7 @@ export default function ReviewQueueClient({
                         </a>
                         <button
                           type="button"
-                          className="rq-icon-btn"
+                          className="rq-icon-btn rq-desktop-only"
                           style={{ padding: "3px", width: "24px", height: "24px" }}
                           title={t("feather-review-copy-title")}
                           onClick={() => {
@@ -2604,6 +2603,14 @@ export default function ReviewQueueClient({
                     </div>
 
                     <div className="rq-header-tools">
+                      {/* Wikitext on/off stays one click (or W) away: juries flip it constantly. */}
+                      <label
+                        className="rq-wikitext-toggle"
+                        title={`${t("feather-review-wikitext")} (${shortcutKeyLabel(shortcuts.wikitext)})`}
+                      >
+                        <Switch size="sm" checked={showWikitext} onCheckedChange={() => toggleWikitext()} aria-label={t("feather-review-wikitext")} />
+                        <span className="rq-wikitext-toggle-text">{t("feather-review-wikitext")}</span>
+                      </label>
                       <a
                         href={articleUrl(currentArticle.title)}
                         target="_blank"
@@ -2626,11 +2633,6 @@ export default function ReviewQueueClient({
                           {currentArticle?.re_review_requested && <span className="rq-more-dot" aria-hidden />}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-64">
-                          <DropdownMenuCheckboxItem checked={showWikitext} onCheckedChange={() => toggleWikitext()}>
-                            <Code2 />
-                            {t("feather-review-wikitext")}
-                            <DropdownMenuShortcut className="me-5">{shortcutKeyLabel(shortcuts.wikitext)}</DropdownMenuShortcut>
-                          </DropdownMenuCheckboxItem>
                           <DropdownMenuItem onClick={() => setIsDiscussionOpen(true)}>
                             <MessageSquare />
                             {t("feather-review-discussion")}

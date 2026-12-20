@@ -786,7 +786,7 @@ button { cursor: pointer; }
   .rq-header-tools { flex: 0 0 auto; gap: 6px; }
   .rq-header-tools .rq-btn-secondary, .rq-queue-btn { height: 40px; }
 
-  .rq-article-title-link { font-size: 1.125rem; }
+  .rq-article-title-link { font-size: 1rem; }
   .rq-tags { gap: 4px; }
   .rq-tag { padding: 3px 6px; font-size: .75rem; }
   /* In flow at the bottom of the review area, so it can never cover the article. */
@@ -1156,3 +1156,14 @@ button { cursor: pointer; }
   .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-height: 48px; }
 }
 .rq-tag.rq-tag-view-as { color: var(--info); border-color: color-mix(in oklab, var(--info) 40%, transparent); background: color-mix(in oklab, var(--info) 10%, transparent); font-weight: 600; }
+.rq-wikitext-toggle {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px;
+  border-radius: var(--radius); color: var(--rq-text-muted); font-size: .8125rem; font-weight: 500;
+  cursor: pointer; user-select: none; white-space: nowrap;
+}
+.rq-wikitext-toggle:hover { color: var(--rq-text); background: var(--rq-surface-hover); }
+.rq-wikitext-toggle:has([data-checked]) { color: var(--rq-text); }
+@media (max-width: 768px) {
+  .rq-wikitext-toggle { height: 40px; padding: 0 6px; }
+  .rq-wikitext-toggle-text { display: none; } /* switch only: the title needs the row */
+}

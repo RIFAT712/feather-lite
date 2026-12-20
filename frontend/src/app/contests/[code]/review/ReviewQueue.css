@@ -1145,7 +1145,7 @@ button { cursor: pointer; }
 .rq-undo-toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  top: 12px; /* never over the note box or the decision buttons, which sit at the bottom */
   transform: translateX(-50%);
   z-index: 60;
   display: flex;
@@ -1164,7 +1164,7 @@ button { cursor: pointer; }
 }
 
 @keyframes rq-undo-in {
-  from { opacity: 0; transform: translate(-50%, 8px); }
+  from { opacity: 0; transform: translate(-50%, -8px); }
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
@@ -1312,13 +1312,6 @@ button { cursor: pointer; }
   opacity: 0.8;
 }
 
-/* The queue is a full-screen workspace on desktop; on phones there is no
-   hardware keyboard to drive it, so the shortcut affordances stay hidden and
-   only the undo toast (which is touch-usable) remains. */
-@media (max-width: 768px) {
-  /* At the top on phones: at the bottom it covered Accept/Reject for the whole undo window. */
-  .rq-undo-toast { top: 12px; bottom: auto; }
-}
 
 /* ── Rebindable shortcuts ──
    The key in the help panel is a button now: click it, press a key. Sized to

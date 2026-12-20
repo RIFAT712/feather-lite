@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/feather/ui";
 import { EmptyNotebookDrawing } from "@/components/feather/illustrations";
+import { BrandMark } from "@/components/feather/BrandMark";
 import PlatformPulse from "@/components/home/PlatformPulse";
 import YourContests from "@/components/home/YourContests";
 import { RunningCard, UpcomingCard, EndedRow, contestTimeline } from "@/components/home/ContestCard";
@@ -117,10 +118,12 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 max-w-7xl">
       {/* Hero: who you are here and what to do next. A soft accent glow and the
-          feather mark give it depth without a pattern. */}
+          logo's quill give it depth without a pattern. */}
       <section className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-border/70 shadow-sm inset-shadow-highlight">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-radial-[at_100%_0%] from-primary/14 via-primary/[0.04] via-45% to-transparent to-70%" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background/60 to-transparent" />
+        {/* The logo's quill, large and faint, bleeding off the right edge. Wide screens only: on phones it would sit under the text. */}
+        <BrandMark className="pointer-events-none absolute -top-[18%] right-[4%] hidden aspect-[574/715] h-[150%] w-auto rotate-[10deg] opacity-[0.13] md:block dark:opacity-[0.16]" />
         <div className="relative max-w-xl px-5 py-8 sm:px-8 sm:py-10">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
             {username ? t("feather-home-hero-greeting", username) : t("feather-home-hero-title")}

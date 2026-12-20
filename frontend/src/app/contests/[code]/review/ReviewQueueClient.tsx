@@ -29,6 +29,15 @@ import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal
 import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useI18n } from "@/i18n/I18nContext";
 import "@wikimedia/codex/dist/codex.style.css";
 import "./ReviewQueue.css";
@@ -165,7 +174,13 @@ const shortcutKeyLabel = (key: string) => {
   return (key || "").toUpperCase();
 };
 
-const UNDO_WINDOW_MS = 2000;
+const UNDO_WINDOW_MS = 8000;
+// Each jury's own note presets (none by default), inserted by clicking a chip or pressing 1-9.
+// ponytail: stored per browser like the shortcuts; move to the server if juries want them on every device.
+const PRESETS_KEY = "review_queue_note_presets";
+const MAX_PRESETS = 9;
+// The reason a jury is typing survives a reload or a dropped connection until the decision is saved.
+const draftKey = (code: string, articleId: number) => `rq-draft:${code}:${articleId}`;
 const PANEL_MIN = 260,
   PANEL_MAX = 640,
   PANEL_DEFAULT = 340;
@@ -208,6 +223,7 @@ interface ReviewQueueClientProps {
   initialContest?: Contest | null;
   initialUser?: UserSession | null;
   initialArticles?: KeysetResponse | null;
+  initialArticleId?: number | null;
 }
 
 export default function ReviewQueueClient({
@@ -215,6 +231,7 @@ export default function ReviewQueueClient({
   initialContest,
   initialUser,
   initialArticles,
+  initialArticleId,
 }: ReviewQueueClientProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -317,6 +334,22 @@ export default function ReviewQueueClient({
   const lockHeartbeatTimerRef = useRef<any>(null);
   const heldKeysRef = useRef<Set<string>>(new Set());
   const awaitingFirstSelectionRef = useRef(true);
+  // ?article=<id> (from a notification): opened as soon as that article has loaded.
+  const deepLinkIdRef = useRef<number | null>(initialArticleId || null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notePresets, setNotePresets] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]");
+      if (Array.isArray(saved)) setNotePresets(saved.filter((p) => typeof p === "string").slice(0, MAX_PRESETS));
+    } catch {}
+  }, []);
+  const saveNotePresets = (next: string[]) => {
+    setNotePresets(next);
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(next));
+    } catch {}
+  };
 
   // Initial local storage hydration
   useEffect(() => {
@@ -623,7 +656,11 @@ export default function ReviewQueueClient({
       const isDefaultBulk =
         prevComment === "Bulk reviewed" ||
         prevComment === t("feather-review-bulk-default-comment");
-      setComment(isDefaultBulk ? "" : prevComment);
+      let draft: string | null = null;
+      try {
+        draft = localStorage.getItem(draftKey(code, article.article_id));
+      } catch {}
+      setComment(draft ?? (isDefaultBulk ? "" : prevComment));
       fetchPreview(article.title);
 
       if (!isOwnArticle(article) && article.status === "pending") {
@@ -661,7 +698,7 @@ export default function ReviewQueueClient({
 
       setMobileTab("review");
     },
-    [currentArticle?.article_id, fetchPreview, getMyLatestComment, isOwnArticle, myUsername]
+    [code, currentArticle?.article_id, fetchPreview, getMyLatestComment, isOwnArticle, myUsername]
   );
 
   // Load contest & user data
@@ -922,6 +959,18 @@ export default function ReviewQueueClient({
       }
     }
   }, [availableNewArticles, currentArticle, selectArticle]);
+
+  // Deep link: open ?article=<id> once it is in the loaded list (queue or judged).
+  useEffect(() => {
+    const id = deepLinkIdRef.current;
+    if (!id) return;
+    const target = articles.find((a) => a.article_id === id);
+    if (!target) return;
+    deepLinkIdRef.current = null;
+    awaitingFirstSelectionRef.current = false;
+    if (currentArticle?.article_id !== id) selectArticle(target);
+    else setMobileTab("review");
+  }, [articles, currentArticle, selectArticle]);
 
   // Status stats
   const statusStats = useMemo(() => {
@@ -1331,6 +1380,24 @@ export default function ReviewQueueClient({
     }
   };
 
+  // Typing a reason also keeps it on the device, so a reload or a lost connection doesn't lose it.
+  const updateComment = (value: string) => {
+    setComment(value);
+    if (!currentArticle) return;
+    try {
+      const k = draftKey(code, currentArticle.article_id);
+      if (value.trim()) localStorage.setItem(k, value);
+      else localStorage.removeItem(k);
+    } catch {}
+  };
+
+  const insertReason = (index: number) => {
+    const reason = notePresets[index];
+    if (!reason || comment.includes(reason)) return;
+    updateComment(comment.trim() ? `${comment.trim()}; ${reason}` : reason);
+    setReviewError("");
+  };
+
   const handleDecision = async (decision: "accepted" | "rejected") => {
     if (!currentArticle || isSubmitting) return;
     if (isLockedByOther) {
@@ -1339,6 +1406,12 @@ export default function ReviewQueueClient({
     }
     if (isSelfArticle) {
       toast.error(t("feather-review-coi-banner"));
+      return;
+    }
+    // A rejection always tells the submitter why.
+    if (decision === "rejected" && !comment.trim()) {
+      setReviewError(t("feather-review-reason-required"));
+      commentBoxRef.current?.focus();
       return;
     }
     clearInterval(lockHeartbeatTimerRef.current);
@@ -1365,6 +1438,9 @@ export default function ReviewQueueClient({
       await reviewArticle(reviewedArticleId, decision, reviewComment);
       rememberDecision(reviewedArticle, decision, reviewComment);
       setComment("");
+      try {
+        localStorage.removeItem(draftKey(code, reviewedArticleId));
+      } catch {}
 
       const optimisticReview = {
         reviewer: myUsername,
@@ -1449,7 +1525,7 @@ export default function ReviewQueueClient({
 
   const handleRemove = async () => {
     if (!currentArticle || isSubmitting) return;
-    if (!confirm(t("feather-review-remove-confirm", currentArticle.title))) return;
+    setConfirmDelete(false);
     setIsSubmitting(true);
     try {
       await deleteArticle(currentArticle.article_id);
@@ -1477,6 +1553,10 @@ export default function ReviewQueueClient({
 
   const handleBulkDecision = async (decision: "accepted" | "rejected") => {
     if (isSubmitting || !selectedForBulk.length) return;
+    if (decision === "rejected" && !bulkComment.trim()) {
+      toast.error(t("feather-review-reason-required"));
+      return;
+    }
     setIsSubmitting(true);
     const selectedIds = [...selectedForBulk];
     const currentWasSelected = selectedIds.includes(currentArticle?.article_id);
@@ -1732,6 +1812,14 @@ export default function ReviewQueueClient({
       const key = normalizeShortcutKey(event.key);
       if (heldKeysRef.current.has(key)) return;
       const action = SHORTCUT_ACTIONS.find((a) => shortcuts[a.id] === key)?.id;
+      // 1-9 insert the jury's own note presets, unless they rebound that digit to an action.
+      const reasonIndex = Number(key) - 1;
+      if (!action && currentArticle && reasonIndex >= 0 && reasonIndex < notePresets.length) {
+        if (isLockedByOther || isSelfArticle) return;
+        event.preventDefault();
+        insertReason(reasonIndex);
+        return;
+      }
       if (!action) return;
       // Undo needs no open article: after judging the last one, none is open.
       if (action === "undo" ? !lastDecision : !currentArticle) return;
@@ -2233,7 +2321,7 @@ export default function ReviewQueueClient({
                           {article.re_review_requested && (
                             <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.2 rounded shrink-0">
                               <RefreshCw className="h-2.5 w-2.5" />
-                              <span>{t("feather-review-tab-rereview")}</span>
+                              <span>{t("feather-rereview-badge")}</span>
                             </span>
                           )}
                         </div>
@@ -2537,6 +2625,20 @@ export default function ReviewQueueClient({
                         <CdxIcon icon={cdxIconLinkExternal} />{" "}
                         <span className="rq-desktop-only">{t("feather-review-wiki")}</span>
                       </a>
+
+                      {/* Delete lives up here, far from Accept, and always asks first. */}
+                      {isOwner && (
+                        <button
+                          type="button"
+                          className="rq-btn-secondary rq-btn-remove"
+                          disabled={isSubmitting}
+                          onClick={() => setConfirmDelete(true)}
+                          title={t("feather-review-action-delete")}
+                          aria-label={t("feather-review-action-delete")}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </header>
 
@@ -2703,6 +2805,44 @@ export default function ReviewQueueClient({
                         <span className="flex-1 font-medium">{reviewError}</span>
                       </div>
                     )}
+                      {!isLockedByOther && !isSelfArticle && (notePresets.length > 0 || comment.trim()) && (
+                        <div className="rq-reason-chips" role="group" aria-label={t("feather-review-presets-label")}>
+                          {notePresets.map((preset, i) => (
+                            <span key={preset} className="rq-reason-chip">
+                              <button
+                                type="button"
+                                className="rq-reason-chip-insert"
+                                disabled={isSubmitting}
+                                onClick={() => insertReason(i)}
+                              >
+                                <kbd className="rq-kbd rq-desktop-only">{i + 1}</kbd>
+                                {preset}
+                              </button>
+                              <button
+                                type="button"
+                                className="rq-reason-chip-remove"
+                                aria-label={t("feather-review-preset-remove", preset)}
+                                title={t("feather-review-preset-remove", preset)}
+                                onClick={() => saveNotePresets(notePresets.filter((p) => p !== preset))}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                          {comment.trim() &&
+                            !notePresets.includes(comment.trim()) &&
+                            notePresets.length < MAX_PRESETS && (
+                              <button
+                                type="button"
+                                className="rq-reason-chip rq-reason-chip-save"
+                                onClick={() => saveNotePresets([...notePresets, comment.trim()])}
+                              >
+                                + {t("feather-review-preset-save")}
+                              </button>
+                            )}
+                        </div>
+                      )}
+
                     <div className="rq-decision-form">
                       <div className="rq-input-wrapper relative flex-1 min-w-0">
                         <MessageSquare className="h-4 w-4 text-muted-foreground/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2711,7 +2851,7 @@ export default function ReviewQueueClient({
                           type="text"
                           className="rq-input pl-9"
                           value={comment}
-                          onChange={(e) => setComment(e.target.value)}
+                          onChange={(e) => updateComment(e.target.value)}
                           disabled={isSubmitting || isLockedByOther || isSelfArticle}
                           placeholder={
                             isLockedByOther
@@ -2787,18 +2927,6 @@ export default function ReviewQueueClient({
                               {shortcutKeyLabel(shortcuts.skip)}
                             </kbd>
                           </button>
-                          {isOwner && (
-                            <button
-                              type="button"
-                              className="rq-btn-ghost rq-btn-remove"
-                              disabled={isSubmitting}
-                              onClick={handleRemove}
-                              title={t("feather-review-action-delete")}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />{" "}
-                              <span className="rq-desktop-only">{t("feather-review-action-delete")}</span>
-                            </button>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -2833,6 +2961,24 @@ export default function ReviewQueueClient({
           <span className="rq-nav-label">{t("feather-review-nav-review")}</span>
         </button>
       </nav>
+
+      <Dialog open={confirmDelete && !!currentArticle} onOpenChange={(open) => !open && setConfirmDelete(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("feather-review-remove-confirm", currentArticle?.title || "")}</DialogTitle>
+            <DialogDescription>{t("feather-review-remove-confirm-desc")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+              {t("feather-submit-cancel")}
+            </Button>
+            <Button variant="destructive" disabled={isSubmitting} onClick={handleRemove}>
+              <Trash2 className="h-3.5 w-3.5" />
+              {t("feather-review-action-delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Undo toast */}
       {lastDecision && (

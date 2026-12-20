@@ -1063,7 +1063,7 @@ button { cursor: pointer; }
   .rq-panel { border-radius: 0; border: none; border-bottom: 1px solid var(--rq-border); box-shadow: none; }
   .rq-queue-panel { flex: 1; transition: none; width: 100%; opacity: 1; }
   .rq-review-area { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; gap: 0; }
-  .rq-preview-panel { flex: 1; border-bottom: none; margin-bottom: 95px; }
+  .rq-preview-panel { flex: 1; border-bottom: none; margin-bottom: 150px; } /* clears the fixed decision panel: reasons + note + 44px buttons */
 
   .rq-pane-tabs { display: flex !important; }
   .rq-preview-container.is-split { flex-direction: column; }
@@ -1099,12 +1099,12 @@ button { cursor: pointer; }
   .rq-actions-wrapper, .rq-primary-actions, .rq-secondary-actions { gap: 5px; }
   .rq-btn { min-height: 36px; padding: 7px 9px; font-size: .78rem; }
   .rq-btn-ghost { min-height: 34px; padding: 6px 8px; }
-  .rq-actions-wrapper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .rq-actions-wrapper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 8px; }
   .rq-primary-actions, .rq-secondary-actions { display: contents; }
-  .rq-actions-wrapper .rq-desktop-only { display: inline !important; overflow: hidden; font-size: .62rem; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+  .rq-actions-wrapper .rq-desktop-only { display: inline !important; overflow: hidden; font-size: .75rem; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
   /* Keyboard hints mean nothing on a phone -- the row only has to fit fingers. */
   .rq-actions-wrapper .rq-kbd { display: none !important; }
-  .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-width: 0; min-height: 36px; flex-direction: row; justify-content: center; gap: 4px; padding: 4px 3px; font-size: .62rem; }
+  .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-width: 0; min-height: 44px; flex-direction: row; justify-content: center; gap: 6px; padding: 4px 6px; font-size: .75rem; }
   .rq-actions-wrapper .rq-btn .cdx-icon, .rq-actions-wrapper .rq-btn-ghost .cdx-icon { font-size: .95rem; flex-shrink: 0; }
   .rq-actions-wrapper .rq-btn span, .rq-actions-wrapper .rq-btn-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rq-error-msg { padding: 4px 7px; font-size: .7rem; }
@@ -1316,7 +1316,8 @@ button { cursor: pointer; }
    hardware keyboard to drive it, so the shortcut affordances stay hidden and
    only the undo toast (which is touch-usable) remains. */
 @media (max-width: 768px) {
-  .rq-undo-toast { bottom: 76px; }
+  /* At the top on phones: at the bottom it covered Accept/Reject for the whole undo window. */
+  .rq-undo-toast { top: 12px; bottom: auto; }
 }
 
 /* ── Rebindable shortcuts ──
@@ -1438,4 +1439,50 @@ button { cursor: pointer; }
   font-size: .7rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The jury's own note presets (click or press 1-9), plus "Save as preset".
+   One scrolling row so the fixed mobile decision panel keeps a predictable height. */
+.rq-reason-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rq-reason-chip {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  min-height: 28px;
+  border: 1px solid var(--rq-border);
+  border-radius: 999px;
+  background: var(--rq-surface-alt);
+  color: var(--rq-text);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.rq-reason-chip-insert,
+.rq-reason-chip-remove,
+.rq-reason-chip-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.rq-reason-chip-insert { padding: 4px 6px 4px 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.rq-reason-chip-remove { padding: 0 10px 0 4px; color: var(--rq-text-muted); font-size: 0.9rem; }
+.rq-reason-chip-remove:hover { color: var(--rq-danger); }
+.rq-reason-chip-save { padding: 4px 12px; border: 1px dashed var(--rq-border); color: var(--rq-text-muted); }
+.rq-reason-chip-save:hover, .rq-reason-chip-insert:hover:not(:disabled) { color: var(--rq-accent); }
+.rq-reason-chip button:focus-visible,
+.rq-reason-chip-save:focus-visible { outline: 2px solid var(--rq-accent); outline-offset: -2px; }
+.rq-reason-chip-insert:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 768px) {
+  .rq-reason-chip { min-height: 32px; }
 }

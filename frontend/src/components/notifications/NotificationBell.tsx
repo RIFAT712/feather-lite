@@ -106,7 +106,9 @@ export default function NotificationBell() {
     }
     setIsOpen(false);
     if (notif.link_url) {
-      router.push(notif.link_url);
+      // Review links open the article itself, including notifications stored before the link carried it.
+      const toReview = notif.article_id && /\/review$/.test(notif.link_url);
+      router.push(toReview ? `${notif.link_url}?article=${notif.article_id}` : notif.link_url);
     }
   };
 

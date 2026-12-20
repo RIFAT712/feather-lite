@@ -8,6 +8,7 @@ export const revalidate = 0;
 
 interface PageProps {
   params: Promise<{ code: string }>;
+  searchParams: Promise<{ article?: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -32,8 +33,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function ReviewPage({ params }: PageProps) {
+export default async function ReviewPage({ params, searchParams }: PageProps) {
   const { code } = await params;
+  const articleId = Number((await searchParams).article) || null;
 
   const [contest, user, articles] = await Promise.all([
     getServerContest(code),
@@ -56,6 +58,7 @@ export default async function ReviewPage({ params }: PageProps) {
       initialContest={contest}
       initialUser={user}
       initialArticles={articles}
+      initialArticleId={articleId}
     />
   );
 }

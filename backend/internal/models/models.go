@@ -550,6 +550,13 @@ type CommunityChatMessage struct {
 	DeletedBy      string `json:"deleted_by,omitempty"`
 	DeletedReason  string `json:"deleted_reason,omitempty"`
 	CreatedAt      string `json:"created_at"`
+	EditedAt       string `json:"edited_at,omitempty"`
+	// The message this one replies to (a short preview, so a reply to an
+	// older, not yet loaded message still shows what it answers).
+	ReplyToID       *int   `json:"reply_to_id,omitempty"`
+	ReplyToUsername string `json:"reply_to_username,omitempty"`
+	ReplyToMessage  string `json:"reply_to_message,omitempty"`
+	ReplyToDeleted  bool   `json:"reply_to_deleted,omitempty"`
 }
 
 type ChatMessageKeysetResult struct {
@@ -572,7 +579,7 @@ type UserChatModeration struct {
 
 type UserChatStatus struct {
 	CanChat      bool    `json:"can_chat"`
-	Status       string  `json:"status"` // 'active', 'timed_out', 'banned'
+	Status       string  `json:"status"` // 'active', 'timed_out', 'banned', 'not_participant'
 	TimeoutUntil *string `json:"timeout_until,omitempty"`
 	WarningCount int     `json:"warning_count"`
 	BanReason    string  `json:"ban_reason,omitempty"`
@@ -581,6 +588,11 @@ type UserChatStatus struct {
 type PostChatMessageRequest struct {
 	Message        string `json:"message"`
 	IsCampaignChat bool   `json:"is_campaign_chat"`
+	ReplyToID      *int   `json:"reply_to_id,omitempty"`
+}
+
+type EditChatMessageRequest struct {
+	Message string `json:"message"`
 }
 
 type ModerateUserRequest struct {

@@ -187,6 +187,8 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_review_requested INTEGER NOT NULL DEFAULT 0;")
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_review_note TEXT DEFAULT '';")
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_reviewed_at DATETIME;")
+	_, _ = db.Exec("ALTER TABLE community_chat_messages ADD COLUMN reply_to_id INTEGER;")
+	_, _ = db.Exec("ALTER TABLE community_chat_messages ADD COLUMN edited_at DATETIME;")
 	_, _ = db.Exec(`
 		CREATE TABLE IF NOT EXISTS notifications (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,

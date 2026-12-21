@@ -164,8 +164,13 @@ CREATE TABLE IF NOT EXISTS community_chat_messages (
     is_deleted INT NOT NULL DEFAULT 0,
     deleted_by VARCHAR(255) NULL,
     deleted_reason TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reply_to_id BIGINT NULL,
+    edited_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+-- Chat replies and edits (21 Dec 2026): for databases created before them.
+ALTER TABLE community_chat_messages ADD COLUMN IF NOT EXISTS reply_to_id BIGINT NULL;
+ALTER TABLE community_chat_messages ADD COLUMN IF NOT EXISTS edited_at DATETIME NULL;
 
 CREATE TABLE IF NOT EXISTS user_chat_moderation (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

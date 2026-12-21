@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { loginHref, requestedLang } from "@/lib/langParam";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,8 @@ import {
   fetchMyChatStatus,
   CommunityChatMessage,
   UserChatModeration,
+  editChatMessage,
+  CHAT_EDIT_WINDOW_MS,
 } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import {
@@ -32,6 +34,9 @@ import {
   Info,
   Layers,
   MessageCircle,
+  Reply,
+  Pencil,
+  X,
 } from "lucide-react";
 import { WikimediaLogoIcon } from "@/components/icons/CodexIcons";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +75,39 @@ function chatMillis(ts: string): number {
   return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(ts) ? ts : ts.replace(" ", "T") + "Z");
 }
 
+// @mentions, as the backend reads them (chatMentionRe): usernames with spaces
+// are written with underscores, trailing punctuation is not part of the name.
+const MENTION_RE = /(^|[^\p{L}\p{N}_])@([^\s@]+)/gu;
+const MENTION_TRAIL = /[.,:;!?)\]}'"…।]+$/;
+const mentionName = (raw: string) => raw.replace(MENTION_TRAIL, "").replace(/_/g, " ").trim();
+const sameUser = (a: string, b: string) => a.replace(/_/g, " ").toLowerCase() === b.replace(/_/g, " ").toLowerCase();
+
+/** Message text with @mentions as links to the user's profile (highlighted when it is you). */
+function renderChatText(text: string, me?: string | null): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MENTION_RE)) {
+    const raw = m[2];
+    const name = mentionName(raw);
+    if (!name) continue;
+    const start = m.index! + m[1].length;
+    const tokenLen = 1 + raw.replace(MENTION_TRAIL, "").length;
+    out.push(text.slice(last, start));
+    out.push(
+      <Link
+        key={start}
+        href={`/users/${encodeURIComponent(name)}`}
+        className={`font-semibold hover:underline ${me && sameUser(name, me) ? "rounded-sm bg-primary/15 px-0.5 text-primary" : "text-primary"}`}
+      >
+        <bdi>@{name}</bdi>
+      </Link>
+    );
+    last = start + tokenLen;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
 export default function CommunityChatPanel({
   contestCode,
   contestName,
@@ -88,6 +126,18 @@ export default function CommunityChatPanel({
   const isCampaignChat = activeChannel === "campaign";
 
   const [messageText, setMessageText] = useState("");
+  const [replyTo, setReplyTo] = useState<CommunityChatMessage | null>(null);
+  const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // @mention autocomplete: the partial name typed after "@" before the caret.
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  // Re-render once a minute so the Edit button disappears when the window closes.
+  const [, setNowTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setNowTick((v) => v + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const [reqLang, setReqLang] = useState(""); // ?userlang= kept on the login link
   useEffect(() => setReqLang(requestedLang()), [locale]);
   const [autoModError, setAutoModError] = useState<{
@@ -107,8 +157,8 @@ export default function CommunityChatPanel({
 
   // Query: My Chat Status (muted, banned, warnings)
   const { data: myStatus, refetch: refetchStatus } = useQuery({
-    queryKey: ["my-chat-status", contestCode],
-    queryFn: () => fetchMyChatStatus(contestCode),
+    queryKey: ["my-chat-status", contestCode, isCampaignChat ? "campaign" : "local"],
+    queryFn: () => fetchMyChatStatus(contestCode, isCampaignChat),
     enabled: Boolean(currentUsername),
     refetchInterval: 10000,
   });
@@ -137,6 +187,24 @@ export default function CommunityChatPanel({
 
   const messages: CommunityChatMessage[] = messagesData?.items || [];
 
+  // People who can be @mentioned: whoever wrote here, plus the juries and organizers.
+  const mentionCandidates = useMemo(() => {
+    const names = new Map<string, string>();
+    const add = (n?: string | null) => {
+      if (n && !(currentUsername && sameUser(n, currentUsername))) names.set(n.toLowerCase(), n);
+    };
+    messages.forEach((m) => add(m.username));
+    contestRoles?.juries?.forEach(add);
+    contestRoles?.organizers?.forEach(add);
+    return [...names.values()];
+  }, [messages, contestRoles, currentUsername]);
+  const mentionMatches =
+    mentionQuery === null
+      ? []
+      : mentionCandidates
+          .filter((n) => n.toLowerCase().startsWith(mentionQuery.replace(/_/g, " ").toLowerCase()))
+          .slice(0, 6);
+
   // Keep the newest message in view by scrolling the list itself. scrollIntoView would also
   // scroll the page, pulling the contest header and tabs out of sight.
   useEffect(() => {
@@ -148,10 +216,12 @@ export default function CommunityChatPanel({
   const postMutation = useMutation({
     mutationFn: (msg: string) =>
       isCampaignChat
-        ? postCampaignChatMessage(contestCode, msg)
-        : postChatMessage(contestCode, msg),
+        ? postCampaignChatMessage(contestCode, msg, replyTo?.id)
+        : postChatMessage(contestCode, msg, undefined, replyTo?.id),
     onSuccess: () => {
       setMessageText("");
+      setReplyTo(null);
+      setMentionQuery(null);
       setAutoModError(null);
       queryClient.invalidateQueries({ queryKey: ["chat-messages", contestCode] });
       queryClient.invalidateQueries({ queryKey: ["my-chat-status", contestCode] });
@@ -167,6 +237,19 @@ export default function CommunityChatPanel({
       }
       toast.error(msg);
       refetchStatus();
+    },
+  });
+
+  // Mutation: Edit own message (within CHAT_EDIT_WINDOW_MS)
+  const editMutation = useMutation({
+    mutationFn: ({ id, text }: { id: number; text: string }) => editChatMessage(contestCode, id, text),
+    onSuccess: () => {
+      setEditing(null);
+      toast.success(t("feather-chat-edited-toast"));
+      queryClient.invalidateQueries({ queryKey: ["chat-messages", contestCode] });
+    },
+    onError: (err: any) => {
+      toast.error(err.message || t("feather-chat-error-edit"));
     },
   });
 
@@ -212,6 +295,60 @@ export default function CommunityChatPanel({
     postMutation.mutate(trimmed);
   };
 
+  // Tracks "@partial" right before the caret for the mention suggestions.
+  const updateMentionQuery = (value: string, caret: number | null) => {
+    const m = value.slice(0, caret ?? value.length).match(/(?:^|[^\p{L}\p{N}_])@([^\s@]*)$/u);
+    setMentionQuery(m ? m[1] : null);
+    setMentionIndex(0);
+  };
+
+  const insertMention = (name: string) => {
+    const el = inputRef.current;
+    const caret = el?.selectionStart ?? messageText.length;
+    const before = messageText.slice(0, caret).replace(/@([^\s@]*)$/u, `@${name.replace(/ /g, "_")} `);
+    const next = before + messageText.slice(caret);
+    setMessageText(next);
+    setMentionQuery(null);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(before.length, before.length);
+    });
+  };
+
+  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (mentionMatches.length > 0) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const d = e.key === "ArrowDown" ? 1 : -1;
+        setMentionIndex((i) => (i + d + mentionMatches.length) % mentionMatches.length);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        insertMention(mentionMatches[mentionIndex] ?? mentionMatches[0]);
+        return;
+      }
+    }
+    if (e.key === "Escape") {
+      if (mentionQuery !== null) setMentionQuery(null);
+      else if (replyTo) setReplyTo(null);
+    }
+  };
+
+  const startReply = (msg: CommunityChatMessage) => {
+    setEditing(null);
+    setReplyTo(msg);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const scrollToMessage = (id: number) => {
+    const el = document.getElementById(`chat-msg-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.add("bg-primary/10");
+    setTimeout(() => el.classList.remove("bg-primary/10"), 1500);
+  };
+
   const openModerationModal = (username: string, defaultAction: "warn" | "timeout" | "ban" = "warn") => {
     setModTargetUser(username);
     setModAction(defaultAction);
@@ -221,6 +358,7 @@ export default function CommunityChatPanel({
 
   const isUserMuted = myStatus?.status === "timed_out";
   const isUserBanned = myStatus?.status === "banned";
+  const isNotParticipant = myStatus?.status === "not_participant";
   const cannotPost = !currentUsername || isUserMuted || isUserBanned || (myStatus && !myStatus.can_chat);
 
   return (
@@ -358,6 +496,11 @@ export default function CommunityChatPanel({
                 prev.username === msg.username &&
                 prev.is_campaign_chat === msg.is_campaign_chat &&
                 chatMillis(msg.created_at) - chatMillis(prev.created_at) < 5 * 60_000;
+              const isMine = !!currentUsername && sameUser(msg.username, currentUsername);
+              const canEdit = isMine && !msg.is_deleted && !cannotPost && Date.now() - chatMillis(msg.created_at) < CHAT_EDIT_WINDOW_MS;
+              const isEditing = editing?.id === msg.id;
+              const actionBtn =
+                "sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1.5 sm:p-1 rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer";
               const modMenu = isJuryOrAdmin && (
                         <DropdownMenu>
                           <DropdownMenuTrigger
@@ -401,10 +544,41 @@ export default function CommunityChatPanel({
                           </DropdownMenuContent>
                         </DropdownMenu>
                       );
+              const actions = (
+                <span className="flex shrink-0 items-center">
+                  {!msg.is_deleted && !cannotPost && (
+                    <button
+                      type="button"
+                      onClick={() => startReply(msg)}
+                      className={actionBtn}
+                      title={t("feather-chat-reply")}
+                      aria-label={t("feather-chat-reply")}
+                    >
+                      <Reply className="h-4 w-4 sm:h-3 sm:w-3" />
+                    </button>
+                  )}
+                  {canEdit && !isEditing && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyTo(null);
+                        setEditing({ id: msg.id, text: msg.message });
+                      }}
+                      className={actionBtn}
+                      title={t("feather-chat-edit-hint", 15)}
+                      aria-label={t("feather-chat-edit")}
+                    >
+                      <Pencil className="h-4 w-4 sm:h-3 sm:w-3" />
+                    </button>
+                  )}
+                  {modMenu}
+                </span>
+              );
 
               return (
                 <div
                   key={msg.id}
+                  id={`chat-msg-${msg.id}`}
                   className={`group flex items-start gap-2.5 text-xs transition-colors rounded-lg px-2 ${grouped ? "py-0.5" : "pt-2 pb-0.5 [&:not(:first-child)]:mt-3"} ${
                     msg.is_deleted ? "bg-muted/40 border border-border/40 opacity-75" : "hover:bg-muted/30"
                   }`}
@@ -448,8 +622,25 @@ export default function CommunityChatPanel({
                         <span className="text-xs text-muted-foreground ms-auto">
                           {formatDate(msg.created_at)}
                         </span>
-                        {modMenu}
+                        {actions}
                       </div>
+                    )}
+
+                    {/* The message this one answers */}
+                    {msg.reply_to_id && (
+                      <button
+                        type="button"
+                        onClick={() => scrollToMessage(msg.reply_to_id!)}
+                        className="mt-1 flex w-full min-w-0 items-center gap-1.5 rounded-sm border-s-2 border-primary/50 bg-muted/40 px-2 py-0.5 text-start text-muted-foreground hover:bg-muted/70 cursor-pointer"
+                      >
+                        <Reply className="h-3 w-3 shrink-0" />
+                        <span className="shrink-0 font-semibold text-foreground/80">
+                          <bdi>{msg.reply_to_username}</bdi>
+                        </span>
+                        <span className="min-w-0 truncate">
+                          {msg.reply_to_deleted ? <i>{t("feather-chat-reply-deleted")}</i> : msg.reply_to_message}
+                        </span>
+                      </button>
                     )}
 
                     {/* Content */}
@@ -459,12 +650,44 @@ export default function CommunityChatPanel({
                           <ShieldAlert className="h-3 w-3 text-muted-foreground shrink-0" />
                           <span>{t("feather-chat-deleted-msg", msg.deleted_reason || t("feather-chat-deleted-default-reason"))}</span>
                         </p>
+                      ) : isEditing ? (
+                        <form
+                          className={`${grouped ? "" : "mt-1 "}flex flex-1 min-w-0 flex-wrap items-center gap-1.5`}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const text = editing.text.trim();
+                            if (!text || editMutation.isPending) return;
+                            if (text === msg.message) return setEditing(null);
+                            editMutation.mutate({ id: msg.id, text });
+                          }}
+                        >
+                          <input
+                            autoFocus
+                            value={editing.text}
+                            maxLength={1000}
+                            onChange={(e) => setEditing({ id: msg.id, text: e.target.value })}
+                            onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
+                            aria-label={t("feather-chat-edit")}
+                            className="h-8 flex-1 min-w-40 rounded-md border border-border bg-background inset-shadow-well px-2 text-base sm:text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          />
+                          <Button type="submit" size="sm" className="h-8 text-xs" disabled={!editing.text.trim() || editMutation.isPending}>
+                            {t("feather-chat-edit-save")}
+                          </Button>
+                          <Button type="button" size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setEditing(null)}>
+                            {t("feather-chat-edit-cancel")}
+                          </Button>
+                        </form>
                       ) : (
                         <p className={`${grouped ? "" : "mt-1 "}flex-1 min-w-0 text-foreground text-xs leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap`}>
-                          {msg.message}
+                          {renderChatText(msg.message, currentUsername)}
+                          {msg.edited_at && (
+                            <span className="ms-1 text-[10px] text-muted-foreground" title={formatDate(msg.edited_at)}>
+                              {t("feather-chat-edited")}
+                            </span>
+                          )}
                         </p>
                       )}
-                      {grouped && modMenu}
+                      {grouped && actions}
                     </div>
                   </div>
                 </div>
@@ -488,17 +711,70 @@ export default function CommunityChatPanel({
             </div>
           ) : (
             <form onSubmit={handleSendMessage} className="space-y-2">
-              <div className="flex items-center gap-2">
+              {replyTo && (
+                <div className="flex items-center gap-2 rounded-md border-s-2 border-primary/60 bg-muted/40 px-2 py-1 text-xs">
+                  <Reply className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      {t("feather-chat-replying-to", `\u2068${replyTo.username}\u2069`)}
+                    </span>{" "}
+                    {replyTo.message}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTo(null)}
+                    className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                    title={t("feather-chat-reply-cancel")}
+                    aria-label={t("feather-chat-reply-cancel")}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              <div className="relative flex items-center gap-2">
+                {mentionMatches.length > 0 && (
+                  <ul
+                    role="listbox"
+                    aria-label={t("feather-chat-mention-suggestions")}
+                    className="absolute bottom-full start-0 z-20 mb-1 w-64 max-w-full overflow-hidden rounded-lg border border-border bg-popover py-1 text-xs text-popover-foreground shadow-lg"
+                  >
+                    {mentionMatches.map((name, idx) => (
+                      <li key={name} role="option" aria-selected={idx === mentionIndex}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => insertMention(name)}
+                          className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-start cursor-pointer ${
+                            idx === mentionIndex ? "bg-muted text-foreground" : "hover:bg-muted/60"
+                          }`}
+                        >
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold">
+                            {name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <bdi className="truncate">{name}</bdi>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <input
+                  ref={inputRef}
                   type="text"
                   value={messageText}
-                  onChange={(e) => setMessageText(e.target.value)}
+                  onChange={(e) => {
+                    setMessageText(e.target.value);
+                    updateMentionQuery(e.target.value, e.target.selectionStart);
+                  }}
+                  onKeyDown={handleComposerKeyDown}
+                  onBlur={() => setMentionQuery(null)}
                   disabled={cannotPost || postMutation.isPending}
                   placeholder={
                     cannotPost
                       ? isUserBanned
                         ? t("feather-chat-banned-banner")
-                        : t("feather-chat-muted-placeholder")
+                        : isNotParticipant
+                          ? t("feather-chat-not-participant")
+                          : t("feather-chat-muted-placeholder")
                       : t("feather-chat-input-placeholder")
                   }
                   className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-border bg-background text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
@@ -519,7 +795,7 @@ export default function CommunityChatPanel({
               <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
                 <span className="flex min-w-0 items-start gap-1">
                   <Info className="mt-0.5 h-3 w-3 shrink-0" />
-                  <span>{t("feather-chat-rules-hint")}</span>
+                  <span>{isNotParticipant ? t("feather-chat-not-participant") : t("feather-chat-rules-hint")}</span>
                 </span>
                 <span className="shrink-0 ms-2 tabular-nums">{n(messageText.length)}/{n(1000)}</span>
               </div>

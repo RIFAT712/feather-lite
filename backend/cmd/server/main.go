@@ -159,6 +159,7 @@ func main() {
 		api.Post("/campaigns/{code}/chat", h.PostCampaignChatMessage)
 
 		api.Delete("/contests/{code}/chat/{messageId}", h.DeleteChatMessage)
+		api.Put("/contests/{code}/chat/{messageId}", h.EditChatMessage)
 		api.Post("/contests/{code}/chat/moderate", h.ModerateChatUser)
 		api.Get("/contests/{code}/chat/moderation", h.GetChatModerationLog)
 		api.Get("/contests/{code}/chat/my-status", h.GetMyChatStatus)

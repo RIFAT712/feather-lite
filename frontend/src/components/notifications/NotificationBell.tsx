@@ -197,6 +197,9 @@ export default function NotificationBell() {
           "feather-notif-contest-rejected-title",
           item.contest_name || item.title
         );
+      case "chat_mention":
+        // title holds who mentioned you; message a preview of the chat message.
+        return t("feather-notif-chat-mention-title", `\u2068${item.title}\u2069`);
       default:
         return item.title;
     }

@@ -1242,7 +1242,16 @@ export interface CommunityChatMessage {
   deleted_by?: string;
   deleted_reason?: string;
   created_at: string;
+  edited_at?: string;
+  /** The message this one answers, with a short preview of it. */
+  reply_to_id?: number;
+  reply_to_username?: string;
+  reply_to_message?: string;
+  reply_to_deleted?: boolean;
 }
+
+/** How long the author may edit a chat message (backend ChatEditWindow). */
+export const CHAT_EDIT_WINDOW_MS = 15 * 60_000;
 
 export interface ChatMessageKeysetResult {
   items: CommunityChatMessage[];
@@ -1264,7 +1273,7 @@ export interface UserChatModeration {
 
 export interface UserChatStatus {
   can_chat: boolean;
-  status: "active" | "timed_out" | "banned" | "unauthenticated" | string;
+  status: "active" | "timed_out" | "banned" | "not_participant" | "unauthenticated" | string;
   timeout_until?: string | null;
   warning_count: number;
   ban_reason?: string;
@@ -1293,13 +1302,14 @@ export async function fetchChatMessages(
 export async function postChatMessage(
   contestCode: string,
   message: string,
-  isCampaignChat?: boolean
+  isCampaignChat?: boolean,
+  replyToId?: number
 ): Promise<CommunityChatMessage> {
   const res = await fetch(`${API_BASE}/contests/${encodeURIComponent(contestCode)}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
-    body: JSON.stringify({ message, is_campaign_chat: isCampaignChat }),
+    body: JSON.stringify({ message, is_campaign_chat: isCampaignChat, reply_to_id: replyToId }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -1328,17 +1338,37 @@ export async function fetchCampaignChatMessages(
 
 export async function postCampaignChatMessage(
   contestCode: string,
-  message: string
+  message: string,
+  replyToId?: number
 ): Promise<CommunityChatMessage> {
   const res = await fetch(`${API_BASE}/contests/${encodeURIComponent(contestCode)}/campaign-chat`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ message, reply_to_id: replyToId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || err.message || "Failed to post campaign message");
+  }
+  return res.json();
+}
+
+/** The author edits their own message (allowed for CHAT_EDIT_WINDOW_MS after sending). */
+export async function editChatMessage(
+  contestCode: string,
+  messageId: number,
+  message: string
+): Promise<{ id: number; message: string; edited_at: string }> {
+  const res = await fetch(`${API_BASE}/contests/${encodeURIComponent(contestCode)}/chat/${messageId}`, {
+    method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ message }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || err.message || "Failed to post campaign message");
+    throw new Error(err.error || err.message || "Failed to edit message");
   }
   return res.json();
 }
@@ -1396,9 +1426,9 @@ export async function fetchChatModerationLog(contestCode: string): Promise<UserC
   return data.moderation_log || [];
 }
 
-export async function fetchMyChatStatus(contestCode: string): Promise<UserChatStatus> {
+export async function fetchMyChatStatus(contestCode: string, isCampaign?: boolean): Promise<UserChatStatus> {
   try {
-    const res = await fetch(`${API_BASE}/contests/${contestCode}/chat/my-status`, {
+    const res = await fetch(`${API_BASE}/contests/${contestCode}/chat/my-status${isCampaign ? "?is_campaign=true" : ""}`, {
       cache: "no-store",
       credentials: "include",
     });

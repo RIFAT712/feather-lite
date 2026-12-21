@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -96,24 +97,17 @@ func (h *Handler) getChatMessagesInternal(w http.ResponseWriter, r *http.Request
 		campVal = 1
 	}
 
+	// p: the message being replied to, for the reply preview.
+	const sel = `
+		SELECT m.id, m.contest_id, m.is_campaign_chat, m.user_id, m.username, m.user_role, m.message, m.is_deleted,
+			m.deleted_by, m.deleted_reason, m.created_at, m.edited_at, m.reply_to_id, p.username, p.message, p.is_deleted
+		FROM community_chat_messages m
+		LEFT JOIN community_chat_messages p ON p.id = m.reply_to_id
+		WHERE m.contest_id = ? AND m.is_campaign_chat = ?`
 	if beforeID > 0 {
-		query := `
-			SELECT id, contest_id, is_campaign_chat, user_id, username, user_role, message, is_deleted, deleted_by, deleted_reason, created_at
-			FROM community_chat_messages
-			WHERE contest_id = ? AND is_campaign_chat = ? AND id < ?
-			ORDER BY id DESC
-			LIMIT ?
-		`
-		rows, err = h.db.Query(query, targetContestID, campVal, beforeID, limit+1)
+		rows, err = h.db.Query(sel+" AND m.id < ? ORDER BY m.id DESC LIMIT ?", targetContestID, campVal, beforeID, limit+1)
 	} else {
-		query := `
-			SELECT id, contest_id, is_campaign_chat, user_id, username, user_role, message, is_deleted, deleted_by, deleted_reason, created_at
-			FROM community_chat_messages
-			WHERE contest_id = ? AND is_campaign_chat = ?
-			ORDER BY id DESC
-			LIMIT ?
-		`
-		rows, err = h.db.Query(query, targetContestID, campVal, limit+1)
+		rows, err = h.db.Query(sel+" ORDER BY m.id DESC LIMIT ?", targetContestID, campVal, limit+1)
 	}
 
 	if err != nil {
@@ -126,14 +120,27 @@ func (h *Handler) getChatMessagesInternal(w http.ResponseWriter, r *http.Request
 	for rows.Next() {
 		var m models.CommunityChatMessage
 		var isCampInt, isDelInt int
-		var delBy, delReason sql.NullString
+		var delBy, delReason, editedAt, replyUser, replyMsg sql.NullString
+		var replyID, replyDel sql.NullInt64
 		var createdAtStr string
 
 		if err := rows.Scan(
 			&m.ID, &m.ContestID, &isCampInt, &m.UserID, &m.Username, &m.UserRole,
 			&m.Message, &isDelInt, &delBy, &delReason, &createdAtStr,
+			&editedAt, &replyID, &replyUser, &replyMsg, &replyDel,
 		); err != nil {
 			continue
+		}
+		m.EditedAt = editedAt.String
+		if replyID.Valid {
+			id := int(replyID.Int64)
+			m.ReplyToID = &id
+			m.ReplyToUsername = replyUser.String
+			if replyDel.Int64 == 1 {
+				m.ReplyToDeleted = true
+			} else {
+				m.ReplyToMessage = chatSnippet(replyMsg.String)
+			}
 		}
 
 		m.IsCampaignChat = isCampInt == 1
@@ -227,6 +234,34 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		jsonError(w, http.StatusNotFound, "Contest not found")
 		return
+	}
+
+	// 0. Only people taking part may write: submitters, juries and organizers.
+	if !h.canPostChat(currentUser, contestID, targetContestID) {
+		jsonResponse(w, http.StatusForbidden, map[string]any{
+			"error":  "Only participants, juries and organizers of this contest can write in its chat",
+			"status": "not_participant",
+		})
+		return
+	}
+
+	campVal := 0
+	if isCamp {
+		campVal = 1
+	}
+
+	// A reply must answer a message of the same chat room.
+	var replyUser, replyMsg string
+	var replyDel int
+	if req.ReplyToID != nil {
+		err := h.db.QueryRow(
+			"SELECT username, message, is_deleted FROM community_chat_messages WHERE id = ? AND contest_id = ? AND is_campaign_chat = ?",
+			*req.ReplyToID, targetContestID, campVal,
+		).Scan(&replyUser, &replyMsg, &replyDel)
+		if err != nil {
+			jsonError(w, http.StatusBadRequest, "The message you are replying to was not found in this chat")
+			return
+		}
 	}
 
 	// 1. Check if user is currently banned or timed out in this contest or globally
@@ -340,14 +375,9 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 	}
 
 	// 4. Clean message: insert into community_chat_messages
-	campVal := 0
-	if isCamp {
-		campVal = 1
-	}
-
 	res, err := h.db.Exec(
-		"INSERT INTO community_chat_messages (contest_id, is_campaign_chat, user_id, username, user_role, message) VALUES (?, ?, ?, ?, ?, ?)",
-		targetContestID, campVal, currentUser.UserID, currentUser.WikiUsername, userRole, trimmedMessage,
+		"INSERT INTO community_chat_messages (contest_id, is_campaign_chat, user_id, username, user_role, message, reply_to_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		targetContestID, campVal, currentUser.UserID, currentUser.WikiUsername, userRole, trimmedMessage, req.ReplyToID,
 	)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "Failed to save chat message")
@@ -365,8 +395,18 @@ func (h *Handler) postChatMessageInternal(w http.ResponseWriter, r *http.Request
 		Message:        trimmedMessage,
 		IsDeleted:      false,
 		CreatedAt:      chatTime(time.Now()), // UTC, like CURRENT_TIMESTAMP
+		ReplyToID:      req.ReplyToID,
+	}
+	if req.ReplyToID != nil {
+		createdMsg.ReplyToUsername = replyUser
+		if replyDel == 1 {
+			createdMsg.ReplyToDeleted = true
+		} else {
+			createdMsg.ReplyToMessage = chatSnippet(replyMsg)
+		}
 	}
 
+	h.notifyChatMentions(currentUser, targetContestID, code, trimmedMessage, "")
 	jsonResponse(w, http.StatusCreated, createdMsg)
 }
 
@@ -628,7 +668,7 @@ func (h *Handler) GetMyChatStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := chi.URLParam(r, "code")
-	_, targetContestID, _, err := h.resolveContestAndCampaign(code, false)
+	contestID, targetContestID, _, err := h.resolveContestAndCampaign(code, r.URL.Query().Get("is_campaign") == "true")
 	if err != nil {
 		jsonError(w, http.StatusNotFound, "Contest not found")
 		return
@@ -646,7 +686,10 @@ func (h *Handler) GetMyChatStatus(w http.ResponseWriter, r *http.Request) {
 		WarningCount: warningCount,
 	}
 
-	if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
+	if !h.canPostChat(currentUser, contestID, targetContestID) {
+		status.CanChat = false
+		status.Status = "not_participant"
+	} else if banned, why := h.activeChatBan(currentUser.UserID, targetContestID); banned {
 		status.CanChat = false
 		status.Status = "banned"
 		status.BanReason = why
@@ -700,3 +743,160 @@ func (h *Handler) activeChatTimeout(userID int64, contestID int) (*time.Time, st
 // chatTime stores a timeout end as a UTC "YYYY-MM-DD HH:MM:SS" string, which
 // both engines accept (AGENTS.md 5.N); RFC3339 "...Z" strings were stored.
 func chatTime(t time.Time) string { return t.UTC().Format("2006-01-02 15:04:05") }
+
+// ChatEditWindow is how long the author may edit a chat message after sending it.
+const ChatEditWindow = 15 * time.Minute
+
+// canPostChat reports whether the user may write in a contest's chat: its
+// juries and organizers (and platform admins), and anyone who submitted an
+// article to it. For a campaign that means any of its community editions.
+// contestID is the contest of the URL, targetContestID the chat's contest
+// (the campaign, for the campaign lounge).
+func (h *Handler) canPostChat(claims *auth.Claims, contestID, targetContestID int) bool {
+	if claims == nil {
+		return false
+	}
+	if h.canModerateContest(claims, contestID) || (targetContestID != contestID && h.canModerateContest(claims, targetContestID)) {
+		return true
+	}
+	var one int
+	err := h.db.QueryRow(`
+		SELECT 1 FROM articles
+		WHERE submitter_id = ? AND contest_id IN (SELECT id FROM contests WHERE id = ? OR parent_contest_id = ?)
+		LIMIT 1`, claims.UserID, targetContestID, targetContestID).Scan(&one)
+	return err == nil
+}
+
+// EditChatMessage lets the author correct their own message within ChatEditWindow.
+func (h *Handler) EditChatMessage(w http.ResponseWriter, r *http.Request) {
+	currentUser := auth.GetUser(r.Context())
+	if currentUser == nil {
+		jsonError(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+	messageID, err := strconv.Atoi(chi.URLParam(r, "messageId"))
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, "Invalid message ID")
+		return
+	}
+	var req models.EditChatMessageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+	msg := strings.TrimSpace(req.Message)
+	if msg == "" {
+		jsonError(w, http.StatusBadRequest, "Message cannot be empty")
+		return
+	}
+	if len(msg) > 1000 {
+		jsonError(w, http.StatusBadRequest, "Message exceeds 1000 character limit")
+		return
+	}
+
+	var authorID int64
+	var contestID, isDel int
+	var createdAt, oldMsg string
+	err = h.db.QueryRow(
+		"SELECT user_id, contest_id, is_deleted, created_at, message FROM community_chat_messages WHERE id = ?", messageID,
+	).Scan(&authorID, &contestID, &isDel, &createdAt, &oldMsg)
+	if err != nil {
+		jsonError(w, http.StatusNotFound, "Message not found")
+		return
+	}
+	if authorID != currentUser.UserID {
+		jsonError(w, http.StatusForbidden, "You can only edit your own messages")
+		return
+	}
+	if isDel == 1 {
+		jsonError(w, http.StatusBadRequest, "A removed message cannot be edited")
+		return
+	}
+	if t := database.ParseFlexTime(createdAt); t == nil || time.Since(*t) > ChatEditWindow {
+		jsonResponse(w, http.StatusForbidden, map[string]any{
+			"error":  "Messages can be edited only within 15 minutes of sending",
+			"status": "edit_window_closed",
+		})
+		return
+	}
+	if banned, _ := h.activeChatBan(currentUser.UserID, contestID); banned {
+		jsonError(w, http.StatusForbidden, "You have been banned from this chat")
+		return
+	}
+	if tUntil, _ := h.activeChatTimeout(currentUser.UserID, contestID); tUntil != nil {
+		jsonError(w, http.StatusForbidden, "You are currently timed out from chat")
+		return
+	}
+	// An edit must not slip past the Auto-Mod that checked the original.
+	if mod := moderator.CheckText(msg); mod.IsHarmful {
+		jsonError(w, http.StatusBadRequest, fmt.Sprintf("Message blocked by Auto-Mod: %s", mod.Reason))
+		return
+	}
+
+	editedAt := chatTime(time.Now())
+	if _, err := h.db.Exec(
+		"UPDATE community_chat_messages SET message = ?, edited_at = ? WHERE id = ?", msg, editedAt, messageID,
+	); err != nil {
+		jsonError(w, http.StatusInternalServerError, "Failed to edit message")
+		return
+	}
+	// Only people mentioned for the first time by this edit are notified.
+	h.notifyChatMentions(currentUser, contestID, chi.URLParam(r, "code"), msg, oldMsg)
+	jsonResponse(w, http.StatusOK, map[string]any{"id": messageID, "message": msg, "edited_at": editedAt})
+}
+
+// chatMentionRe finds @mentions. Usernames with spaces are written with
+// underscores (@Some_User), as in wiki links.
+var chatMentionRe = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])@([^\s@]+)`)
+
+// maxChatMentions caps the notifications one message can send.
+const maxChatMentions = 10
+
+// chatMentions returns the distinct, normalized usernames mentioned in msg.
+func chatMentions(msg string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range chatMentionRe.FindAllStringSubmatch(msg, -1) {
+		name := normalizeWikiUsername(strings.TrimRight(m[1], ".,:;!?)]}'\"…।"))
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+		if len(out) == maxChatMentions {
+			break
+		}
+	}
+	return out
+}
+
+// notifyChatMentions notifies the users mentioned in msg who were not already
+// mentioned in previous (the text before an edit; "" for a new message).
+func (h *Handler) notifyChatMentions(author *auth.Claims, contestID int, code, msg, previous string) {
+	already := map[string]bool{}
+	for _, name := range chatMentions(previous) {
+		already[name] = true
+	}
+	for _, name := range chatMentions(msg) {
+		if already[name] || strings.EqualFold(name, author.WikiUsername) {
+			continue
+		}
+		var userID int64
+		if err := h.db.QueryRow("SELECT id FROM users WHERE wiki_username = ?", name).Scan(&userID); err != nil {
+			continue // not a Feather user
+		}
+		// title carries the author's name and message a preview; the
+		// notification bell builds the localized text from them.
+		h.createNotification(userID, int64(contestID), nil, "chat_mention",
+			author.WikiUsername, chatSnippet(msg), fmt.Sprintf("/contests/%s?tab=chat", code))
+	}
+}
+
+// chatSnippet shortens a message for previews (reply quotes, notifications).
+func chatSnippet(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 140 {
+		return string(r[:139]) + "…"
+	}
+	return s
+}

@@ -151,7 +151,9 @@ CREATE TABLE IF NOT EXISTS community_chat_messages (
     is_deleted INTEGER NOT NULL DEFAULT 0,
     deleted_by TEXT,
     deleted_reason TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reply_to_id INTEGER,
+    edited_at DATETIME
 );
 
 CREATE TABLE IF NOT EXISTS user_chat_moderation (

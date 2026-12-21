@@ -188,6 +188,7 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_review_note TEXT DEFAULT '';")
 	_, _ = db.Exec("ALTER TABLE articles ADD COLUMN re_reviewed_at DATETIME;")
 	_, _ = db.Exec("ALTER TABLE community_chat_messages ADD COLUMN reply_to_id INTEGER;")
+	_, _ = db.Exec("ALTER TABLE users ADD COLUMN central_id TEXT;")
 	_, _ = db.Exec("ALTER TABLE community_chat_messages ADD COLUMN edited_at DATETIME;")
 	_, _ = db.Exec(`
 		CREATE TABLE IF NOT EXISTS notifications (
@@ -266,6 +267,7 @@ func Connect(cfg *config.Config) (*DB, error) {
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_submitter_keyset ON articles(contest_id, submitter_id, id DESC);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_contest_dates ON articles(contest_id, submitted_at);")
 	_, _ = db.Exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_articles_contest_title ON articles(contest_id, title);") // skipped if old duplicates exist
+	_, _ = db.Exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_central_id ON users(central_id);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_articles_assigned_status ON articles(contest_id, assigned_to_id, status);")
 	_, _ = db.Exec("CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_contest ON reviews(reviewer_id, article_id);")
 	_, _ = db.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP);")

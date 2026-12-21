@@ -17,6 +17,7 @@ import (
 	"feather-backend/internal/auth"
 	"feather-backend/internal/config"
 	"feather-backend/internal/database"
+	"feather-backend/internal/datagen"
 	"feather-backend/internal/handlers"
 	"feather-backend/internal/livecount"
 	"feather-backend/internal/worker"
@@ -31,6 +32,12 @@ func main() {
 		log.Fatalf("Fatal: Database initialization error: %v", err)
 	}
 	defer db.Close()
+
+	// One-off maintenance: `feather-server merge-renamed-users [-apply]`.
+	if len(os.Args) > 1 && os.Args[1] == "merge-renamed-users" {
+		mergeRenamedUsers(db.DB, len(os.Args) > 2 && os.Args[2] == "-apply")
+		return
+	}
 
 	// Clean up legacy validation_failed entries so only valid submissions are retained
 	_, _ = db.Exec("DELETE FROM articles WHERE status = 'validation_failed'")
@@ -52,8 +59,20 @@ func main() {
 	} else {
 		talkQueue.Start(ctx)
 		// Keep submitted articles' word/byte counts current from the
-		// Wikimedia edit stream while their contest runs.
-		livecount.New(db.DB).Start(ctx)
+		// Wikimedia edit stream while their contest runs, and follow global
+		// account renames so a renamed user stays one Feather user.
+		lc := livecount.New(db.DB)
+		lc.OnRename = func(oldName, newName string) {
+			renamed, err := database.RenameUser(db.DB, oldName, newName)
+			switch {
+			case err != nil:
+				log.Printf("[Rename] %q -> %q failed: %v", oldName, newName, err)
+			case renamed:
+				log.Printf("[Rename] Feather user %q renamed to %q (global rename)", oldName, newName)
+				datagen.Bump()
+			}
+		}
+		lc.Start(ctx)
 		go h.SyncUnverifiedUsers()
 	}
 

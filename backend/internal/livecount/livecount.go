@@ -41,6 +41,10 @@ type Watcher struct {
 	fetch   func(wikiURL, title string) (*mwclient.PageInfo, error)
 	resolve func(wikiURL string, titles []string) (map[string]string, error)
 
+	// OnRename, when set, is called for each global account rename seen on
+	// the stream (meta's gblrename log), so Feather's user follows it.
+	OnRename func(oldName, newName string)
+
 	mu      sync.Mutex
 	tracked map[string]*target   // key(wiki, title) -> where the article is submitted
 	pending map[string]time.Time // key -> time of the latest edit seen
@@ -268,12 +272,39 @@ type event struct {
 	ServerURL string          `json:"server_url"`
 	Bot       bool            `json:"bot"`
 	LogType   string          `json:"log_type"`
+	LogAction string          `json:"log_action"`
 	LogParams json.RawMessage `json:"log_params"`
+}
+
+// renameOf returns the names of a global account rename event: meta's
+// gblrename/rename log. Each attached wiki also logs a local renameuser
+// entry for it; those are ignored, so one rename is applied once.
+func renameOf(ev event) (oldName, newName string, ok bool) {
+	if ev.Type != "log" || ev.LogType != "gblrename" || ev.LogAction != "rename" ||
+		strings.TrimSuffix(strings.TrimPrefix(ev.ServerURL, "https://"), "/") != "meta.wikimedia.org" {
+		return "", "", false
+	}
+	var p struct {
+		OldUser string `json:"olduser"`
+		NewUser string `json:"newuser"`
+	}
+	if json.Unmarshal(ev.LogParams, &p) != nil || strings.TrimSpace(p.OldUser) == "" || strings.TrimSpace(p.NewUser) == "" {
+		return "", "", false
+	}
+	return strings.TrimSpace(p.OldUser), strings.TrimSpace(p.NewUser), true
 }
 
 // handle records an edit to a tracked article (at its submitted title or the
 // title it was moved to) for a debounced refresh, and follows page moves.
 func (w *Watcher) handle(ev event, at time.Time) {
+	// Renames are logged in the Special namespace, so before the filter below;
+	// and outside w.mu, as they write to the database.
+	if oldName, newName, ok := renameOf(ev); ok {
+		if w.OnRename != nil {
+			w.OnRename(oldName, newName)
+		}
+		return
+	}
 	if ev.Namespace != 0 {
 		return
 	}

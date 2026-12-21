@@ -1571,3 +1571,75 @@ func MissingTemplates(wikitext, templatesBlock string) []string {
 	}
 	return missing
 }
+
+// metaAPI is the Meta-Wiki API, where global accounts and renames are recorded.
+const metaAPI = "https://meta.wikimedia.org/w/api.php"
+
+func metaQuery(params url.Values, out any) error {
+	params.Set("action", "query")
+	params.Set("format", "json")
+	params.Set("formatversion", "2")
+	req, err := http.NewRequest("GET", metaAPI+"?"+params.Encode(), nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("meta API returned HTTP %d", resp.StatusCode)
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// CentralIDs returns the CentralAuth id (the OAuth "sub") of each existing
+// global account among names (at most 50). Names with no account, e.g.
+// because it was renamed, are left out.
+func CentralIDs(names []string) (map[string]string, error) {
+	var res struct {
+		Query struct {
+			Users []struct {
+				Name       string `json:"name"`
+				Missing    bool   `json:"missing"`
+				CentralIDs struct {
+					CentralAuth int64 `json:"CentralAuth"`
+				} `json:"centralids"`
+			} `json:"users"`
+		} `json:"query"`
+	}
+	if err := metaQuery(url.Values{"list": {"users"}, "ususers": {strings.Join(names, "|")}, "usprop": {"centralids"}}, &res); err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, u := range res.Query.Users {
+		if !u.Missing && u.CentralIDs.CentralAuth > 0 {
+			out[u.Name] = strconv.FormatInt(u.CentralIDs.CentralAuth, 10)
+		}
+	}
+	return out, nil
+}
+
+// RenamedTo returns the name oldName was renamed to, from Meta's renameuser
+// log (a global rename logs one there, titled User:<old name>), or "".
+func RenamedTo(oldName string) (string, error) {
+	var res struct {
+		Query struct {
+			LogEvents []struct {
+				Params struct {
+					NewUser string `json:"newuser"`
+				} `json:"params"`
+			} `json:"logevents"`
+		} `json:"query"`
+	}
+	if err := metaQuery(url.Values{"list": {"logevents"}, "letype": {"renameuser"}, "letitle": {"User:" + oldName},
+		"leprop": {"details"}, "lelimit": {"1"}}, &res); err != nil {
+		return "", err
+	}
+	if len(res.Query.LogEvents) == 0 {
+		return "", nil
+	}
+	return res.Query.LogEvents[0].Params.NewUser, nil
+}

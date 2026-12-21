@@ -23,8 +23,12 @@ CREATE TABLE IF NOT EXISTS users (
     oauth_access_token TEXT,
     oauth_refresh_token TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    central_id VARCHAR(32) NULL,
     UNIQUE KEY uq_users_wiki_username (wiki_username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+-- Wikimedia CentralAuth id (OAuth "sub"), unchanged by a rename (21 Dec 2026).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS central_id VARCHAR(32) NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_central_id ON users(central_id);
 
 CREATE TABLE IF NOT EXISTS contests (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

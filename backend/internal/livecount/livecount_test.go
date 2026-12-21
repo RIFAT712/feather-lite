@@ -2,6 +2,7 @@ package livecount
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -335,5 +336,26 @@ func TestRefreshBumpsOnlyChangedContests(t *testing.T) {
 	}
 	if datagen.ContestsGen([]int64{other}) != beforeOther {
 		t.Fatal("a change on bnwiki cleared another contest's cached statistics")
+	}
+}
+
+// A global rename arrives once from meta (gblrename/rename, Special namespace)
+// and again as a local renameuser entry on every attached wiki; only the meta
+// event renames the Feather user. The JSON is a real stream event's shape.
+func TestGlobalRenameEventCallsOnRenameOnce(t *testing.T) {
+	w := New(nil)
+	var got [][2]string
+	w.OnRename = func(o, n string) { got = append(got, [2]string{o, n}) }
+
+	var meta, local event
+	_ = json.Unmarshal([]byte(`{"type":"log","namespace":-1,"title":"Special:CentralAuth/New Name","server_url":"https://meta.wikimedia.org",
+		"log_type":"gblrename","log_action":"rename","log_params":{"olduser":"Old Name","newuser":"New Name","movepages":"","suppressredirects":""}}`), &meta)
+	_ = json.Unmarshal([]byte(`{"type":"log","namespace":2,"title":"User:Old Name","server_url":"https://bn.wikipedia.org",
+		"log_type":"renameuser","log_action":"renameuser","log_params":{"olduser":"Old Name","newuser":"New Name","edits":3}}`), &local)
+	w.handle(meta, time.Now())
+	w.handle(local, time.Now())
+
+	if len(got) != 1 || got[0] != [2]string{"Old Name", "New Name"} {
+		t.Fatalf("OnRename calls = %v, want one Old Name -> New Name", got)
 	}
 }

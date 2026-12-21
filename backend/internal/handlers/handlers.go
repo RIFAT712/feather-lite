@@ -25,6 +25,7 @@ import (
 	"feather-backend/internal/balancer"
 	"feather-backend/internal/config"
 	"feather-backend/internal/database"
+	"feather-backend/internal/datagen"
 	"feather-backend/internal/models"
 	"feather-backend/internal/mwclient"
 	"feather-backend/internal/worker"
@@ -242,11 +243,33 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Upsert User
+	// Upsert User. The account is matched on its CentralAuth id first, which a
+	// rename does not change: matching on the name alone gave a renamed
+	// person a second, empty Feather user.
 	var user models.User
-	err = h.db.QueryRow("SELECT id, wiki_username, role FROM users WHERE wiki_username = ?", profile.Username).Scan(
-		&user.ID, &user.WikiUsername, &user.Role,
-	)
+	err = sql.ErrNoRows
+	if profile.Sub != "" {
+		err = h.db.QueryRow("SELECT id, wiki_username, role FROM users WHERE central_id = ?", profile.Sub).Scan(
+			&user.ID, &user.WikiUsername, &user.Role,
+		)
+		if err == nil && user.WikiUsername != profile.Username {
+			// Renamed on the wiki since the last login (and the rename was not
+			// seen on the event stream). Merges any row made under the new name.
+			if _, rErr := database.RenameUser(h.db.DB, user.WikiUsername, profile.Username); rErr != nil {
+				log.Printf("[OAuth] Rename %q -> %q failed: %v", user.WikiUsername, profile.Username, rErr)
+				http.Error(w, "Failed to update renamed user", http.StatusInternalServerError)
+				return
+			}
+			log.Printf("[OAuth] %q was renamed to %q on the wiki; Feather user %d follows", user.WikiUsername, profile.Username, user.ID)
+			datagen.Bump()
+			_ = h.db.QueryRow("SELECT wiki_username, role FROM users WHERE id = ?", user.ID).Scan(&user.WikiUsername, &user.Role)
+		}
+	}
+	if err == sql.ErrNoRows {
+		err = h.db.QueryRow("SELECT id, wiki_username, role FROM users WHERE wiki_username = ?", profile.Username).Scan(
+			&user.ID, &user.WikiUsername, &user.Role,
+		)
+	}
 
 	if err == sql.ErrNoRows {
 		role := "participant"
@@ -256,8 +279,8 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 			role = "admin"
 		}
 		res, insErr := h.db.Exec(
-			"INSERT INTO users (wiki_username, role, oauth_access_token, oauth_refresh_token) VALUES (?, ?, ?, ?)",
-			profile.Username, role, accessToken, refreshToken,
+			"INSERT INTO users (wiki_username, role, oauth_access_token, oauth_refresh_token, central_id) VALUES (?, ?, ?, ?, ?)",
+			profile.Username, role, accessToken, refreshToken, nullIfEmpty(profile.Sub),
 		)
 		if insErr != nil {
 			log.Printf("[OAuth] User insert error: %v", insErr)
@@ -278,6 +301,10 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 			_, _ = h.db.Exec("UPDATE users SET oauth_access_token = ?, oauth_refresh_token = ?, role = ? WHERE id = ?", accessToken, refreshToken, user.Role, user.ID)
 		} else {
 			_, _ = h.db.Exec("UPDATE users SET oauth_access_token = ?, role = ? WHERE id = ?", accessToken, user.Role, user.ID)
+		}
+		if profile.Sub != "" {
+			// Users from before central ids were stored get theirs now.
+			_, _ = h.db.Exec("UPDATE users SET central_id = ? WHERE id = ? AND central_id IS NULL", profile.Sub, user.ID)
 		}
 	}
 
@@ -5452,4 +5479,12 @@ func invalidWikiSettings(wikiURL, talkTemplates string) string {
 		return fmt.Sprintf("Talk page template %q must be a single template such as {{Name|param=value}}", bad[0])
 	}
 	return ""
+}
+
+// nullIfEmpty stores an empty string as NULL (unique columns allow many NULLs).
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }

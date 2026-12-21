@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL DEFAULT 'participant', -- 'participant', 'jury', 'owner'
     oauth_access_token TEXT,
     oauth_refresh_token TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    central_id TEXT -- Wikimedia CentralAuth user id (OAuth "sub"): stays the same when the user is renamed
 );
 
 CREATE TABLE IF NOT EXISTS contests (

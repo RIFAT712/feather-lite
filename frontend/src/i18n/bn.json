@@ -958,6 +958,8 @@
     "feather-create-organizers-label": "আয়োজকদের ব্যবহারকারীনাম",
     "feather-create-organizers-hint": "আয়োজকরা প্রতিযোগিতার সেটিংস পরিবর্তন ও নিবন্ধ মূল্যায়ন করতে পারবেন। তবে বিচারক তালিকায় যুক্ত না থাকলে বা অন্তত একটি নিবন্ধ মূল্যায়ন না করলে তারা বিচারক হিসেবে গণ্য হবেন না।",
     "feather-contest-organizers-label": "আয়োজকবৃন্দ",
+    "feather-list-separator": ",",
+    "feather-contest-people-more": "আরও $1 জন",
     "feather-loading": "লোড হচ্ছে...",
     "feather-navbar-login": "উইকিমিডিয়া দিয়ে লগ ইন করুন",
     "feather-modal-close": "বন্ধ করুন",

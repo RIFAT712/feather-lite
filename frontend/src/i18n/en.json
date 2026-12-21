@@ -958,6 +958,8 @@
     "feather-create-organizers-label": "Organizer usernames",
     "feather-create-organizers-hint": "Organizers can change contest settings and judge submissions, without being added to the jury roster unless listed as jury or judging at least 1 article.",
     "feather-contest-organizers-label": "Organizers",
+    "feather-list-separator": ",",
+    "feather-contest-people-more": "+$1 more",
     "feather-loading": "Loading...",
     "feather-navbar-login": "Log in with Wikimedia",
     "feather-modal-close": "Close",

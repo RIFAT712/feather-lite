@@ -41,6 +41,9 @@ export function contestRoles(contest?: Contest | null, me?: UserSession | null) 
   return { isOwner, isAdmin, isOrganizer, isJuryOrOrganizer };
 }
 
+/** Names listed per role in the header; the rest are behind "+N more" (People tab). */
+const PEOPLE_SHOWN = 8;
+
 export default function ContestShell({
   contest,
   me,
@@ -266,6 +269,38 @@ export default function ContestShell({
           )}
         </dl>
         <RuleChips c={contest} />
+        {/* Who runs the contest: organizers and juries, each name a link to their contest profile. */}
+        {(["organizers", "juries"] as const).map((kind) => {
+          const names = contest[kind] || [];
+          if (names.length === 0) return null;
+          const shown = names.slice(0, PEOPLE_SHOWN);
+          return (
+            <dl key={kind} className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm">
+              <dt className="text-muted-foreground">
+                {kind === "organizers"
+                  ? t("feather-contest-organizers-label")
+                  : contest.is_umbrella
+                    ? t("feather-campaign-tab-organizers")
+                    : t("feather-contest-tab-juries")}
+              </dt>
+              {shown.map((name, i) => (
+                <dd key={name} className="font-medium">
+                  <Link href={`/contests/${code}/users/${encodeURIComponent(name)}`} className="hover:underline">
+                    <bdi>{name}</bdi>
+                  </Link>
+                  {i < shown.length - 1 || names.length > shown.length ? t("feather-list-separator") : null}
+                </dd>
+              ))}
+              {names.length > shown.length && (
+                <dd>
+                  <Link href={`/contests/${code}?tab=people`} className="text-primary hover:underline">
+                    {t("feather-contest-people-more", names.length - shown.length)}
+                  </Link>
+                </dd>
+              )}
+            </dl>
+          );
+        })}
       </div>
 
       {/* Pending approval */}

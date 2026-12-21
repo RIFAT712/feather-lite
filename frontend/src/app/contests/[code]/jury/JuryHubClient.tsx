@@ -383,13 +383,13 @@ export default function JuryHubClient({
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="text-xs">{t("feather-jury-col-member")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-assigned")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-judged")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-remaining")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-accepted")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-rejected")}</TableHead>
-                      <TableHead className="w-36 text-right text-xs">{t("feather-jury-col-progress")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-action")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-assigned")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-judged")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-remaining")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-accepted")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-rejected")}</TableHead>
+                      <TableHead className="w-36 text-end text-xs">{t("feather-jury-col-progress")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-action")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -404,27 +404,27 @@ export default function JuryHubClient({
                               href={`/contests/${code}/users/${encodeURIComponent(jury.username)}`}
                               className="hover:text-primary hover:underline transition-colors"
                             >
-                              {jury.username}
+                              <bdi>{jury.username}</bdi>
                             </Link>
                             <UserBadge username={jury.username} contestRoles={contestRoles} />
                           </div>
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs">{n(jury.assigned)}</TableCell>
-                        <TableCell className="text-right tabular-nums text-xs font-semibold text-foreground">
+                        <TableCell className="text-end tabular-nums text-xs">{n(jury.assigned)}</TableCell>
+                        <TableCell className="text-end tabular-nums text-xs font-semibold text-foreground">
                           {n(jury.judged)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs">
+                        <TableCell className="text-end tabular-nums text-xs">
                           <span className={jury.remaining > 0 ? "text-warning dark:text-warning font-semibold" : "text-muted-foreground"}>
                             {n(jury.remaining)}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs text-success font-medium">
+                        <TableCell className="text-end tabular-nums text-xs text-success font-medium">
                           {n(jury.accepted)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs text-destructive">
+                        <TableCell className="text-end tabular-nums text-xs text-destructive">
                           {n(jury.rejected)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <div className="flex items-center justify-end gap-2">
                             <div className="h-1.5 w-16 bg-muted rounded-full overflow-hidden shrink-0">
                               <div
@@ -435,7 +435,7 @@ export default function JuryHubClient({
                             <span className="tabular-nums text-xs font-bold">{n(jury.progress_percent)}%</span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <Link
                             href={`/contests/${code}/review`}
                             className={buttonVariants({
@@ -486,11 +486,11 @@ export default function JuryHubClient({
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="text-xs">{t("feather-jury-col-member")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-total-evaluated")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-accepted")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-rejected")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-skipped")}</TableHead>
-                      <TableHead className="text-right text-xs">{t("feather-jury-col-acceptance-rate")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-total-evaluated")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-accepted")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-rejected")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-skipped")}</TableHead>
+                      <TableHead className="text-end text-xs">{t("feather-jury-col-acceptance-rate")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -502,24 +502,24 @@ export default function JuryHubClient({
                               href={`/contests/${code}/users/${encodeURIComponent(jury.username)}`}
                               className="hover:text-primary hover:underline transition-colors"
                             >
-                              {jury.username}
+                              <bdi>{jury.username}</bdi>
                             </Link>
                             <UserBadge username={jury.username} contestRoles={contestRoles} />
                           </div>
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs font-bold text-foreground">
+                        <TableCell className="text-end tabular-nums text-xs font-bold text-foreground">
                           {n(jury.judged)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs text-success font-semibold">
+                        <TableCell className="text-end tabular-nums text-xs text-success font-semibold">
                           {n(jury.accepted)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs text-destructive">
+                        <TableCell className="text-end tabular-nums text-xs text-destructive">
                           {n(jury.rejected)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                        <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                           {n(jury.skipped)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-xs font-bold">
+                        <TableCell className="text-end tabular-nums text-xs font-bold">
                           <span
                             className={`inline-flex px-1.5 py-0.5 rounded text-xs ${
                               jury.acceptance_rate >= 50

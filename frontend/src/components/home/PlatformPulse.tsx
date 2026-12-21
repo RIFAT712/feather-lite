@@ -221,7 +221,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
           </div>
 
           {/* Col 2 Skeleton */}
-          <div className="pt-3 lg:pt-0 lg:pl-6 space-y-2.5">
+          <div className="pt-3 lg:pt-0 lg:ps-6 space-y-2.5">
             <div className="flex items-center gap-1.5">
               <Skeleton className="h-3 w-3 rounded-full" />
               <Skeleton className="h-3 w-16 rounded" />
@@ -363,7 +363,7 @@ export default function PlatformPulse({ initialOverview }: PlatformPulseProps) {
         </div>
 
         {/* Column 2: This Month (এই মাসে), left out between seasons rather than a row of zeros */}
-        {!quietMonth && <div className="pt-3 lg:pt-0 lg:pl-6 space-y-2 sm:space-y-2.5">
+        {!quietMonth && <div className="pt-3 lg:pt-0 lg:ps-6 space-y-2 sm:space-y-2.5">
           <div className="flex items-center gap-1.5 text-primary font-bold text-xs tracking-tight select-none">
             <Calendar className="h-3.5 w-3.5" />
             <span>{t("feather-pulse-this-month")}</span>

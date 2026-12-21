@@ -426,7 +426,7 @@ export default function SettingsClient({
             type="button"
             onClick={() => isOrganizer && setEditRankByWords(false)}
             disabled={!isOrganizer}
-            className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 select-none ${
+            className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-start transition-all duration-150 select-none ${
               !isOrganizer ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
             } ${
               !editRankByWords
@@ -463,7 +463,7 @@ export default function SettingsClient({
             type="button"
             onClick={() => isOrganizer && setEditRankByWords(true)}
             disabled={!isOrganizer}
-            className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 select-none ${
+            className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-start transition-all duration-150 select-none ${
               !isOrganizer ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
             } ${
               editRankByWords
@@ -548,7 +548,7 @@ export default function SettingsClient({
                 </Badge>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground">
+                <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none text-muted-foreground">
                   <ExternalLink className="h-3.5 w-3.5" />
                 </div>
                 <Input
@@ -557,7 +557,7 @@ export default function SettingsClient({
                   onChange={(e) => setEditOnwikiPageUrl(e.target.value)}
                   disabled={!isOrganizer}
                   placeholder="Wikipedia:উইকিটেশব প্রতিযোগিতা ২০২৬ or https://..."
-                  className="pl-9 h-10 text-xs sm:text-sm bg-background border-border/70"
+                  className="ps-9 h-10 text-xs sm:text-sm bg-background border-border/70"
                 />
               </div>
               <p className="text-xs text-muted-foreground leading-normal">
@@ -695,7 +695,7 @@ export default function SettingsClient({
               {/* Inline Quick Duration Helpers */}
               {isOrganizer && (
                 <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/50 w-full sm:w-auto justify-end">
-                  <span className="text-xs font-medium text-muted-foreground mr-1">
+                  <span className="text-xs font-medium text-muted-foreground me-1">
                     Preset:
                   </span>
                   <Button
@@ -1114,7 +1114,7 @@ export default function SettingsClient({
                   type="button"
                   disabled={!isOrganizer}
                   onClick={() => isOrganizer && setEditDistributeJuryQueue(false)}
-                  className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`p-3 rounded-lg border text-start transition-all cursor-pointer ${
                     !editDistributeJuryQueue
                       ? "border-primary bg-primary/5 ring-1 ring-primary"
                       : "border-border hover:bg-muted/30"
@@ -1137,7 +1137,7 @@ export default function SettingsClient({
                   type="button"
                   disabled={!isOrganizer}
                   onClick={() => isOrganizer && setEditDistributeJuryQueue(true)}
-                  className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`p-3 rounded-lg border text-start transition-all cursor-pointer ${
                     editDistributeJuryQueue
                       ? "border-primary bg-primary/5 ring-1 ring-primary"
                       : "border-border hover:bg-muted/30"
@@ -1317,7 +1317,7 @@ export default function SettingsClient({
                 You are about to delete:
               </div>
               <div className="font-semibold text-foreground flex items-center justify-between">
-                <span>{contest.name}</span>
+                <span><bdi>{contest.name}</bdi></span>
                 <span className="tabular-nums text-xs text-muted-foreground">({contest.code})</span>
               </div>
               <div className="flex items-center gap-2 pt-1 border-t border-destructive/15 text-xs text-muted-foreground">

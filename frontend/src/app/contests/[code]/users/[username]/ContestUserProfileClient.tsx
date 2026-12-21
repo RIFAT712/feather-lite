@@ -267,7 +267,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
       <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
         <Link href={`/contests/${code}`} className="inline-flex min-w-0 items-center gap-1.5 hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          <span className="break-words">{profile.contest_name}</span>
+          <span className="break-words"><bdi>{profile.contest_name}</bdi></span>
         </Link>
       </nav>
 
@@ -281,7 +281,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
             >
               {profile.username.charAt(0).toUpperCase()}
             </span>
-            <h1 className="mt-4 text-xl font-semibold tracking-tight break-all">{profile.username}</h1>
+            <h1 className="mt-4 text-xl font-semibold tracking-tight break-all"><bdi>{profile.username}</bdi></h1>
             <div className="mt-2">
               <UserBadge
                 username={profile.username}
@@ -404,7 +404,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                           rel="noopener noreferrer"
                           className="font-medium break-words hover:underline"
                         >
-                          {s.title}
+                          <bdi>{s.title}</bdi>
                         </a>
                       </td>
                       <td className={td}>
@@ -499,7 +499,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                             rel="noopener noreferrer"
                             className="font-medium break-words hover:underline"
                           >
-                            {r.article_title}
+                            <bdi>{r.article_title}</bdi>
                           </a>
                           {r.comment && (
                             <p className="mt-1 text-xs break-words whitespace-pre-line text-muted-foreground">{r.comment}</p>
@@ -507,7 +507,7 @@ export default function ContestUserProfileClient({ code, username, initialProfil
                         </td>
                         <td className={`${td} break-words`}>
                           <Link href={`/contests/${code}/users/${encodeURIComponent(r.submitter)}`} className="hover:underline">
-                            {r.submitter}
+                            <bdi>{r.submitter}</bdi>
                           </Link>
                         </td>
                         <td className={td}>

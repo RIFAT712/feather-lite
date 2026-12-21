@@ -747,7 +747,7 @@ export default function SubmitArticlesClient({
             >
               {contest.sub_contests.map((sub) => (
                 <option key={sub.code} value={sub.code}>
-                  {sub.name} ({sub.wiki_dbname})
+                  <bdi>{sub.name}</bdi> ({sub.wiki_dbname})
                 </option>
               ))}
             </select>
@@ -823,7 +823,7 @@ export default function SubmitArticlesClient({
           <Layers className="h-3.5 w-3.5" />
           {t("feather-submit-auto-tab")}
           {availableArticles.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-background/20 font-bold">
+            <span className="ms-1 px-1.5 py-0.2 rounded-full text-[10px] bg-background/20 font-bold">
               {availableArticles.length}
             </span>
           )}
@@ -888,13 +888,13 @@ export default function SubmitArticlesClient({
             {/* In-page Search Filter */}
             {fetchedArticles.length > 0 && (
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                 <Input
                   type="text"
                   placeholder={t("feather-submit-search-articles")}
                   value={articleSearch}
                   onChange={(e) => setArticleSearch(e.target.value)}
-                  className="pl-8 text-xs h-8 bg-background border-border"
+                  className="ps-8 text-xs h-8 bg-background border-border"
                 />
               </div>
             )}
@@ -998,7 +998,7 @@ export default function SubmitArticlesClient({
                               className="h-5 w-5 rounded border-border accent-primary cursor-pointer shrink-0"
                             />
                             <span className="min-w-0 break-words text-foreground text-xs sm:text-sm">
-                              {article.title}
+                              <bdi>{article.title}</bdi>
                             </span>
                           </div>
 
@@ -1058,7 +1058,7 @@ export default function SubmitArticlesClient({
                       >
                         <div className="flex items-center gap-2 truncate">
                           <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
-                          <span className="min-w-0 break-words">{article.title}</span>
+                          <span className="min-w-0 break-words"><bdi>{article.title}</bdi></span>
                         </div>
 
                         <Badge variant="outline" className="text-[10px] shrink-0 font-normal">
@@ -1168,7 +1168,7 @@ export default function SubmitArticlesClient({
                   return (
                     <TableRow key={idx} className="text-xs">
                       <TableCell className="font-medium text-foreground">
-                        {res.title}
+                        <bdi>{res.title}</bdi>
                       </TableCell>
                       <TableCell className="text-center">
                         <Badge

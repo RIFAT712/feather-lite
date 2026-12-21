@@ -168,7 +168,7 @@ export function RunningCard({ c, username, now, extra }: { c: Contest; username?
           </span>
           <span className="min-w-0 truncate text-xs text-muted-foreground">
             <span className="font-semibold text-foreground">{wikiName}</span>
-            {!c.is_umbrella && c.wiki_lang && <span className="ml-1 uppercase text-[11px]">{c.wiki_lang}</span>}
+            {!c.is_umbrella && c.wiki_lang && <span className="ms-1 uppercase text-[11px]">{c.wiki_lang}</span>}
             <span className="mx-1.5 text-border" aria-hidden="true">·</span>
             {range}
           </span>
@@ -183,7 +183,7 @@ export function RunningCard({ c, username, now, extra }: { c: Contest; username?
         <h3 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-foreground" title={c.name}>
           {/* The title link covers the card; the action buttons sit above it. */}
           <Link href={`/contests/${c.code}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
-            {c.name}
+            <bdi>{c.name}</bdi>
           </Link>
         </h3>
         <RuleChips c={c} />
@@ -252,7 +252,7 @@ export function UpcomingCard({ c }: { c: Contest }) {
     >
       <WikiTag c={c} />
       <span className="text-sm font-semibold leading-snug text-foreground line-clamp-2 break-words group-hover:underline underline-offset-2">
-        {c.name}
+        <bdi>{c.name}</bdi>
       </span>
       <span className="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className={time.phase === "pending" ? "font-medium text-warning" : "font-medium text-foreground"}>{when}</span>
@@ -270,7 +270,7 @@ export function EndedRow({ c }: { c: Contest }) {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
       <div className="min-w-0 flex-1 basis-60">
         <Link href={`/contests/${c.code}`} className="block text-sm font-medium text-foreground hover:underline underline-offset-2 truncate">
-          {c.name}
+          <bdi>{c.name}</bdi>
         </Link>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
           <WikiTag c={c} />

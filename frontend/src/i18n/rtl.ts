@@ -27,6 +27,9 @@ export const RTL_LOCALES = new Set([
   "yi",  // Yiddish (ייִדיש)
 ]);
 
+/** ISO 15924 codes of right-to-left scripts (lower-case). */
+const RTL_SCRIPTS = new Set(["arab", "aran", "hebr", "syrc", "thaa", "nkoo", "adlm", "rohg", "mand", "samr"]);
+
 /**
  * Returns true if the provided locale code is written Right-to-Left.
  */
@@ -43,7 +46,10 @@ export function isRtlLocale(locale: string): boolean {
   } catch {
     // Fallback if Intl.Locale or direction property is not supported
   }
-  const base = locale.toLowerCase().split("-")[0];
+  const [base, ...subtags] = locale.toLowerCase().split(/[-_]/);
+  // A script subtag decides over the language ("pa-Arab" is RTL, "ks-Deva" is not).
+  const script = subtags.find((s) => s.length === 4);
+  if (script) return RTL_SCRIPTS.has(script);
   return RTL_LOCALES.has(base);
 }
 

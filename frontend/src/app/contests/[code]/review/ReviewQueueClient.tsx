@@ -99,16 +99,6 @@ import {
 } from "@/lib/api";
 import { buildWikiPreviewSrcdoc } from "./wikiPreviewHelper";
 
-function formatDateDayFirst(val?: string | null) {
-  if (!val) return "—";
-  try {
-    const d = new Date(val);
-    if (isNaN(d.getTime())) return val;
-    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return val;
-  }
-}
 
 const LIST_STEP = 200;
 const screenful = (rowHeight = 44) => {
@@ -262,7 +252,7 @@ export default function ReviewQueueClient({
 }: ReviewQueueClientProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-  const { t, n } = useI18n();
+  const { t, n, formatDate } = useI18n();
 
   const [contest, setContest] = useState<Contest | null>(initialContest || null);
 
@@ -2200,19 +2190,19 @@ export default function ReviewQueueClient({
 
               {/* Search box with start icon and clear button */}
               <div className="relative w-full my-2">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full h-9 pl-9 pr-8 text-sm rounded-md bg-background inset-shadow-well border border-input text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring transition-all"
+                  className="w-full h-9 ps-9 pe-8 text-sm rounded-md bg-background inset-shadow-well border border-input text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring transition-all"
                   aria-label={searchPlaceholder}
                 />
                 {searchQuery && (
                   <button
                     type="button"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded-sm transition-colors"
+                    className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded-sm transition-colors"
                     aria-label={t("feather-review-bulk-clear")}
                     onClick={() => setSearchQuery("")}
                   >
@@ -2400,7 +2390,7 @@ export default function ReviewQueueClient({
                       )}
                       <div className="rq-item-content">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="rq-item-title">{article.title}</span>
+                          <span className="rq-item-title"><bdi>{article.title}</bdi></span>
                           {article.re_review_requested && (
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning bg-warning/10 border border-warning/30 px-1.5 py-0.5 rounded-md shrink-0">
                               <RefreshCw className="h-2.5 w-2.5" />
@@ -2561,7 +2551,7 @@ export default function ReviewQueueClient({
                           title={`${currentArticle.title} · ${t("feather-review-shortcut-wiki")}`}
                         >
                           {/* One link to the wiki: the title, marked with the external-link icon. */}
-                          <span className="rq-article-title-text">{currentArticle.title}</span>
+                          <span className="rq-article-title-text"><bdi>{currentArticle.title}</bdi></span>
                           <CdxIcon icon={cdxIconLinkExternal} size={14} />
                         </a>
                       </div>
@@ -2582,7 +2572,7 @@ export default function ReviewQueueClient({
                         )}
                         {currentArticle.wiki_creation_date && (
                           <span className="rq-tag rq-tag-date">
-                            {formatDateDayFirst(currentArticle.wiki_creation_date)}
+                            {currentArticle.wiki_creation_date ? formatDate(currentArticle.wiki_creation_date, { day: "2-digit", month: "short", year: "numeric" }) : "—"}
                           </span>
                         )}
                         {currentArticle.locked_by && currentArticle.locked_by !== myUsername && (
@@ -2812,7 +2802,7 @@ export default function ReviewQueueClient({
                     {isLoadingPreview ? (
                       <div className="h-full w-full p-6 sm:p-8 overflow-hidden bg-background/50 relative select-none">
                         {/* Floating Status Pill */}
-                        <div className="absolute top-6 right-6 z-10 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-card/90 border border-border shadow-md backdrop-blur-md text-xs font-medium text-foreground">
+                        <div className="absolute top-6 end-6 z-10 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-card/90 border border-border shadow-md backdrop-blur-md text-xs font-medium text-foreground">
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
                           <span>{t("feather-review-rendering")}</span>
                         </div>
@@ -2900,11 +2890,11 @@ export default function ReviewQueueClient({
                     )}
                     <div className="rq-decision-form">
                       <div className="rq-input-wrapper relative flex-1 min-w-0">
-                        <MessageSquare className="h-4 w-4 text-muted-foreground/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <MessageSquare className="h-4 w-4 text-muted-foreground/60 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           ref={commentBoxRef as any}
                           type="text"
-                          className="rq-input pl-9"
+                          className="rq-input ps-9"
                           value={comment}
                           onChange={(e) => updateComment(e.target.value)}
                           disabled={isSubmitting || isLockedByOther || isSelfArticle}
@@ -3096,7 +3086,7 @@ export default function ReviewQueueClient({
             <strong className={`rq-undo-decision rq-undo-${lastDecision.decision}`}>
               {getDecisionLabel(lastDecision.decision)}
             </strong>
-            <span className="rq-undo-title">{lastDecision.title}</span>
+            <span className="rq-undo-title"><bdi>{lastDecision.title}</bdi></span>
           </span>
           <button
             type="button"

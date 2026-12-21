@@ -33,7 +33,7 @@ import {
 } from "@/lib/time";
 
 export default function NewContestClient({ initialMe }: { initialMe: UserSession | null }) {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -522,7 +522,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
         <button
           type="button"
           onClick={() => setRankByWords(false)}
-          className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer select-none ${
+          className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-start transition-all duration-150 cursor-pointer select-none ${
             !rankByWords
               ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
               : "border-border/70 bg-card hover:border-border hover:bg-muted/30"
@@ -556,7 +556,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
         <button
           type="button"
           onClick={() => setRankByWords(true)}
-          className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer select-none ${
+          className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-start transition-all duration-150 cursor-pointer select-none ${
             rankByWords
               ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
               : "border-border/70 bg-card hover:border-border hover:bg-muted/30"
@@ -641,14 +641,14 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
             </span>
             {draftLastSaved && (
               <span className="text-[11px] text-muted-foreground/80 tabular-nums hidden sm:inline">
-                • {new Date(draftLastSaved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                • {formatDate(draftLastSaved, { hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
           </div>
           <button
             type="button"
             onClick={handleDiscardDraft}
-            className="text-xs text-destructive hover:underline cursor-pointer flex items-center gap-1 font-medium shrink-0 ml-auto"
+            className="text-xs text-destructive hover:underline cursor-pointer flex items-center gap-1 font-medium shrink-0 ms-auto"
           >
             <Trash2 className="h-3 w-3" />
             <span>{t("feather-draft-discard")}</span>
@@ -699,7 +699,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                 </Badge>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground">
+                <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none text-muted-foreground">
                   <ExternalLink className="h-3.5 w-3.5" />
                 </div>
                 <Input
@@ -707,7 +707,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                   value={onwikiPageUrl}
                   onChange={(e) => setOnwikiPageUrl(e.target.value)}
                   placeholder="Wikipedia:উইকিটেশব প্রতিযোগিতা ২০২৬ or https://..."
-                  className="pl-9 h-10 text-xs sm:text-sm bg-background border-border/70"
+                  className="ps-9 h-10 text-xs sm:text-sm bg-background border-border/70"
                 />
               </div>
               <p className="text-[11px] text-muted-foreground leading-normal">
@@ -781,7 +781,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
 
                 {/* Inline Quick Duration Helpers */}
                 <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/50 w-full sm:w-auto justify-end">
-                  <span className="text-xs font-medium text-muted-foreground mr-1">
+                  <span className="text-xs font-medium text-muted-foreground me-1">
                     Preset:
                   </span>
                   <Button
@@ -1097,7 +1097,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
               </label>
 
               <label className="flex items-start justify-between gap-3 p-3 rounded-lg border border-border/70 hover:bg-muted/30 transition-colors cursor-pointer select-none">
-                <div className="space-y-0.5 flex-1 pr-2">
+                <div className="space-y-0.5 flex-1 pe-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">
                       {t("feather-create-rule-window")}
@@ -1218,7 +1218,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                 <button
                   type="button"
                   onClick={() => setDistributeJuryQueue(false)}
-                  className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`p-3 rounded-lg border text-start transition-all cursor-pointer ${
                     !distributeJuryQueue
                       ? "border-primary bg-primary/5 ring-1 ring-primary"
                       : "border-border hover:bg-muted/30"
@@ -1240,7 +1240,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
                 <button
                   type="button"
                   onClick={() => setDistributeJuryQueue(true)}
-                  className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`p-3 rounded-lg border text-start transition-all cursor-pointer ${
                     distributeJuryQueue
                       ? "border-primary bg-primary/5 ring-1 ring-primary"
                       : "border-border hover:bg-muted/30"
@@ -1313,7 +1313,7 @@ export default function NewContestClient({ initialMe }: { initialMe: UserSession
         {/* Form Action Controls (Mobile Compatible) */}
         <div className="sticky bottom-3 z-40 p-3 sm:p-4 rounded-xl bg-card/90 backdrop-blur-md ring-1 ring-border/70 shadow-md">
           {error && (
-            <p className="text-xs text-destructive font-medium mb-3 text-right animate-in fade-in-0">
+            <p className="text-xs text-destructive font-medium mb-3 text-end animate-in fade-in-0">
               {error}
             </p>
           )}

@@ -238,7 +238,7 @@ export default function NotificationBell() {
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground shadow-xs animate-in zoom-in-75">
+          <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground shadow-xs animate-in zoom-in-75">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -248,7 +248,7 @@ export default function NotificationBell() {
       {isOpen && (
         // On phones the bell sits mid-navbar, so a panel anchored to it ran off
         // the left edge: span the screen below the navbar instead.
-        <div className="fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] sm:max-h-[32rem] bg-popover text-popover-foreground border border-border/80 shadow-2xl rounded-xl z-50 flex flex-col overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
+        <div className="fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] sm:max-h-[32rem] bg-popover text-popover-foreground border border-border/80 shadow-2xl rounded-xl z-50 flex flex-col overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
           {/* Header */}
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border/60 bg-muted/30">
             <div className="flex items-center gap-2">
@@ -330,7 +330,7 @@ export default function NotificationBell() {
                   key={item.id}
                   type="button"
                   onClick={() => handleNotificationClick(item)}
-                  className={`w-full text-left p-3 flex items-start gap-3 transition-colors cursor-pointer group ${
+                  className={`w-full text-start p-3 flex items-start gap-3 transition-colors cursor-pointer group ${
                     !item.is_read
                       ? "bg-primary/5 hover:bg-primary/10 dark:bg-primary/[0.08] dark:hover:bg-primary/15"
                       : "hover:bg-muted/50"

@@ -140,7 +140,7 @@ export default function TalkQueueMonitor({
                     : t("feather-talk-queue-retry-btn")}
                 </span>
                 {counts.failed > 0 && (
-                  <Badge variant="destructive" className="ml-1 text-[10px] px-1.5 py-0">
+                  <Badge variant="destructive" className="ms-1 text-[10px] px-1.5 py-0">
                     {n(counts.failed)}
                   </Badge>
                 )}
@@ -242,7 +242,7 @@ export default function TalkQueueMonitor({
         )}
 
         {!isLoading && jobs.length > 0 && (
-          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-72 overflow-y-auto pe-1">
             {jobs.map((job) => {
               const talkTitle = job.title.startsWith("Talk:") ? job.title : `Talk:${job.title}`;
               const talkUrl = `${wikiUrl.replace(/\/$/, "")}/wiki/${encodeURIComponent(talkTitle)}`;

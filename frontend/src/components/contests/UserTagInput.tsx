@@ -188,7 +188,7 @@ export function UserTagInput({
                     e.stopPropagation();
                     removeTag(user);
                   }}
-                  className="text-muted-foreground hover:text-foreground cursor-pointer -mr-0.5 p-0.5 rounded-xs transition-colors"
+                  className="text-muted-foreground hover:text-foreground cursor-pointer -me-0.5 p-0.5 rounded-xs transition-colors"
                   title={t("feather-usertag-remove", user)}
                 >
                   <X className="h-3 w-3" />
@@ -255,7 +255,7 @@ export function UserTagInput({
           <label
             onClick={() => inputRef.current?.focus()}
             className={cn(
-              "pointer-events-none absolute left-2.5 top-0 -translate-y-1/2 px-1.5 py-0 text-xs font-medium leading-none select-none rounded-xs z-10 transition-colors flex items-center gap-0.5",
+              "pointer-events-none absolute start-2.5 top-0 -translate-y-1/2 px-1.5 py-0 text-xs font-medium leading-none select-none rounded-xs z-10 transition-colors flex items-center gap-0.5",
               labelBg,
               error
                 ? "text-destructive font-semibold"
@@ -265,7 +265,7 @@ export function UserTagInput({
             )}
           >
             <span>{label}</span>
-            {required && <span className="text-destructive font-bold ml-0.5">*</span>}
+            {required && <span className="text-destructive font-bold ms-0.5">*</span>}
           </label>
         )}
 
@@ -273,7 +273,7 @@ export function UserTagInput({
         {isOpen && suggestions.length > 0 && !disabled && (
           <div
             ref={dropdownRef}
-            className="absolute left-0 right-0 top-full mt-1 z-50 bg-card text-card-foreground border border-border rounded-xl shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
+            className="absolute start-0 end-0 top-full mt-1 z-50 bg-card text-card-foreground border border-border rounded-xl shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
           >
             <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground border-b border-border/60 flex items-center justify-between">
               <span>{t("feather-usertag-suggestions")}</span>
@@ -318,7 +318,7 @@ export function UserTagInput({
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p className="mt-1 text-[11px] text-muted-foreground pl-0.5">{hint}</p>
+        <p className="mt-1 text-[11px] text-muted-foreground ps-0.5">{hint}</p>
       ) : null}
     </div>
   );

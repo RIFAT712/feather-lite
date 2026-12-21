@@ -373,7 +373,7 @@ export default function CommunityChatPanel({
                         href={`/users/${encodeURIComponent(msg.username)}`}
                         className="font-semibold text-foreground hover:underline"
                       >
-                        {msg.username}
+                        <bdi>{msg.username}</bdi>
                       </Link>
                       <UserBadge username={msg.username} role={msg.user_role as any} contestRoles={contestRoles} />
 
@@ -383,7 +383,7 @@ export default function CommunityChatPanel({
                         </Badge>
                       )}
 
-                      <span className="text-xs text-muted-foreground ml-auto">
+                      <span className="text-xs text-muted-foreground ms-auto">
                         {formatDate(msg.created_at)}
                       </span>
 
@@ -499,7 +499,7 @@ export default function CommunityChatPanel({
                   <Info className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{t("feather-chat-rules-hint")}</span>
                 </span>
-                <span className="shrink-0 ml-2 tabular-nums">{n(messageText.length)}/{n(1000)}</span>
+                <span className="shrink-0 ms-2 tabular-nums">{n(messageText.length)}/{n(1000)}</span>
               </div>
             </form>
           )}
@@ -617,7 +617,7 @@ export default function CommunityChatPanel({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 py-2 pr-1">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 py-2 pe-1">
             {!modLogs || modLogs.length === 0 ? (
               <div className="text-center py-8 text-xs text-muted-foreground">
                 {t("feather-chat-mod-history-empty")}
@@ -630,7 +630,7 @@ export default function CommunityChatPanel({
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-foreground">{log.username}</span>
+                      <span className="font-bold text-foreground"><bdi>{log.username}</bdi></span>
                       <Badge
                         variant={
                           log.action === "ban"

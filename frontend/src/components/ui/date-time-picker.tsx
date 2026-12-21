@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
+import { useI18n } from "@/i18n/I18nContext";
 
 export interface DateTimePickerProps {
   value: string; // ISO format: YYYY-MM-DDTHH:mm
@@ -35,6 +36,7 @@ export default function DateTimePicker({
   isEnd = false,
   className,
 }: DateTimePickerProps) {
+  const { formatDate } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -250,7 +252,7 @@ export default function DateTimePicker({
   const dateFormatted = useMemo(() => {
     try {
       const d = new Date(parsed.year, parsed.month, parsed.day);
-      return d.toLocaleDateString("en-US", {
+      return formatDate(d, {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -258,7 +260,7 @@ export default function DateTimePicker({
     } catch {
       return value;
     }
-  }, [parsed.year, parsed.month, parsed.day, value]);
+  }, [parsed.year, parsed.month, parsed.day, value, formatDate]);
 
   const pad = (n: number) => n.toString().padStart(2, "0");
   const timeFormatted = `${pad(parsed.hour12)}:${pad(parsed.minute)} ${parsed.period}`;
@@ -302,7 +304,7 @@ export default function DateTimePicker({
                   e.stopPropagation();
                   onChange("");
                 }}
-                className="hover:text-destructive p-0.5 rounded cursor-pointer text-muted-foreground hover:bg-muted ml-0.5 transition-colors"
+                className="hover:text-destructive p-0.5 rounded cursor-pointer text-muted-foreground hover:bg-muted ms-0.5 transition-colors"
                 title="Clear date"
               >
                 <X className="h-3 w-3" />
@@ -318,7 +320,7 @@ export default function DateTimePicker({
 
       {/* Popover Card */}
       {isOpen && (
-        <div className="absolute top-full left-0 z-50 mt-1.5 w-76 sm:w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl p-3 animate-in fade-in-0 zoom-in-95 duration-100 select-none">
+        <div className="absolute top-full start-0 z-50 mt-1.5 w-76 sm:w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl p-3 animate-in fade-in-0 zoom-in-95 duration-100 select-none">
           {/* Calendar Header: Month/Year Dropdown Buttons + Navigation */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-border/60 gap-1">
             <div className="flex items-center gap-1 min-w-0">

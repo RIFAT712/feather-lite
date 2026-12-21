@@ -153,7 +153,7 @@ export default function ShareContestDialog({
                 {/* Title & Description in Canvas */}
                 <div className="relative z-10 my-3 space-y-1">
                   <h3 className="text-base sm:text-xl font-extrabold text-foreground tracking-tight line-clamp-2 leading-snug">
-                    {contest.name}
+                    <bdi>{contest.name}</bdi>
                   </h3>
                   {contest.description && (
                     <p className="text-xs text-muted-foreground line-clamp-1 leading-normal">
@@ -180,7 +180,7 @@ export default function ShareContestDialog({
                   feather.toolforge.org
                 </div>
                 <div className="font-bold text-foreground text-xs sm:text-sm line-clamp-1">
-                  {contest.name} | Feather
+                  <bdi>{contest.name}</bdi> | Feather
                 </div>
                 <div className="text-[11px] text-muted-foreground line-clamp-1">
                   {contest.description || "Wikimedia Article Contest Dashboard"}

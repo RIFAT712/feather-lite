@@ -27,7 +27,7 @@ export default function CustomCreationTimelinePanel({
   referenceStartDate,
   disabled = false,
 }: CustomCreationTimelinePanelProps) {
-  const { t } = useI18n();
+  const { t, convertDigits } = useI18n();
   const parsedYear = new Date(referenceStartDate).getFullYear();
   const safeYear = Number.isNaN(parsedYear) ? new Date().getFullYear() : parsedYear;
 
@@ -73,7 +73,7 @@ export default function CustomCreationTimelinePanel({
 
         {!disabled && (
           <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-border/30">
-            <span className="text-xs text-muted-foreground font-medium mr-1">
+            <span className="text-xs text-muted-foreground font-medium me-1">
               Quick:
             </span>
             <Button
@@ -98,7 +98,7 @@ export default function CustomCreationTimelinePanel({
               }}
               className="h-6 text-[11px] px-2.5 font-medium bg-background hover:bg-muted border-border shadow-2xs cursor-pointer"
             >
-              {t("feather-create-custom-timeline-quick-year", String(safeYear))}
+              {t("feather-create-custom-timeline-quick-year", convertDigits(safeYear))}
             </Button>
             {(customStart || customEnd) && (
               <Button
@@ -109,9 +109,9 @@ export default function CustomCreationTimelinePanel({
                   onChangeStart("");
                   onChangeEnd("");
                 }}
-                className="h-6 text-[11px] px-2 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer ml-auto sm:ml-0"
+                className="h-6 text-[11px] px-2 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer ms-auto sm:ms-0"
               >
-                <X className="h-3 w-3 mr-1" />
+                <X className="h-3 w-3 me-1" />
                 {t("feather-create-custom-timeline-quick-clear")}
               </Button>
             )}

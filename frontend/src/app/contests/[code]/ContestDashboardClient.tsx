@@ -213,9 +213,9 @@ function ParticipantArticlesDrawer({
               <TableHead className="text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
               <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-jury")}</TableHead>
               <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-comment")}</TableHead>
-              {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
-              {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
-              <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-date")}</TableHead>
+              {showWords && <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
+              {showBytes && <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
+              <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-date")}</TableHead>
               <TableHead className="text-center text-xs"></TableHead>
             </TableRow>
           </TableHeader>
@@ -242,7 +242,7 @@ function ParticipantArticlesDrawer({
                       rel="noopener noreferrer"
                       className="hover:underline text-foreground break-words"
                     >
-                      {art.title}
+                      <bdi>{art.title}</bdi>
                     </a>
                     {art.validation_error && (
                       <div className="text-xs text-destructive break-words mt-0.5">{art.validation_error}</div>
@@ -258,16 +258,16 @@ function ParticipantArticlesDrawer({
                     <ReviewComment reviews={art.reviews} />
                   </TableCell>
                   {showWords && (
-                    <TableCell className="text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-end tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                       {n(art.word_count)}
                     </TableCell>
                   )}
                   {showBytes && (
-                    <TableCell className="text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-end tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                       {n(art.byte_count)}
                     </TableCell>
                   )}
-                  <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
+                  <TableCell className="text-end text-xs text-muted-foreground whitespace-nowrap">
                     {art.submitted_at ? formatDate(art.submitted_at) : "—"}
                   </TableCell>
                   <TableCell className="text-center p-2 whitespace-nowrap">
@@ -989,8 +989,9 @@ export default function ContestDashboardClient({
           : "—";
         cells.push(`style="text-align:left" | ${formattedArticles}`);
       }
-      if (showWords) cells.push(s.total_words.toLocaleString());
-      if (showBytes) cells.push(s.total_bytes.toLocaleString());
+      // Wikitext to paste on a wiki: ASCII digits on purpose, the same in every UI language.
+      if (showWords) cells.push(s.total_words.toLocaleString("en-US"));
+      if (showBytes) cells.push(s.total_bytes.toLocaleString("en-US"));
       cells.push(String(s.submitted_count));
       lines.push(`| ${cells.join(" || ")}`);
     });
@@ -1245,10 +1246,10 @@ export default function ContestDashboardClient({
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="w-16 text-center text-xs">#</TableHead>
                       <TableHead className="text-xs">User</TableHead>
-                      <TableHead className="text-right text-xs">Accepted</TableHead>
-                      <TableHead className="text-right text-xs">Total Words</TableHead>
-                      <TableHead className="text-right text-xs">Total Bytes</TableHead>
-                      <TableHead className="text-right text-xs">Total Submissions</TableHead>
+                      <TableHead className="text-end text-xs">Accepted</TableHead>
+                      <TableHead className="text-end text-xs">Total Words</TableHead>
+                      <TableHead className="text-end text-xs">Total Bytes</TableHead>
+                      <TableHead className="text-end text-xs">Total Submissions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1263,17 +1264,17 @@ export default function ContestDashboardClient({
                             <Skeleton className="h-4 w-28 rounded" />
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Skeleton className="h-4 w-10 ml-auto rounded" />
+                        <TableCell className="text-end">
+                          <Skeleton className="h-4 w-10 ms-auto rounded" />
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Skeleton className="h-4 w-14 ml-auto rounded" />
+                        <TableCell className="text-end">
+                          <Skeleton className="h-4 w-14 ms-auto rounded" />
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Skeleton className="h-4 w-14 ml-auto rounded" />
+                        <TableCell className="text-end">
+                          <Skeleton className="h-4 w-14 ms-auto rounded" />
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Skeleton className="h-4 w-10 ml-auto rounded" />
+                        <TableCell className="text-end">
+                          <Skeleton className="h-4 w-10 ms-auto rounded" />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1351,7 +1352,7 @@ export default function ContestDashboardClient({
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1.5 my-2 overscroll-contain">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pe-1.5 my-2 overscroll-contain">
                 {(!contest.sub_contests || contest.sub_contests.length === 0) ? (
                   <div className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-lg bg-muted/20">
                     {t("feather-campaign-no-communities-found")}
@@ -1455,18 +1456,18 @@ export default function ContestDashboardClient({
               <CardHeader className="border-b border-border bg-muted/20 py-3 px-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="relative w-full sm:w-80">
-                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                    <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                     <Input
                       placeholder={t("feather-campaign-search-placeholder")}
                       value={communitySearch}
                       onChange={(e) => setCommunitySearch(e.target.value)}
-                      className="pl-8 pr-7 text-xs h-8 bg-background"
+                      className="ps-8 pe-7 text-xs h-8 bg-background"
                     />
                     {communitySearch && (
                       <button
                         type="button"
                         onClick={() => setCommunitySearch("")}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
+                        className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1618,16 +1619,16 @@ export default function ContestDashboardClient({
                               </p>
 
                               <div className="relative">
-                                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                                 <Input
                                   placeholder={t("feather-campaign-link-search-placeholder")}
                                   value={existingSearchQuery}
                                   onChange={(e) => setExistingSearchQuery(e.target.value)}
-                                  className="pl-8 text-xs h-8"
+                                  className="ps-8 text-xs h-8"
                                 />
                               </div>
 
-                              <div className="max-h-64 overflow-y-auto space-y-2 pr-1 divide-y divide-border/40">
+                              <div className="max-h-64 overflow-y-auto space-y-2 pe-1 divide-y divide-border/40">
                                 {isLoadingAvailable ? (
                                   <div className="py-6 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
                                     <Clock className="h-4 w-4 animate-spin text-primary" />
@@ -1650,7 +1651,7 @@ export default function ContestDashboardClient({
                                         <div className="space-y-1 min-w-0">
                                           <div className="flex items-center gap-1.5 flex-wrap">
                                             <h5 className="font-semibold text-xs text-foreground truncate">
-                                              {cCandidate.name}
+                                              <bdi>{cCandidate.name}</bdi>
                                             </h5>
                                             <Badge variant="outline" className="text-xs tabular-nums px-1 py-0">
                                               {cCandidate.code}
@@ -1927,12 +1928,12 @@ export default function ContestDashboardClient({
                   )}
 
                   <div className="relative w-full sm:w-64">
-                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                    <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       placeholder={t("feather-contest-search-participants")}
                       value={standingsSearch}
                       onChange={(e) => setStandingsSearch(e.target.value)}
-                      className="pl-8 text-xs h-8 bg-background"
+                      className="ps-8 text-xs h-8 bg-background"
                     />
                   </div>
                 </div>
@@ -1962,10 +1963,10 @@ export default function ContestDashboardClient({
                           {contest.is_umbrella && (
                             <TableHead className="text-xs">{t("feather-campaign-wikis-contributed")}</TableHead>
                           )}
-                          <TableHead className="text-right text-xs">{t("feather-standings-col-accepted")}</TableHead>
-                          {showWords && <TableHead className="text-right text-xs">{t("feather-standings-col-words")}</TableHead>}
-                          {showBytes && <TableHead className="text-right text-xs">{t("feather-standings-col-bytes")}</TableHead>}
-                          <TableHead className="text-right text-xs">{t("feather-standings-col-submitted")}</TableHead>
+                          <TableHead className="text-end text-xs">{t("feather-standings-col-accepted")}</TableHead>
+                          {showWords && <TableHead className="text-end text-xs">{t("feather-standings-col-words")}</TableHead>}
+                          {showBytes && <TableHead className="text-end text-xs">{t("feather-standings-col-bytes")}</TableHead>}
+                          <TableHead className="text-end text-xs">{t("feather-standings-col-submitted")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -1985,21 +1986,21 @@ export default function ContestDashboardClient({
                                 <Skeleton className="h-4 w-20 rounded" />
                               </TableCell>
                             )}
-                            <TableCell className="text-right">
-                              <Skeleton className="h-4 w-10 ml-auto rounded" />
+                            <TableCell className="text-end">
+                              <Skeleton className="h-4 w-10 ms-auto rounded" />
                             </TableCell>
                             {showWords && (
-                              <TableCell className="text-right">
-                                <Skeleton className="h-4 w-14 ml-auto rounded" />
+                              <TableCell className="text-end">
+                                <Skeleton className="h-4 w-14 ms-auto rounded" />
                               </TableCell>
                             )}
                             {showBytes && (
-                              <TableCell className="text-right">
-                                <Skeleton className="h-4 w-14 ml-auto rounded" />
+                              <TableCell className="text-end">
+                                <Skeleton className="h-4 w-14 ms-auto rounded" />
                               </TableCell>
                             )}
-                            <TableCell className="text-right">
-                              <Skeleton className="h-4 w-10 ml-auto rounded" />
+                            <TableCell className="text-end">
+                              <Skeleton className="h-4 w-10 ms-auto rounded" />
                             </TableCell>
                           </TableRow>
                         ))}
@@ -2042,10 +2043,10 @@ export default function ContestDashboardClient({
                           <TableHead className="w-14 text-xs">{t("feather-standings-col-rank")}</TableHead>
                           <TableHead className="text-xs">{t("feather-standings-col-user")}</TableHead>
                           {contest.is_umbrella && <TableHead className="text-xs">{t("feather-campaign-wikis-contributed")}</TableHead>}
-                          <TableHead className="text-right text-xs">{t("feather-standings-col-accepted")}</TableHead>
-                          {showWords && <TableHead className="text-right text-xs">{t("feather-standings-col-words")}</TableHead>}
-                          {showBytes && <TableHead className="text-right text-xs">{t("feather-standings-col-bytes")}</TableHead>}
-                          <TableHead className="text-right text-xs">{t("feather-standings-col-submitted")}</TableHead>
+                          <TableHead className="text-end text-xs">{t("feather-standings-col-accepted")}</TableHead>
+                          {showWords && <TableHead className="text-end text-xs">{t("feather-standings-col-words")}</TableHead>}
+                          {showBytes && <TableHead className="text-end text-xs">{t("feather-standings-col-bytes")}</TableHead>}
+                          <TableHead className="text-end text-xs">{t("feather-standings-col-submitted")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2068,7 +2069,7 @@ export default function ContestDashboardClient({
                                   href={`/contests/${code}/users/${encodeURIComponent(s.username)}`}
                                   className="font-medium text-foreground hover:underline"
                                 >
-                                  {s.username}
+                                  <bdi>{s.username}</bdi>
                                 </Link>
                                 <UserBadge username={s.username} role={s.role} contestRoles={contestRoles} />
                               </div>
@@ -2090,10 +2091,10 @@ export default function ContestDashboardClient({
                                 </div>
                               </TableCell>
                             )}
-                            <TableCell className="text-right text-sm font-semibold tabular-nums">{n(s.accepted_count)}</TableCell>
-                            {showWords && <TableCell className="text-right text-sm tabular-nums">{n(s.total_words)}</TableCell>}
-                            {showBytes && <TableCell className="text-right text-sm tabular-nums text-muted-foreground">{n(s.total_bytes)}</TableCell>}
-                            <TableCell className="text-right text-sm tabular-nums text-muted-foreground">{n(s.submitted_count)}</TableCell>
+                            <TableCell className="text-end text-sm font-semibold tabular-nums">{n(s.accepted_count)}</TableCell>
+                            {showWords && <TableCell className="text-end text-sm tabular-nums">{n(s.total_words)}</TableCell>}
+                            {showBytes && <TableCell className="text-end text-sm tabular-nums text-muted-foreground">{n(s.total_bytes)}</TableCell>}
+                            <TableCell className="text-end text-sm tabular-nums text-muted-foreground">{n(s.submitted_count)}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -2147,12 +2148,12 @@ export default function ContestDashboardClient({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 {/* Search */}
                 <div className="relative w-full sm:w-72">
-                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
                     placeholder={t("feather-contest-search-articles")}
                     value={submissionsSearch}
                     onChange={(e) => setSubmissionsSearch(e.target.value)}
-                    className="pl-8 text-xs h-8 bg-background"
+                    className="ps-8 text-xs h-8 bg-background"
                   />
                 </div>
 
@@ -2201,9 +2202,9 @@ export default function ContestDashboardClient({
                           <TableHead className="text-xs">{t("feather-contest-col-article")}</TableHead>
                           <TableHead className="text-xs">{t("feather-contest-col-submitter")}</TableHead>
                           <TableHead className="text-center text-xs">{t("feather-contest-col-status")}</TableHead>
-                          {showWords && <TableHead className="text-right text-xs">{t("feather-contest-col-words")}</TableHead>}
-                          {showBytes && <TableHead className="text-right text-xs">{t("feather-contest-col-bytes")}</TableHead>}
-                          <TableHead className="text-right text-xs">{t("feather-contest-col-date")}</TableHead>
+                          {showWords && <TableHead className="text-end text-xs">{t("feather-contest-col-words")}</TableHead>}
+                          {showBytes && <TableHead className="text-end text-xs">{t("feather-contest-col-bytes")}</TableHead>}
+                          <TableHead className="text-end text-xs">{t("feather-contest-col-date")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2222,17 +2223,17 @@ export default function ContestDashboardClient({
                               <Skeleton className="h-5 w-16 mx-auto rounded-full" />
                             </TableCell>
                             {showWords && (
-                              <TableCell className="text-right">
-                                <Skeleton className="h-3.5 w-12 ml-auto rounded" />
+                              <TableCell className="text-end">
+                                <Skeleton className="h-3.5 w-12 ms-auto rounded" />
                               </TableCell>
                             )}
                             {showBytes && (
-                              <TableCell className="text-right">
-                                <Skeleton className="h-3.5 w-14 ml-auto rounded" />
+                              <TableCell className="text-end">
+                                <Skeleton className="h-3.5 w-14 ms-auto rounded" />
                               </TableCell>
                             )}
-                            <TableCell className="text-right">
-                              <Skeleton className="h-3.5 w-20 ml-auto rounded" />
+                            <TableCell className="text-end">
+                              <Skeleton className="h-3.5 w-20 ms-auto rounded" />
                             </TableCell>
                           </TableRow>
                         ))}
@@ -2312,12 +2313,12 @@ export default function ContestDashboardClient({
                           <TableRow className="hover:bg-transparent bg-muted/20">
                             <TableHead className="w-10 text-center"></TableHead>
                             <TableHead className="text-xs truncate">{t("feather-contest-col-submitter")}</TableHead>
-                            <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-total-entries")}</TableHead>
-                            <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-filter-accepted")}</TableHead>
-                            <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-filter-pending")}</TableHead>
-                            <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-filter-rejected")}</TableHead>
-                            {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
-                            {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
+                            <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-total-entries")}</TableHead>
+                            <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-filter-accepted")}</TableHead>
+                            <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-filter-pending")}</TableHead>
+                            <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-filter-rejected")}</TableHead>
+                            {showWords && <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
+                            {showBytes && <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
                             <TableHead className="w-12 text-center text-xs"></TableHead>
                           </TableRow>
                         </TableHeader>
@@ -2348,15 +2349,15 @@ export default function ContestDashboardClient({
                                         onClick={(e) => e.stopPropagation()}
                                         className="font-semibold text-foreground hover:text-primary hover:underline"
                                       >
-                                        {sub.username}
+                                        <bdi>{sub.username}</bdi>
                                       </Link>
                                       <UserBadge username={sub.username} role={sub.role} contestRoles={contestRoles} />
                                     </div>
                                   </TableCell>
-                                  <TableCell className="text-right tabular-nums font-semibold text-xs text-foreground">
+                                  <TableCell className="text-end tabular-nums font-semibold text-xs text-foreground">
                                     {n(sub.total)}
                                   </TableCell>
-                                  <TableCell className="text-right text-xs">
+                                  <TableCell className="text-end text-xs">
                                     {sub.accepted > 0 ? (
                                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-success/10 text-success border border-success/20">
                                         <CheckCircle2 className="h-3 w-3" />
@@ -2366,7 +2367,7 @@ export default function ContestDashboardClient({
                                       <span className="text-muted-foreground tabular-nums">{n(0)}</span>
                                     )}
                                   </TableCell>
-                                  <TableCell className="text-right text-xs">
+                                  <TableCell className="text-end text-xs">
                                     {sub.pending > 0 ? (
                                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-warning/10 text-warning border border-warning/20">
                                         <Clock className="h-3 w-3" />
@@ -2376,7 +2377,7 @@ export default function ContestDashboardClient({
                                       <span className="text-muted-foreground tabular-nums">{n(0)}</span>
                                     )}
                                   </TableCell>
-                                  <TableCell className="text-right text-xs">
+                                  <TableCell className="text-end text-xs">
                                     {sub.rejected > 0 ? (
                                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-destructive/10 text-destructive border border-destructive/20">
                                         <XCircle className="h-3 w-3" />
@@ -2387,12 +2388,12 @@ export default function ContestDashboardClient({
                                     )}
                                   </TableCell>
                                   {showWords && (
-                                    <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                                    <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                                       {n(sub.totalWords)}
                                     </TableCell>
                                   )}
                                   {showBytes && (
-                                    <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                                    <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                                       {n(sub.totalBytes)}
                                     </TableCell>
                                   )}
@@ -2469,9 +2470,9 @@ export default function ContestDashboardClient({
                           <TableHead className="text-xs whitespace-nowrap">{t("feather-contest-col-status")}</TableHead>
                           <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-jury")}</TableHead>
                           <TableHead className="text-xs whitespace-nowrap">{t("feather-profile-th-comment")}</TableHead>
-                          {showWords && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
-                          {showBytes && <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-contest-col-date")}</TableHead>
+                          {showWords && <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-words")}</TableHead>}
+                          {showBytes && <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-bytes")}</TableHead>}
+                          <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-contest-col-date")}</TableHead>
                           <TableHead className="text-center text-xs whitespace-nowrap">{t("feather-discussion-btn-empty")}</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -2488,7 +2489,7 @@ export default function ContestDashboardClient({
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1.5 hover:text-primary hover:underline cursor-pointer transition-colors"
                                 >
-                                  {art.title}
+                                  <bdi>{art.title}</bdi>
                                   <ExternalLink className="h-2.5 w-2.5 opacity-40" />
                                 </a>
                                 {art.re_review_requested && (
@@ -2501,7 +2502,7 @@ export default function ContestDashboardClient({
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground whitespace-normal align-top">
                               <span className="inline-flex items-center gap-1.5 flex-wrap">
-                                <span className="break-words">{art.submitter_username}</span>
+                                <span className="break-words"><bdi>{art.submitter_username}</bdi></span>
                                 <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                               </span>
                             </TableCell>
@@ -2515,16 +2516,16 @@ export default function ContestDashboardClient({
                               <ReviewComment reviews={art.reviews} />
                             </TableCell>
                             {showWords && (
-                              <TableCell className="text-right tabular-nums text-xs">
+                              <TableCell className="text-end tabular-nums text-xs">
                                 {n(art.word_count)}
                               </TableCell>
                             )}
                             {showBytes && (
-                              <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                              <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                                 {n(art.byte_count)}
                               </TableCell>
                             )}
-                            <TableCell className="text-right text-xs text-muted-foreground">
+                            <TableCell className="text-end text-xs text-muted-foreground">
                               {formatDate(art.submitted_at)}
                             </TableCell>
                             <TableCell className="text-center">
@@ -2609,7 +2610,7 @@ export default function ContestDashboardClient({
                               rel="noopener noreferrer"
                               className="font-semibold text-xs text-foreground hover:text-primary hover:underline leading-snug break-words"
                             >
-                              {art.title}
+                              <bdi>{art.title}</bdi>
                               <ExternalLink className="ms-1 inline h-2.5 w-2.5 opacity-40" aria-hidden="true" />
                             </a>
                             <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -2897,12 +2898,12 @@ export default function ContestDashboardClient({
                       <TableHeader>
                         <TableRow className="hover:bg-transparent bg-muted/20">
                           <TableHead className="text-xs truncate">{t("feather-jury-col-member")}</TableHead>
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-jury-col-judged")}</TableHead>
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-jury-col-accepted")}</TableHead>
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-jury-col-rejected")}</TableHead>
-                          <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-jury-col-acceptance-rate")}</TableHead>
+                          <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-jury-col-judged")}</TableHead>
+                          <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-jury-col-accepted")}</TableHead>
+                          <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-jury-col-rejected")}</TableHead>
+                          <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-jury-col-acceptance-rate")}</TableHead>
                           {contest.distribute_jury_queue && (
-                            <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-jury-col-assigned")}</TableHead>
+                            <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-jury-col-assigned")}</TableHead>
                           )}
                         </TableRow>
                       </TableHeader>
@@ -2918,25 +2919,25 @@ export default function ContestDashboardClient({
                                   href={`/contests/${code}/users/${encodeURIComponent(j.username)}`}
                                   className="font-semibold text-foreground hover:text-primary hover:underline"
                                 >
-                                  {j.username}
+                                  <bdi>{j.username}</bdi>
                                 </Link>
                                 <UserBadge username={j.username} contestRoles={contestRoles} />
                               </div>
                             </TableCell>
-                            <TableCell className="text-right font-bold tabular-nums text-xs text-foreground">
+                            <TableCell className="text-end font-bold tabular-nums text-xs text-foreground">
                               {n(j.judged)}
                             </TableCell>
-                            <TableCell className="text-right tabular-nums text-xs">
+                            <TableCell className="text-end tabular-nums text-xs">
                               <span className="inline-flex items-center gap-1 text-success font-semibold">
                                 {n(j.accepted)}
                               </span>
                             </TableCell>
-                            <TableCell className="text-right tabular-nums text-xs">
+                            <TableCell className="text-end tabular-nums text-xs">
                               <span className="inline-flex items-center gap-1 text-destructive font-semibold">
                                 {n(j.rejected)}
                               </span>
                             </TableCell>
-                            <TableCell className="text-right tabular-nums text-xs">
+                            <TableCell className="text-end tabular-nums text-xs">
                               <div className="inline-flex items-center justify-end gap-2">
                                 <span>{n(j.acceptance_rate)}%</span>
                                 <div className="w-12 bg-muted/60 rounded-full h-1.5 overflow-hidden hidden sm:block">
@@ -2948,7 +2949,7 @@ export default function ContestDashboardClient({
                               </div>
                             </TableCell>
                             {contest.distribute_jury_queue && (
-                              <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                              <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                                 {n(j.assigned)}
                               </TableCell>
                             )}

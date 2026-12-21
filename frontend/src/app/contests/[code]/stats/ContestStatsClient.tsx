@@ -391,7 +391,7 @@ export default function ContestStatsClient({
                     <button
                       type="button"
                       onClick={() => setZoomRange(null)}
-                      className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer font-bold"
+                      className="ms-1 text-muted-foreground hover:text-foreground cursor-pointer font-bold"
                       title={t("feather-stats-zoom-reset")}
                     >
                       ×
@@ -734,7 +734,7 @@ export default function ContestStatsClient({
                         )}
                         {shownSeries.words && daily[hoverIndex].words > 0 && (
                           <div className="text-xs text-muted-foreground pt-0.5 border-t border-border/40 tabular-nums">
-                            {n(daily[hoverIndex].words)} {t("feather-unit-words", daily[hoverIndex].words)}
+                            {t("feather-unit-words", daily[hoverIndex].words)}
                           </div>
                         )}
                       </div>
@@ -1017,21 +1017,21 @@ export default function ContestStatsClient({
                       <div key={p.username} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="tabular-nums text-xs text-muted-foreground w-4 text-right">
+                            <span className="tabular-nums text-xs text-muted-foreground w-4 text-end">
                               #{n(idx + 1)}
                             </span>
                             <Link
                               href={`/contests/${code}/users/${encodeURIComponent(p.username)}`}
                               className="font-semibold text-foreground hover:text-primary hover:underline break-words min-w-0"
                             >
-                              {p.username}
+                              <bdi>{p.username}</bdi>
                             </Link>
                             <UserBadge username={p.username} contestRoles={contestRoles} />
                           </div>
                           <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
-                            <span className="font-bold text-foreground">{n(p.total)} {t("feather-unit-articles", p.total)}</span>
+                            <span className="font-bold text-foreground">{t("feather-unit-articles", p.total)}</span>
                             {p.words > 0 && (
-                              <span className="text-muted-foreground text-xs">({n(p.words)} {t("feather-unit-words", p.words)})</span>
+                              <span className="text-muted-foreground text-xs">({t("feather-unit-words", p.words)})</span>
                             )}
                           </div>
                         </div>
@@ -1092,7 +1092,7 @@ export default function ContestStatsClient({
                       <span>{t("feather-stats-min-words")}</span>
                     </div>
                     <div className="text-base font-bold text-foreground tabular-nums">
-                      {n(contest?.min_words || 0)} {t("feather-unit-words", contest?.min_words || 0)}
+                      {t("feather-unit-words", contest?.min_words || 0)}
                     </div>
                   </div>
 
@@ -1102,7 +1102,7 @@ export default function ContestStatsClient({
                       <span>{t("feather-stats-min-bytes")}</span>
                     </div>
                     <div className="text-base font-bold text-foreground tabular-nums">
-                      {n(contest?.min_bytes || 0)} {t("feather-unit-bytes", contest?.min_bytes || 0)}
+                      {t("feather-unit-bytes", contest?.min_bytes || 0)}
                     </div>
                   </div>
 
@@ -1112,7 +1112,7 @@ export default function ContestStatsClient({
                       <span>{t("feather-stats-min-refs")}</span>
                     </div>
                     <div className="text-base font-bold text-foreground tabular-nums">
-                      {n(contest?.min_refs || 0)} {t("feather-unit-refs", contest?.min_refs || 0)}
+                      {t("feather-unit-refs", contest?.min_refs || 0)}
                     </div>
                   </div>
 
@@ -1188,11 +1188,11 @@ export default function ContestStatsClient({
                             className="p-2.5 flex items-center justify-between gap-2 hover:bg-muted/30 transition-colors text-xs"
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="tabular-nums text-xs text-muted-foreground w-4 text-right">
+                              <span className="tabular-nums text-xs text-muted-foreground w-4 text-end">
                                 #{n(idx + 1)}
                               </span>
                               <span className="font-semibold text-foreground break-words min-w-0">
-                                {art.title}
+                                <bdi>{art.title}</bdi>
                               </span>
                               <span className="text-xs text-muted-foreground inline-flex items-center gap-1 shrink-0">
                                 <span>{t("feather-stats-by-submitter", art.submitter)}</span>
@@ -1201,7 +1201,7 @@ export default function ContestStatsClient({
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="tabular-nums font-bold text-primary">
-                                {n(art.word_count)} {t("feather-unit-words", art.word_count)}
+                                {t("feather-unit-words", art.word_count)}
                               </span>
                               <Badge
                                 variant={
@@ -1260,7 +1260,7 @@ export default function ContestStatsClient({
                 </CardTitle>
               </div>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {n(stats?.jury_performance?.length || contest?.juries?.length || 0)} {t("feather-unit-reviewers", stats?.jury_performance?.length || contest?.juries?.length || 0)}
+                {t("feather-unit-reviewers", stats?.jury_performance?.length || contest?.juries?.length || 0)}
               </span>
             </div>
           </CardHeader>
@@ -1279,16 +1279,16 @@ export default function ContestStatsClient({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent bg-muted/40">
                     <TableHead className="text-xs whitespace-nowrap">{t("feather-stats-col-user")}</TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
-                    <TableHead className="text-right text-xs text-success whitespace-nowrap">
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
+                    <TableHead className="text-end text-xs text-success whitespace-nowrap">
                       {t("feather-stats-col-accepted")}
                     </TableHead>
-                    <TableHead className="text-right text-xs text-destructive whitespace-nowrap">
+                    <TableHead className="text-end text-xs text-destructive whitespace-nowrap">
                       {t("feather-stats-col-rejected")}
                     </TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-rate")}</TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-active-days")}</TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-last-review")}</TableHead>
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-rate")}</TableHead>
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-active-days")}</TableHead>
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-last-review")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1300,21 +1300,21 @@ export default function ContestStatsClient({
                             href={`/contests/${code}/users/${encodeURIComponent(jp.username)}`}
                             className="hover:text-primary hover:underline font-semibold"
                           >
-                            {jp.username}
+                            <bdi>{jp.username}</bdi>
                           </Link>
                           <UserBadge username={jp.username} contestRoles={contestRoles} />
                         </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs font-bold text-foreground">
+                      <TableCell className="text-end tabular-nums text-xs font-bold text-foreground">
                         {n(jp.total_reviews)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs font-semibold text-success dark:text-success">
+                      <TableCell className="text-end tabular-nums text-xs font-semibold text-success dark:text-success">
                         {n(jp.accepted_count)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs font-semibold text-destructive dark:text-destructive">
+                      <TableCell className="text-end tabular-nums text-xs font-semibold text-destructive dark:text-destructive">
                         {n(jp.rejected_count)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs font-bold">
+                      <TableCell className="text-end tabular-nums text-xs font-bold">
                         <div className="inline-flex items-center gap-1.5">
                           <div className="w-12 h-1.5 bg-muted rounded-full overflow-hidden hidden sm:block">
                             <div
@@ -1325,10 +1325,10 @@ export default function ContestStatsClient({
                           <span>{n(Math.round(jp.acceptance_rate))}%</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
-                        {n(jp.active_days)} {t("feather-unit-days", jp.active_days)}
+                      <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
+                        {t("feather-unit-days", jp.active_days)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                      <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                         {jp.last_reviewed_at ? convertDigits(jp.last_reviewed_at.slice(0, 10)) : "—"}
                       </TableCell>
                     </TableRow>
@@ -1349,16 +1349,16 @@ export default function ContestStatsClient({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent bg-muted/40">
                     <TableHead className="text-xs whitespace-nowrap">{t("feather-stats-col-user")}</TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
-                    <TableHead className="text-right text-xs text-success whitespace-nowrap">
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-reviews")}</TableHead>
+                    <TableHead className="text-end text-xs text-success whitespace-nowrap">
                       {t("feather-stats-col-accepted")}
                     </TableHead>
-                    <TableHead className="text-right text-xs text-destructive whitespace-nowrap">
+                    <TableHead className="text-end text-xs text-destructive whitespace-nowrap">
                       {t("feather-stats-col-rejected")}
                     </TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-rate")}</TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-active-days")}</TableHead>
-                    <TableHead className="text-right text-xs whitespace-nowrap">{t("feather-stats-col-status")}</TableHead>
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-rate")}</TableHead>
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-active-days")}</TableHead>
+                    <TableHead className="text-end text-xs whitespace-nowrap">{t("feather-stats-col-status")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1370,22 +1370,22 @@ export default function ContestStatsClient({
                           <UserBadge username={jury} contestRoles={contestRoles} />
                         </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs font-bold text-muted-foreground">
+                      <TableCell className="text-end tabular-nums text-xs font-bold text-muted-foreground">
                         {n(0)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                      <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                         {n(0)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                      <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                         {n(0)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
+                      <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
                         —
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
-                        {n(0)} {t("feather-unit-days", 0)}
+                      <TableCell className="text-end tabular-nums text-xs text-muted-foreground">
+                        {t("feather-unit-days", 0)}
                       </TableCell>
-                      <TableCell className="text-right text-xs">
+                      <TableCell className="text-end text-xs">
                         <Badge variant="outline" className="text-xs text-success border-success/20 bg-success/5">
                           {t("feather-stats-assigned-ready")}
                         </Badge>

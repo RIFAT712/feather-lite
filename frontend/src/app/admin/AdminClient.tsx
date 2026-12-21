@@ -222,7 +222,7 @@ export default function AdminClient({
                 <li key={c.code} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1">
                     <Link href={`/contests/${c.code}`} className="font-medium break-words hover:text-primary hover:underline">
-                      {c.name}
+                      <bdi>{c.name}</bdi>
                     </Link>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                       <span className="break-words">{wikiName(c.wiki_dbname)}</span>
@@ -269,7 +269,7 @@ export default function AdminClient({
         </h2>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 start-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               type="search"
               aria-label={t("feather-admin-search-label")}
@@ -310,7 +310,7 @@ export default function AdminClient({
                   <TableHead className="hidden text-xs md:table-cell">{t("feather-admin-col-wiki")}</TableHead>
                   <TableHead className="text-xs">{t("feather-contest-col-status")}</TableHead>
                   <TableHead className="hidden text-xs md:table-cell">{t("feather-admin-col-creator")}</TableHead>
-                  <TableHead className="hidden text-right text-xs md:table-cell">{t("feather-admin-col-accepted")}</TableHead>
+                  <TableHead className="hidden text-end text-xs md:table-cell">{t("feather-admin-col-accepted")}</TableHead>
                   <TableHead className="hidden text-xs md:table-cell">{t("feather-admin-col-created")}</TableHead>
                   <TableHead className="w-12">
                     <span className="sr-only">{t("feather-admin-col-actions")}</span>
@@ -325,7 +325,7 @@ export default function AdminClient({
                     <TableRow key={c.code}>
                       <TableCell className="max-w-[360px] whitespace-normal md:min-w-[200px]">
                         <Link href={`/contests/${c.code}`} className="text-sm font-medium break-words hover:text-primary hover:underline">
-                          {c.name}
+                          <bdi>{c.name}</bdi>
                         </Link>
                         <div className="text-xs text-muted-foreground md:hidden">{wikiName(c.wiki_dbname)}</div>
                       </TableCell>
@@ -336,13 +336,13 @@ export default function AdminClient({
                       <TableCell className="hidden text-sm md:table-cell">
                         {c.created_by_username ? <UserBadge username={c.created_by_username} /> : <span className="text-muted-foreground">—</span>}
                       </TableCell>
-                      <TableCell className="hidden text-right text-sm tabular-nums md:table-cell">
+                      <TableCell className="hidden text-end text-sm tabular-nums md:table-cell">
                         {t("feather-admin-accepted-of-total", n(c.accepted_articles ?? 0), n(c.total_articles ?? 0))}
                       </TableCell>
                       <TableCell className="hidden text-sm whitespace-nowrap text-muted-foreground tabular-nums md:table-cell">
                         {c.created_at ? formatDate(c.created_at, { dateStyle: "medium" }) : "—"}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         {(canDelete || phase === "deleted") && (
                           <DropdownMenu>
                             <DropdownMenuTrigger
@@ -389,7 +389,7 @@ export default function AdminClient({
           </DialogHeader>
           {contestToDelete && (
             <div className="space-y-1 rounded-md border border-border p-3 text-sm">
-              <p className="font-medium break-words">{contestToDelete.name}</p>
+              <p className="font-medium break-words"><bdi>{contestToDelete.name}</bdi></p>
               <p className="flex flex-wrap gap-x-3 text-muted-foreground">
                 <span>{wikiName(contestToDelete.wiki_dbname)}</span>
                 <span>{t("feather-admin-article-count", contestToDelete.total_articles ?? 0)}</span>
@@ -442,7 +442,7 @@ export default function AdminClient({
           </DialogHeader>
           {contestToReject && (
             <div className="space-y-3">
-              <p className="text-sm font-medium break-words">{contestToReject.name}</p>
+              <p className="text-sm font-medium break-words"><bdi>{contestToReject.name}</bdi></p>
               <div className="space-y-1.5">
                 <label htmlFor="admin-reject-reason" className="text-sm font-medium">
                   {t("feather-admin-reject-reason-label")} <span aria-hidden="true">*</span>

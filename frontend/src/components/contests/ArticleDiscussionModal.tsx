@@ -58,7 +58,7 @@ export default function ArticleDiscussionModal({
   onReReviewRequested,
   highlightCommentId,
 }: ArticleDiscussionModalProps) {
-  const { t, n } = useI18n();
+  const { t, n, formatDate } = useI18n();
   const queryClient = useQueryClient();
   const [messageText, setMessageText] = useState("");
   const [showReReviewForm, setShowReReviewForm] = useState(false);
@@ -169,11 +169,11 @@ export default function ArticleDiscussionModal({
       <DialogContent className="sm:max-w-xl max-h-[90dvh] flex flex-col p-0 overflow-hidden bg-card border border-border shadow-2xl">
         {/* Header */}
         <DialogHeader className="p-4 border-b border-border/70 bg-muted/20 shrink-0">
-          <div className="flex items-start justify-between gap-3 pr-6">
+          <div className="flex items-start justify-between gap-3 pe-6">
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <DialogTitle className="text-base font-bold text-foreground truncate">
-                  {articleTitle}
+                  <bdi>{articleTitle}</bdi>
                 </DialogTitle>
                 <Badge
                   variant={
@@ -286,7 +286,7 @@ export default function ArticleDiscussionModal({
                       >
                         {reReviewMutation.isPending ? (
                           <>
-                            <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                            <Loader2 className="h-3 w-3 animate-spin me-1" />
                             <span>{t("feather-rereview-submitting")}</span>
                           </>
                         ) : (
@@ -334,11 +334,11 @@ export default function ArticleDiscussionModal({
                   >
                     <Info className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
                     <span className="font-semibold text-foreground">
-                      {msg.username}:
+                      <bdi>{msg.username}</bdi>:
                     </span>
                     <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{msg.message}</span>
                     <span className="text-[10px] opacity-70 shrink-0">
-                      {new Date(msg.created_at).toLocaleTimeString([], {
+                      {formatDate(msg.created_at, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
@@ -357,7 +357,7 @@ export default function ArticleDiscussionModal({
                 >
                   <div className="flex items-center gap-1.5 mb-1 px-1 text-[11px] text-muted-foreground flex-wrap">
                     <span className="font-semibold text-foreground">
-                      {msg.username}
+                      <bdi>{msg.username}</bdi>
                     </span>
                     <UserBadge username={msg.username} contestRoles={contestRoles} />
                     {isSenderAuthor && (
@@ -367,7 +367,7 @@ export default function ArticleDiscussionModal({
                     )}
                     <span>•</span>
                     <span className="text-[10px]">
-                      {new Date(msg.created_at).toLocaleTimeString([], {
+                      {formatDate(msg.created_at, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
@@ -377,8 +377,8 @@ export default function ArticleDiscussionModal({
                   <div
                     className={`p-3 rounded-xl text-xs max-w-[85%] min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed shadow-2xs ${
                       isMe
-                        ? "bg-primary text-primary-foreground rounded-tr-xs"
-                        : "bg-muted text-foreground rounded-tl-xs border border-border/60"
+                        ? "bg-primary text-primary-foreground rounded-se-xs"
+                        : "bg-muted text-foreground rounded-ss-xs border border-border/60"
                     } ${msg.id === highlightCommentId ? "ring-2 ring-primary/70 ring-offset-2 ring-offset-background" : ""}`}
                   >
                     {msg.message}

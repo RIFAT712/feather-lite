@@ -152,7 +152,7 @@ export default function UserGlobalProfileClient({ username, initialProfile }: Us
             >
               {profile.username.charAt(0).toUpperCase()}
             </span>
-            <h1 className="mt-4 text-xl font-semibold tracking-tight break-all">{profile.username}</h1>
+            <h1 className="mt-4 text-xl font-semibold tracking-tight break-all"><bdi>{profile.username}</bdi></h1>
             <div className="mt-2">
               <UserBadge username={profile.username} role={profile.role} />
             </div>
@@ -261,7 +261,7 @@ export default function UserGlobalProfileClient({ username, initialProfile }: Us
                         <tr key={c.code} className="hover:bg-muted/30">
                           <td className={`${td} min-w-[14rem]`}>
                             <Link href={userLink(c.code)} className="font-medium break-words hover:underline">
-                              {c.name}
+                              <bdi>{c.name}</bdi>
                             </Link>
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {c.start_date && c.end_date ? <DateRange start={c.start_date} end={c.end_date} /> : c.wiki_dbname || c.code}
@@ -300,7 +300,7 @@ export default function UserGlobalProfileClient({ username, initialProfile }: Us
                         <tr key={c.code} className="hover:bg-muted/30">
                           <td className={`${td} min-w-[14rem]`}>
                             <Link href={userLink(c.code)} className="font-medium break-words hover:underline">
-                              {c.name}
+                              <bdi>{c.name}</bdi>
                             </Link>
                             {c.start_date && c.end_date && (
                               <div className="mt-0.5 text-xs text-muted-foreground">

@@ -33,7 +33,7 @@ export default function ContestModeSelector({
           type="button"
           disabled={disabled}
           onClick={() => !disabled && onChange("standard")}
-          className={`p-3.5 rounded-lg border text-left transition-all ${
+          className={`p-3.5 rounded-lg border text-start transition-all ${
             disabled ? "opacity-65 cursor-not-allowed" : "cursor-pointer"
           } ${
             value === "standard"
@@ -65,7 +65,7 @@ export default function ContestModeSelector({
           type="button"
           disabled={disabled}
           onClick={() => !disabled && onChange("umbrella")}
-          className={`p-3.5 rounded-lg border text-left transition-all ${
+          className={`p-3.5 rounded-lg border text-start transition-all ${
             disabled ? "opacity-65 cursor-not-allowed" : "cursor-pointer"
           } ${
             value === "umbrella"

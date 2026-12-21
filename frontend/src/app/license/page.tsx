@@ -118,7 +118,7 @@ export default function LicensePage() {
                 >
                   <GitBranch className="h-3.5 w-3.5" />
                   <span>{t("feather-license-btn-github")}</span>
-                  <ExternalLink className="h-3 w-3 ml-auto opacity-60" />
+                  <ExternalLink className="h-3 w-3 ms-auto opacity-60" />
                 </a>
 
                 <a
@@ -132,7 +132,7 @@ export default function LicensePage() {
                 >
                   <FileText className="h-3.5 w-3.5" />
                   <span>{t("feather-license-btn-full-gpl")}</span>
-                  <ExternalLink className="h-3 w-3 ml-auto opacity-60" />
+                  <ExternalLink className="h-3 w-3 ms-auto opacity-60" />
                 </a>
               </div>
             </CardContent>
@@ -188,7 +188,7 @@ export default function LicensePage() {
                 >
                   <FileText className="h-3.5 w-3.5" />
                   <span>{t("feather-license-btn-full-cc")}</span>
-                  <ExternalLink className="h-3 w-3 ml-auto opacity-60" />
+                  <ExternalLink className="h-3 w-3 ms-auto opacity-60" />
                 </a>
 
                 <a
@@ -202,7 +202,7 @@ export default function LicensePage() {
                 >
                   <Globe2 className="h-3.5 w-3.5" />
                   <span>Translatewiki.net</span>
-                  <ExternalLink className="h-3 w-3 ml-auto opacity-60" />
+                  <ExternalLink className="h-3 w-3 ms-auto opacity-60" />
                 </a>
               </div>
             </CardContent>

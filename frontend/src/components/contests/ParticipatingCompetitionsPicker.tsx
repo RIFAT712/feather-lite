@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AvailableContest, fetchGlobalAvailableContests } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
+import { formatLocaleDateRange } from "@/i18n/numbers";
 import { getProjectMeta, getLanguageName } from "@/lib/wikis";
 import { CodexLanguageIcon } from "@/components/icons/CodexIcons";
 import {
@@ -126,24 +127,24 @@ export default function ParticipatingCompetitionsPicker({
         <div className="space-y-2.5 bg-card p-3 rounded-lg border border-border/70 shadow-sm">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
               <input
                 type="text"
                 value={compSearch}
                 onChange={(e) => setCompSearch(e.target.value)}
                 placeholder={t("feather-campaign-link-search-placeholder")}
-                className="w-full h-8 pl-8 pr-7 rounded-md border border-input bg-background text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="w-full h-8 ps-8 pe-7 rounded-md border border-input bg-background text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
               {compSearch ? (
                 <button
                   type="button"
                   onClick={() => setCompSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
+                  className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
                 >
                   <X className="h-3 w-3" />
                 </button>
               ) : isLoadingAvailable ? (
-                <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                <Loader2 className="absolute end-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />
               ) : null}
             </div>
 
@@ -366,7 +367,7 @@ export default function ParticipatingCompetitionsPicker({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <div className="h-2 w-2 rounded-full bg-success shrink-0" title={t("feather-contest-status-active")} />
-                        <span className="font-semibold text-foreground truncate">{c.name}</span>
+                        <span className="font-semibold text-foreground truncate"><bdi>{c.name}</bdi></span>
                         <Badge variant="outline" className="tabular-nums text-[10px] px-1.5 py-0 h-4">
                           {c.code}
                         </Badge>
@@ -374,8 +375,7 @@ export default function ParticipatingCompetitionsPicker({
                           {c.wiki_dbname}
                         </Badge>
                         <span className="text-[10px] text-muted-foreground">
-                          {new Date(c.start_date).toLocaleDateString()} –{" "}
-                          {new Date(c.end_date).toLocaleDateString()}
+                          {formatLocaleDateRange(c.start_date, c.end_date, locale)}
                         </span>
                         {c.total_articles > 0 && (
                           <span className="text-[10px] text-primary/80 font-medium">
@@ -440,7 +440,7 @@ export default function ParticipatingCompetitionsPicker({
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-foreground truncate">{c.name}</span>
+                      <span className="text-xs font-bold text-foreground truncate"><bdi>{c.name}</bdi></span>
                       <Badge variant="outline" className="tabular-nums text-[10px] px-1.5 py-0 h-4">
                         {c.code}
                       </Badge>
@@ -459,8 +459,7 @@ export default function ParticipatingCompetitionsPicker({
                       </Badge>
                     </div>
                     <div className="text-[11px] text-muted-foreground mt-0.5">
-                      {new Date(c.start_date).toLocaleDateString()} –{" "}
-                      {new Date(c.end_date).toLocaleDateString()}
+                      {formatLocaleDateRange(c.start_date, c.end_date, locale)}
                       {c.total_articles > 0 && ` • ${t("feather-campaign-articles-count", String(c.total_articles))}`}
                     </div>
                   </div>

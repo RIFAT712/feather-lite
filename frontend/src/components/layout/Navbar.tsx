@@ -169,12 +169,12 @@ export default function Navbar({ initialMe }: { initialMe?: UserSession | null }
                   <span className="flex size-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground" aria-hidden="true">
                     {(me.wiki_username || "?").charAt(0).toUpperCase()}
                   </span>
-                  <span className="max-w-36 truncate">{me.wiki_username}</span>
+                  <span className="max-w-36 truncate"><bdi>{me.wiki_username}</bdi></span>
                   <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <div className="flex items-center gap-2 px-2 py-2">
-                    <span className="truncate text-sm font-medium">{me.wiki_username}</span>
+                    <span className="truncate text-sm font-medium"><bdi>{me.wiki_username}</bdi></span>
                     <UserBadge username={me.wiki_username} role={me.role} />
                   </div>
                   <DropdownMenuSeparator />
@@ -255,7 +255,7 @@ export default function Navbar({ initialMe }: { initialMe?: UserSession | null }
             ) : me?.is_authenticated ? (
               <div className="flex items-center justify-between gap-2">
                 <Link href={profileHref} className="flex min-w-0 items-center gap-2 font-medium hover:text-primary">
-                  <span className="truncate">{me.wiki_username}</span>
+                  <span className="truncate"><bdi>{me.wiki_username}</bdi></span>
                   <UserBadge username={me.wiki_username} role={me.role} />
                 </Link>
                 <Button variant="ghost" size="sm" onClick={handleLogout} className="text-destructive hover:text-destructive">

@@ -125,7 +125,7 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
         {/* The logo's quill in full colour behind a veil: solid card colour on
             the text side, thinning to the right so the quill shows at the edge. Wide
             screens only: on phones it would sit under the text. */}
-        <BrandMark className="pointer-events-none absolute -bottom-16 right-[3%] hidden aspect-[574/715] h-80 w-auto lg:h-[26rem] md:block" />
+        <BrandMark className="pointer-events-none absolute -bottom-16 end-[3%] hidden aspect-[574/715] h-80 w-auto lg:h-[26rem] md:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-linear-to-r from-card via-card/90 via-45% to-card/45 md:block" />
         <div className="relative max-w-xl px-5 py-8 sm:px-8 sm:py-10">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
@@ -166,20 +166,20 @@ export default function HomeClient({ initialContests, initialOverview, initialQu
       <div id="contests" className="mt-8 scroll-mt-20 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
         {/* Search Input (Full width on mobile, bounded on desktop) */}
         <div className="relative w-full md:w-72 lg:w-80 shrink-0">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
           <Input
             type="text"
             placeholder={t("feather-search-specific-comp")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 pr-7 h-8 text-xs bg-muted/20 border-border/70 focus:bg-background rounded-md transition-colors w-full"
+            className="ps-8 pe-7 h-8 text-xs bg-muted/20 border-border/70 focus:bg-background rounded-md transition-colors w-full"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label={t("feather-home-clear-search")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
             >
               <X className="h-3 w-3" />
             </button>

@@ -181,6 +181,14 @@ export function I18nProvider({
       try {
         localStorage.setItem("feather_lang", resolved);
         document.cookie = `feather_lang=${resolved};path=/;max-age=31536000;SameSite=Lax`;
+        // A ?uselang= / ?userlang= in the address would win again on reload
+        // and undo this choice, so drop it from the URL.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("uselang") || url.searchParams.has("userlang")) {
+          url.searchParams.delete("uselang");
+          url.searchParams.delete("userlang");
+          window.history.replaceState(window.history.state, "", url);
+        }
       } catch {
         // ignore
       }
@@ -246,20 +254,18 @@ export function I18nProvider({
       try {
         // Pass raw numbers (converting bigint to number) into banana.i18n() so CLDR plural evaluation works accurately
         const normalizedParams = params.map((param) => (typeof param === "bigint" ? Number(param) : param));
-        // Numbers passed as parameters must show in the locale's own digits
-        // ("17%" read "১৭%" in Bengali). PLURAL needs the raw number, so only
-        // the plain $N placeholders outside "PLURAL:$N" are rewritten, and the
-        // raw numbers are still passed for the plural rules.
-        if (
-          normalizedParams.some((p) => typeof p === "number") &&
-          convertDigitsRaw("0123456789", locale) !== "0123456789"
-        ) {
+        // Numbers passed as parameters are formatted like n(): the locale's own
+        // digits and grouping ("12345" reads "১২,৩৪৫" in Bengali). PLURAL needs
+        // the raw number, so only the plain $N placeholders outside "PLURAL:$N"
+        // are rewritten, and the raw numbers are still passed for the plural
+        // rules. To skip grouping (years, IDs), pass a string: convertDigits(year).
+        if (normalizedParams.some((p) => typeof p === "number")) {
           const message = banana.getMessage(key);
           if (message && message !== key) {
             const localized = message.replace(/(PLURAL:\s*)?\$(\d+)(?!\d)/g, (all, plural, index) => {
               if (plural) return all;
               const value = normalizedParams[Number(index) - 1];
-              return typeof value === "number" ? convertDigitsRaw(value, locale) : all;
+              return typeof value === "number" ? formatLocaleNumber(value, locale) : all;
             });
             return banana.i18n(localized, ...normalizedParams);
           }

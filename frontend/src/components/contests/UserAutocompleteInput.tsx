@@ -154,7 +154,7 @@ export function UserAutocompleteInput({
           )}
         />
         {isLoading && (
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+          <div className="absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           </div>
         )}
@@ -165,7 +165,7 @@ export function UserAutocompleteInput({
         <label
           onClick={() => inputRef.current?.focus()}
           className={cn(
-            "pointer-events-none absolute left-2.5 top-0 -translate-y-1/2 px-1.5 py-0 text-xs font-medium leading-none select-none rounded-xs z-10 transition-colors",
+            "pointer-events-none absolute start-2.5 top-0 -translate-y-1/2 px-1.5 py-0 text-xs font-medium leading-none select-none rounded-xs z-10 transition-colors",
             labelBg,
             isFocused ? "text-primary font-semibold" : "text-muted-foreground",
             error && "text-destructive"
@@ -179,7 +179,7 @@ export function UserAutocompleteInput({
       {isOpen && suggestions.length > 0 && !disabled && (
         <div
           ref={dropdownRef}
-          className="absolute left-0 right-0 top-full mt-1 z-50 bg-card text-card-foreground border border-border rounded-xl shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
+          className="absolute start-0 end-0 top-full mt-1 z-50 bg-card text-card-foreground border border-border rounded-xl shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-100"
         >
           <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground border-b border-border/60 flex items-center justify-between">
             <span>Wikimedia Suggestions</span>
@@ -221,7 +221,7 @@ export function UserAutocompleteInput({
       {error ? (
         <p className="mt-1 text-[11px] text-destructive">{error}</p>
       ) : hint ? (
-        <p className="mt-1 text-[11px] text-muted-foreground pl-0.5">{hint}</p>
+        <p className="mt-1 text-[11px] text-muted-foreground ps-0.5">{hint}</p>
       ) : null}
     </div>
   );

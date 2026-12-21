@@ -154,7 +154,7 @@ export default function TimezoneSelector({
           }
         }}
         className={cn(
-          "w-full h-11 rounded-md border border-input/90 bg-transparent px-3 flex items-center justify-between text-left transition-all duration-150 cursor-pointer outline-none select-none",
+          "w-full h-11 rounded-md border border-input/90 bg-transparent px-3 flex items-center justify-between text-start transition-all duration-150 cursor-pointer outline-none select-none",
           "hover:border-muted-foreground/50",
           isOpen
             ? "border-primary ring-1 ring-primary"
@@ -164,7 +164,7 @@ export default function TimezoneSelector({
         {/* Floating Google-style Label */}
         <span
           className={cn(
-            "pointer-events-none absolute left-2.5 top-0 -translate-y-1/2 px-1.5 py-0.5 text-xs font-medium leading-none rounded-xs z-10 transition-colors",
+            "pointer-events-none absolute start-2.5 top-0 -translate-y-1/2 px-1.5 py-0.5 text-xs font-medium leading-none rounded-xs z-10 transition-colors",
             labelBg,
             isOpen ? "text-primary font-semibold" : "text-muted-foreground"
           )}
@@ -173,7 +173,7 @@ export default function TimezoneSelector({
         </span>
 
         {/* Selected Timezone Value */}
-        <div className="flex items-center gap-2 min-w-0 pr-1">
+        <div className="flex items-center gap-2 min-w-0 pe-1">
           <Clock className="h-4 w-4 text-primary shrink-0" />
           <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
             {value || "Select Timezone"}
@@ -199,23 +199,23 @@ export default function TimezoneSelector({
 
       {/* Searchable Dropdown Popover */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-1.5 rounded-lg border border-border bg-popover text-popover-foreground shadow-xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
+        <div className="absolute top-full start-0 end-0 z-50 mt-1.5 rounded-lg border border-border bg-popover text-popover-foreground shadow-xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
           {/* Search Box */}
           <div className="p-2 border-b border-border bg-muted/30">
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 ref={searchInputRef}
                 placeholder="Search city, region, or GMT offset (e.g. Dhaka, +6, UTC)..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-full pl-8 pr-7 text-xs h-8 rounded-md border border-input bg-background text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                className="w-full ps-8 pe-7 text-xs h-8 rounded-md border border-input bg-background text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="absolute right-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="absolute end-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -259,7 +259,7 @@ export default function TimezoneSelector({
                     </div>
 
                     {isSelected && (
-                      <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-1.5" />
+                      <Check className="h-3.5 w-3.5 text-primary shrink-0 ms-1.5" />
                     )}
                   </div>
                 );

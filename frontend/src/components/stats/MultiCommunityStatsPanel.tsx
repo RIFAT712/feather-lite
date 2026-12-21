@@ -35,10 +35,10 @@ export default function MultiCommunityStatsPanel({ contest }: { contest: Contest
             <TableHeader>
               <TableRow className="hover:bg-transparent bg-muted/40">
                 <TableHead className="text-xs">{t("feather-admin-col-title")}</TableHead>
-                <TableHead className="text-xs text-right">{t("feather-stats-participants")}</TableHead>
-                <TableHead className="text-xs text-right">{t("feather-stats-col-submitted")}</TableHead>
-                <TableHead className="text-xs text-right">{t("feather-stats-col-accepted")}</TableHead>
-                <TableHead className="text-xs text-right">{t("feather-contest-col-status")}</TableHead>
+                <TableHead className="text-xs text-end">{t("feather-stats-participants")}</TableHead>
+                <TableHead className="text-xs text-end">{t("feather-stats-col-submitted")}</TableHead>
+                <TableHead className="text-xs text-end">{t("feather-stats-col-accepted")}</TableHead>
+                <TableHead className="text-xs text-end">{t("feather-contest-col-status")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -51,12 +51,12 @@ export default function MultiCommunityStatsPanel({ contest }: { contest: Contest
                   <TableRow key={sub.id}>
                     <TableCell className="min-w-[180px]">
                       <Link href={`/contests/${sub.code}`} className="text-sm font-medium hover:text-primary hover:underline">
-                        {sub.name}
+                        <bdi>{sub.name}</bdi>
                       </Link>
                       <div className="text-xs text-muted-foreground">{wiki}</div>
                     </TableCell>
-                    <TableCell className="text-sm text-right tabular-nums">{n(sub.total_submitters || 0)}</TableCell>
-                    <TableCell className="text-sm text-right tabular-nums">
+                    <TableCell className="text-sm text-end tabular-nums">{n(sub.total_submitters || 0)}</TableCell>
+                    <TableCell className="text-sm text-end tabular-nums">
                       <div className="flex items-center justify-end gap-2">
                         <span className="hidden sm:block h-1.5 w-16 rounded-full bg-muted overflow-hidden" aria-hidden="true">
                           <span className="block h-full rounded-full bg-primary" style={{ width: `${(submitted / maxSubmitted) * 100}%` }} />
@@ -64,8 +64,8 @@ export default function MultiCommunityStatsPanel({ contest }: { contest: Contest
                         {n(submitted)}
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm text-right tabular-nums">{n(sub.accepted_articles || 0)}</TableCell>
-                    <TableCell className="text-xs text-right whitespace-nowrap">
+                    <TableCell className="text-sm text-end tabular-nums">{n(sub.accepted_articles || 0)}</TableCell>
+                    <TableCell className="text-xs text-end whitespace-nowrap">
                       <StatusBadge phase={contestPhase(sub)} />
                     </TableCell>
                   </TableRow>

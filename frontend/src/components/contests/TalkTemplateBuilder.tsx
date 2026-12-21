@@ -245,7 +245,7 @@ export default function TalkTemplateBuilder({
                 type="button"
                 onClick={() => handleRemove(idx)}
                 disabled={disabled}
-                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 transition-colors ml-0.5"
+                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 transition-colors ms-0.5"
                 title={t("feather-talk-queue-delete")}
                 aria-label={t("feather-talk-queue-delete")}
               >
@@ -325,7 +325,7 @@ export default function TalkTemplateBuilder({
           </pre>
         </div>
       ) : (
-        <div className="text-[11px] text-muted-foreground italic pl-1">
+        <div className="text-[11px] text-muted-foreground italic ps-1">
           {t("feather-templates-empty")}
         </div>
       )}

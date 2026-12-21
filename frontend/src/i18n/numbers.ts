@@ -66,7 +66,7 @@ const NATIVE_TO_ASCII: Record<string, string> = {
  */
 export function convertDigits(input: string | number | bigint, locale: string): string {
   if (input === null || input === undefined) return "";
-  const base = locale.toLowerCase().split("-")[0];
+  const base = locale.toLowerCase().split(/[-_]/)[0];
   const map = DIGIT_MAPS[base];
   if (!map) return String(input);
   return String(input).replace(/[0-9]/g, (digit) => map[parseInt(digit, 10)]);
@@ -106,7 +106,7 @@ export function formatLocaleNumber(
     numVal = value;
   }
 
-  const base = locale.toLowerCase().split("-")[0];
+  const base = locale.toLowerCase().split(/[-_]/)[0];
   const bcpTag = NUMBERING_SYSTEM_TAGS[base] || locale;
 
   try {
@@ -138,7 +138,7 @@ function toDate(date: Date | string | number): Date {
 }
 
 function dateTag(locale: string): string {
-  return LOCALE_DATE_TAGS[locale.toLowerCase().split("-")[0]] || locale;
+  return LOCALE_DATE_TAGS[locale.toLowerCase().split(/[-_]/)[0]] || locale;
 }
 
 /**

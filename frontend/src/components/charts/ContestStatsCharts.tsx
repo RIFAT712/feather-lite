@@ -120,7 +120,7 @@ export function JuryActivityBars({ jury }: { jury: ContestJuryPerformance[] }) {
           const tip = `${j.username}: ${t("feather-stats-col-accepted")} ${n(j.accepted_count)}, ${t("feather-stats-col-rejected")} ${n(j.rejected_count)}`;
           return (
             <li key={j.username} className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-3 text-xs">
-              <span className="break-words text-foreground">{j.username}</span>
+              <span className="break-words text-foreground"><bdi>{j.username}</bdi></span>
               <div className="flex items-center gap-2" title={tip}>
                 <div className="flex h-3 gap-[2px]" style={{ width: `${(total / maxTotal) * 100}%`, minWidth: "4px" }}>
                   {j.accepted_count > 0 && (
@@ -153,7 +153,7 @@ export function JuryActivityBars({ jury }: { jury: ContestJuryPerformance[] }) {
         <tbody>
           {rows.map((j) => (
             <tr key={j.username}>
-              <td>{j.username}</td>
+              <td><bdi>{j.username}</bdi></td>
               <td className="tabular-nums">{n(j.accepted_count)}</td>
               <td className="tabular-nums">{n(j.rejected_count)}</td>
             </tr>

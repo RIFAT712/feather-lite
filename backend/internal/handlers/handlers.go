@@ -2359,6 +2359,15 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 			if pageInfo == nil || !pageInfo.Exists {
 				return "Page does not exist on " + contest.WikiURL
 			}
+			// Only articles: a talk, user or other page (e.g. "বাৰ্তা:…", the
+			// talk page entered instead of its article on aswiki, 17 Dec 2026)
+			// is not an entry. Read from the wiki, because article titles may
+			// contain colons too ("ছোটা ভীম: কুং ফু ধামাকা").
+			// ponytail: main namespace only; a Commons/Wikisource contest would
+			// need its content namespaces here and a talk title from siteinfo.
+			if pageInfo.Namespace != 0 {
+				return "Not an article: only pages in the main namespace can be submitted"
+			}
 			if contest.RuleNoRedirect && pageInfo.IsRedirect {
 				return "Page is a redirect"
 			}

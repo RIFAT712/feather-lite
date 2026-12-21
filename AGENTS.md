@@ -388,7 +388,8 @@ Afterwards, organizers press "Enqueue missing" in the Talk Queue Monitor to recr
 
 ### P. Submission Rules (`SubmitArticles`)
 * Login required (401). The username in the body only matters for on-behalf submissions, and is normalized with `normalizeWikiUsername` (spaces, first letter upper-case).
-* Validation rules are **independent checks**, never one `else if` chain (the chain used to skip min words/bytes/refs and the per-user limit). Order: exists, redirect, disambiguation, creator, creation window, min words/bytes/refs, duplicate, per-user limit.
+* Validation rules are **independent checks**, never one `else if` chain (the chain used to skip min words/bytes/refs and the per-user limit). Order: exists, main namespace, redirect, disambiguation, creator, creation window, min words/bytes/refs, duplicate, per-user limit.
+* **Main namespace only** (21 Dec 2026): the page's `ns` from the wiki (`PageInfo.Namespace`) must be 0, so a talk, user or draft page is refused ("Not an article"). Never decide by a colon in the title: article titles contain colons. A Commons/Wikisource contest would need its content namespaces added here.
 * An article can be entered in a contest only once. The stored title is MediaWiki's canonical title (`canonicalTitle`). The response keeps the title as submitted, because the UI matches on it.
 * Word/ref counts come from the **current** revision (`FetchPagesBatch` overlays `FetchLatestPageMetrics`). Creator and creation date come from the first revision.
 * Every rejected title is logged as `[Submit] <actor> rejected "<title>" for <submitter> in contest <code>: <reason>`.

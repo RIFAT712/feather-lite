@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"strings"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -36,7 +37,11 @@ func newSubmitFixture(t *testing.T) *submitFixture {
 			return
 		}
 		title := r.URL.Query().Get("titles")
-		_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":7,"title":`+jsonQuote(title)+`,"length":4000,
+		ns := "0"
+		if strings.HasPrefix(title, "বাৰ্তা:") { // aswiki's Talk namespace
+			ns = "1"
+		}
+		_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":7,"ns":`+ns+`,"title":`+jsonQuote(title)+`,"length":4000,
 			"revisions":[{"revid":1,"user":"Someone","timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`",
 			"slots":{"main":{"content":"one two three four five"}}}]}]}}`)
 	}))

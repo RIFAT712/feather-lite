@@ -76,6 +76,7 @@ type UserProfile struct {
 
 type PageInfo struct {
 	Title        string    `json:"title"`
+	Namespace    int       `json:"namespace"` // MediaWiki ns: 0 is an article
 	Exists       bool      `json:"exists"`
 	IsRedirect   bool      `json:"is_redirect"`
 	IsDisambig   bool      `json:"is_disambig"`
@@ -501,6 +502,7 @@ type mwQueryResponse struct {
 	Query struct {
 		Pages []struct {
 			PageID    int            `json:"pageid"`
+			Ns        int            `json:"ns"`
 			Title     string         `json:"title"`
 			Missing   bool           `json:"missing"`
 			Redirect  any            `json:"redirect"`
@@ -663,6 +665,7 @@ func fetchPageRevision(wikiURL, title, rvdir string) (*PageInfo, int64, error) {
 
 	return &PageInfo{
 		Title:        page.Title,
+		Namespace:    page.Ns,
 		Exists:       true,
 		IsRedirect:   isRedirect,
 		IsDisambig:   isDisambig,

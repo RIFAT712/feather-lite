@@ -685,6 +685,13 @@ func (h *Handler) CreateContest(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusBadRequest, "End date cannot be earlier than start date")
 		return
 	}
+	typed := append(append([]string{}, cleanOrganizers...), cleanJuries...)
+	for _, p := range req.ParticipatingWikis {
+		typed = append(typed, p.Juries...)
+	}
+	if h.rejectUnknownWikiUsers(w, typed) {
+		return
+	}
 
 	tx, err := h.db.Begin()
 	if err != nil {
@@ -1269,6 +1276,9 @@ func (h *Handler) UpdateContest(w http.ResponseWriter, r *http.Request) {
 		(status != "active" && status != "ended" && status != "draft") {
 		status = currentStatus
 	}
+	if h.rejectUnknownWikiUsers(w, append(append([]string{}, req.Juries...), req.Organizers...)) {
+		return
+	}
 
 	tx, err := h.db.Begin()
 	if err != nil {
@@ -1542,6 +1552,9 @@ func (h *Handler) CreateSubContest(w http.ResponseWriter, r *http.Request) {
 	subStatus := "active"
 	if parentStatus == "pending_approval" {
 		subStatus = "pending_approval"
+	}
+	if h.rejectUnknownWikiUsers(w, req.Juries) {
+		return
 	}
 
 	tx, err := h.db.Begin()
@@ -2075,6 +2088,55 @@ func normalizeWikiUsername(name string) string {
 	return name
 }
 
+// lookupCentralIDs is mwclient.CentralIDs; tests replace it.
+var lookupCentralIDs = mwclient.CentralIDs
+
+// unknownWikiUsers returns the typed names that have no Feather user yet and
+// no Wikimedia account: a typo ("Duhita Ragini Kalitaঞ", 2 Dec 2026) used to
+// become an empty user, and as a jury or organizer gave the role to nobody.
+// Names already in Feather are not looked up. Call it before a transaction
+// opens: it asks Meta.
+func (h *Handler) unknownWikiUsers(names []string) []string {
+	var check []string
+	seen := map[string]bool{}
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		if n == "" || seen[n] {
+			continue
+		}
+		seen[n] = true
+		var id int64
+		if h.db.QueryRow("SELECT id FROM users WHERE LOWER(wiki_username) = LOWER(?)", n).Scan(&id) == sql.ErrNoRows {
+			check = append(check, n)
+		}
+	}
+	var unknown []string
+	for start := 0; start < len(check); start += 50 {
+		batch := check[start:min(start+50, len(check))]
+		ids, err := lookupCentralIDs(batch)
+		if err != nil {
+			// ponytail: fail open, so a Meta outage never blocks organizers; a typo then slips through as before.
+			log.Printf("[Users] account lookup failed, names not checked: %v", err)
+			return unknown
+		}
+		for _, n := range batch {
+			if _, ok := ids[normalizeWikiUsername(n)]; !ok {
+				unknown = append(unknown, n)
+			}
+		}
+	}
+	return unknown
+}
+
+// rejectUnknownWikiUsers answers 400 naming the first unknown account.
+func (h *Handler) rejectUnknownWikiUsers(w http.ResponseWriter, names []string) bool {
+	if unknown := h.unknownWikiUsers(names); len(unknown) > 0 {
+		jsonError(w, http.StatusBadRequest, fmt.Sprintf("No Wikimedia account is named %q. Check the spelling.", unknown[0]))
+		return true
+	}
+	return false
+}
+
 // execer is satisfied by *sql.DB, *sql.Tx and *database.DB.
 type execer interface {
 	Exec(query string, args ...any) (sql.Result, error)
@@ -2225,6 +2287,9 @@ func (h *Handler) SubmitArticles(w http.ResponseWriter, r *http.Request) {
 	var submitterID int64
 	var currentRole string
 	_ = h.db.QueryRow("SELECT id, role FROM users WHERE wiki_username = ?", submitter).Scan(&submitterID, &currentRole)
+	if submitterID == 0 && h.rejectUnknownWikiUsers(w, []string{submitter}) {
+		return
+	}
 	if submitterID == 0 {
 		role := "participant"
 		if strings.EqualFold(submitter, h.cfg.OwnerUsername) {

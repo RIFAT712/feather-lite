@@ -65,6 +65,11 @@ interface CommunityChatPanelProps {
   contestRoles?: ContestRoleScope;
 }
 
+/** Milliseconds of a chat timestamp; the server's zone-less "YYYY-MM-DD HH:MM:SS" is UTC. */
+function chatMillis(ts: string): number {
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(ts) ? ts : ts.replace(" ", "T") + "Z");
+}
+
 export default function CommunityChatPanel({
   contestCode,
   contestName,
@@ -327,7 +332,7 @@ export default function CommunityChatPanel({
         )}
 
         {/* Messages Stream Container */}
-        <div ref={listRef} className="h-[min(60dvh,520px)] min-h-[260px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3.5 bg-muted/5">
+        <div ref={listRef} className="h-[min(60dvh,520px)] min-h-[260px] overflow-y-auto overflow-x-hidden p-3 sm:p-4 bg-muted/5">
           {isLoadingMessages ? (
             <div className="h-full flex items-center justify-center text-xs text-muted-foreground gap-2">
               <RefreshCw className="h-4 w-4 animate-spin text-primary" />
@@ -343,51 +348,17 @@ export default function CommunityChatPanel({
               </p>
             </div>
           ) : (
-            messages.map((msg) => {
+            messages.map((msg, i) => {
               const isSysopOrJury = msg.user_role === "jury" || msg.user_role === "admin" || msg.user_role === "owner";
-
-              return (
-                <div
-                  key={msg.id}
-                  className={`group flex items-start gap-2.5 text-xs transition-colors rounded-lg p-2 ${
-                    msg.is_deleted ? "bg-muted/40 border border-border/40 opacity-75" : "hover:bg-muted/30"
-                  }`}
-                >
-                  {/* Avatar / Brand Icon */}
-                  <div className="shrink-0 mt-0.5">
-                    <div
-                      className={`h-7 w-7 rounded-full flex items-center justify-center font-bold text-xs border ${
-                        isSysopOrJury
-                          ? "bg-primary/10 text-primary border-primary/25"
-                          : "bg-muted text-foreground/80 border-border"
-                      }`}
-                    >
-                      {msg.username.slice(0, 1).toUpperCase()}
-                    </div>
-                  </div>
-
-                  {/* Message Bubble Body */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <Link
-                        href={`/users/${encodeURIComponent(msg.username)}`}
-                        className="font-semibold text-foreground hover:underline"
-                      >
-                        <bdi>{msg.username}</bdi>
-                      </Link>
-
-                      {msg.is_campaign_chat && (
-                        <Badge variant="outline" className="text-xs px-1 py-0 border-warning/30 text-warning">
-                          {t("feather-chat-badge-campaign")}
-                        </Badge>
-                      )}
-
-                      <span className="text-xs text-muted-foreground ms-auto">
-                        {formatDate(msg.created_at)}
-                      </span>
-
-                      {/* Moderator Action Dropdown */}
-                      {isJuryOrAdmin && (
+              // Like a messaging app: a message right after the same person's
+              // (within 5 minutes) joins their group, without avatar or name.
+              const prev = messages[i - 1];
+              const grouped =
+                !!prev &&
+                prev.username === msg.username &&
+                prev.is_campaign_chat === msg.is_campaign_chat &&
+                chatMillis(msg.created_at) - chatMillis(prev.created_at) < 5 * 60_000;
+              const modMenu = isJuryOrAdmin && (
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             className="sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 transition-opacity p-1.5 sm:p-1 rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
@@ -429,20 +400,72 @@ export default function CommunityChatPanel({
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      )}
-                    </div>
+                      );
+
+              return (
+                <div
+                  key={msg.id}
+                  className={`group flex items-start gap-2.5 text-xs transition-colors rounded-lg px-2 ${grouped ? "py-0.5" : "pt-2 pb-0.5 [&:not(:first-child)]:mt-3"} ${
+                    msg.is_deleted ? "bg-muted/40 border border-border/40 opacity-75" : "hover:bg-muted/30"
+                  }`}
+                >
+                  {/* Avatar on the first message of a group; later ones show the time on hover in its place */}
+                  <div className="shrink-0 w-7">
+                    {grouped ? (
+                      <span className="block pt-0.5 text-center text-[10px] leading-4 tabular-nums text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                        {formatDate(msg.created_at, { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    ) : (
+                      <div
+                        className={`mt-0.5 h-7 w-7 rounded-full flex items-center justify-center font-bold text-xs border ${
+                          isSysopOrJury
+                            ? "bg-primary/10 text-primary border-primary/25"
+                            : "bg-muted text-foreground/80 border-border"
+                        }`}
+                      >
+                        {msg.username.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Message Bubble Body */}
+                  <div className="flex-1 min-w-0">
+                    {!grouped && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link
+                          href={`/users/${encodeURIComponent(msg.username)}`}
+                          className="font-semibold text-foreground hover:underline"
+                        >
+                          <bdi>{msg.username}</bdi>
+                        </Link>
+
+                        {msg.is_campaign_chat && (
+                          <Badge variant="outline" className="text-xs px-1 py-0 border-warning/30 text-warning">
+                            {t("feather-chat-badge-campaign")}
+                          </Badge>
+                        )}
+
+                        <span className="text-xs text-muted-foreground ms-auto">
+                          {formatDate(msg.created_at)}
+                        </span>
+                        {modMenu}
+                      </div>
+                    )}
 
                     {/* Content */}
-                    {msg.is_deleted ? (
-                      <p className="mt-1 text-muted-foreground italic flex items-center gap-1.5 text-xs">
-                        <ShieldAlert className="h-3 w-3 text-muted-foreground shrink-0" />
-                        <span>{t("feather-chat-deleted-msg", msg.deleted_reason || t("feather-chat-deleted-default-reason"))}</span>
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-foreground text-xs leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
-                        {msg.message}
-                      </p>
-                    )}
+                    <div className="flex items-start gap-1.5">
+                      {msg.is_deleted ? (
+                        <p className={`${grouped ? "" : "mt-1 "}flex-1 text-muted-foreground italic flex items-center gap-1.5 text-xs`}>
+                          <ShieldAlert className="h-3 w-3 text-muted-foreground shrink-0" />
+                          <span>{t("feather-chat-deleted-msg", msg.deleted_reason || t("feather-chat-deleted-default-reason"))}</span>
+                        </p>
+                      ) : (
+                        <p className={`${grouped ? "" : "mt-1 "}flex-1 min-w-0 text-foreground text-xs leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap`}>
+                          {msg.message}
+                        </p>
+                      )}
+                      {grouped && modMenu}
+                    </div>
                   </div>
                 </div>
               );

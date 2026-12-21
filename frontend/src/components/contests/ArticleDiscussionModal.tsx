@@ -32,7 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
+import type { ContestRoleScope } from "@/components/users/UserBadge";
 
 interface ArticleDiscussionModalProps {
   isOpen: boolean;
@@ -359,7 +359,6 @@ export default function ArticleDiscussionModal({
                     <span className="font-semibold text-foreground">
                       <bdi>{msg.username}</bdi>
                     </span>
-                    <UserBadge username={msg.username} contestRoles={contestRoles} />
                     {isSenderAuthor && (
                       <span className="text-[9px] bg-muted px-1.5 py-0.2 rounded font-medium">
                         {t("feather-discussion-author")}

@@ -61,7 +61,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import JuryAnalyticsCharts from "@/components/charts/JuryAnalyticsCharts";
-import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
+import type { ContestRoleScope } from "@/components/users/UserBadge";
 
 interface JuryHubClientProps {
   code: string;
@@ -406,7 +406,6 @@ export default function JuryHubClient({
                             >
                               <bdi>{jury.username}</bdi>
                             </Link>
-                            <UserBadge username={jury.username} contestRoles={contestRoles} />
                           </div>
                         </TableCell>
                         <TableCell className="text-end tabular-nums text-xs">{n(jury.assigned)}</TableCell>
@@ -504,7 +503,6 @@ export default function JuryHubClient({
                             >
                               <bdi>{jury.username}</bdi>
                             </Link>
-                            <UserBadge username={jury.username} contestRoles={contestRoles} />
                           </div>
                         </TableCell>
                         <TableCell className="text-end tabular-nums text-xs font-bold text-foreground">

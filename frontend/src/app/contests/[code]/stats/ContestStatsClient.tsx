@@ -16,7 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
+import type { ContestRoleScope } from "@/components/users/UserBadge";
 import MultiCommunityStatsPanel from "@/components/stats/MultiCommunityStatsPanel";
 import { StatusDonut, JuryActivityBars, WordHistogram, SubmissionHeatmap } from "@/components/charts/ContestStatsCharts";
 import { getProjectMeta, getOnwikiPageLink } from "@/lib/wikis";
@@ -943,7 +943,6 @@ export default function ContestStatsClient({
                         className="p-3 flex items-center justify-between gap-2 hover:bg-muted/30 transition-colors text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <UserBadge username={jury} contestRoles={contestRoles} />
                           <span className="font-semibold text-foreground break-words min-w-0">
                             {jury}
                           </span>
@@ -1026,7 +1025,6 @@ export default function ContestStatsClient({
                             >
                               <bdi>{p.username}</bdi>
                             </Link>
-                            <UserBadge username={p.username} contestRoles={contestRoles} />
                           </div>
                           <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
                             <span className="font-bold text-foreground">{t("feather-unit-articles", p.total)}</span>
@@ -1151,7 +1149,6 @@ export default function ContestStatsClient({
                       <span>{t("feather-stats-contest-creator")}:</span>
                       <div className="flex items-center gap-1.5 font-semibold text-foreground">
                         <span>{contest.created_by_username}</span>
-                        <UserBadge username={contest.created_by_username} contestRoles={contestRoles} />
                       </div>
                     </div>
                   )}
@@ -1196,7 +1193,6 @@ export default function ContestStatsClient({
                               </span>
                               <span className="text-xs text-muted-foreground inline-flex items-center gap-1 shrink-0">
                                 <span>{t("feather-stats-by-submitter", art.submitter)}</span>
-                                <UserBadge username={art.submitter} contestRoles={contestRoles} />
                               </span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
@@ -1302,7 +1298,6 @@ export default function ContestStatsClient({
                           >
                             <bdi>{jp.username}</bdi>
                           </Link>
-                          <UserBadge username={jp.username} contestRoles={contestRoles} />
                         </div>
                       </TableCell>
                       <TableCell className="text-end tabular-nums text-xs font-bold text-foreground">
@@ -1367,7 +1362,6 @@ export default function ContestStatsClient({
                       <TableCell className="text-xs font-semibold">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-foreground">{jury}</span>
-                          <UserBadge username={jury} contestRoles={contestRoles} />
                         </div>
                       </TableCell>
                       <TableCell className="text-end tabular-nums text-xs font-bold text-muted-foreground">

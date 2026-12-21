@@ -13,7 +13,6 @@ import { fetchMe, fetchAdminOverview, logout, type UserSession } from "@/lib/api
 import { useI18n } from "@/i18n/I18nContext";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import ThemeToggle from "@/components/layout/ThemeToggle";
-import UserBadge from "@/components/users/UserBadge";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { toast } from "sonner";
 import { loginHref, requestedLang } from "@/lib/langParam";
@@ -76,9 +75,10 @@ export default function Navbar({ initialMe }: { initialMe?: UserSession | null }
   // Keep a ?userlang= the visitor arrived with on the login link (read after
   // mount: the server render has no URL).
   const [reqLang, setReqLang] = useState("");
-  useEffect(() => setReqLang(requestedLang()), [pathname]);
+  const { t, n, locale } = useI18n();
+  // locale: a language picked from the menu drops ?userlang= from the URL.
+  useEffect(() => setReqLang(requestedLang()), [pathname, locale]);
   const queryClient = useQueryClient();
-  const { t, n } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => setMobileMenuOpen(false), [pathname]);
@@ -175,7 +175,6 @@ export default function Navbar({ initialMe }: { initialMe?: UserSession | null }
                 <DropdownMenuContent align="end" className="w-56">
                   <div className="flex items-center gap-2 px-2 py-2">
                     <span className="truncate text-sm font-medium"><bdi>{me.wiki_username}</bdi></span>
-                    <UserBadge username={me.wiki_username} role={me.role} />
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem render={<Link href={profileHref} />} className="gap-2 cursor-pointer">
@@ -256,7 +255,6 @@ export default function Navbar({ initialMe }: { initialMe?: UserSession | null }
               <div className="flex items-center justify-between gap-2">
                 <Link href={profileHref} className="flex min-w-0 items-center gap-2 font-medium hover:text-primary">
                   <span className="truncate"><bdi>{me.wiki_username}</bdi></span>
-                  <UserBadge username={me.wiki_username} role={me.role} />
                 </Link>
                 <Button variant="ghost" size="sm" onClick={handleLogout} className="text-destructive hover:text-destructive">
                   <LogOut aria-hidden="true" />

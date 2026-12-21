@@ -19,7 +19,6 @@ import {
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo } from "@/lib/wikis";
 import { contestPhase, ContestPhase, DateRange, EmptyState, PageHeader, StatusBadge } from "@/components/feather/ui";
-import UserBadge from "@/components/users/UserBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -227,7 +226,7 @@ export default function AdminClient({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                       <span className="break-words">{wikiName(c.wiki_dbname)}</span>
                       <DateRange start={c.start_date} end={c.end_date} tz={c.wiki_tz} />
-                      {c.created_by_username && <UserBadge username={c.created_by_username} />}
+                      {c.created_by_username && <span className="break-words"><bdi>{c.created_by_username}</bdi></span>}
                     </div>
                     {c.description && (
                       <p className="line-clamp-2 max-w-prose text-sm break-words text-muted-foreground">{c.description}</p>
@@ -334,7 +333,7 @@ export default function AdminClient({
                         <StatusBadge phase={phase} />
                       </TableCell>
                       <TableCell className="hidden text-sm md:table-cell">
-                        {c.created_by_username ? <UserBadge username={c.created_by_username} /> : <span className="text-muted-foreground">—</span>}
+                        {c.created_by_username ? <bdi>{c.created_by_username}</bdi> : <span className="text-muted-foreground">—</span>}
                       </TableCell>
                       <TableCell className="hidden text-end text-sm tabular-nums md:table-cell">
                         {t("feather-admin-accepted-of-total", n(c.accepted_articles ?? 0), n(c.total_articles ?? 0))}

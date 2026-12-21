@@ -52,7 +52,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
+import type { ContestRoleScope } from "@/components/users/UserBadge";
 import { toast } from "sonner";
 
 interface CommunityChatPanelProps {
@@ -74,7 +74,7 @@ export default function CommunityChatPanel({
   currentUsername,
   contestRoles,
 }: CommunityChatPanelProps) {
-  const { t, formatDate, n } = useI18n();
+  const { t, formatDate, n, locale } = useI18n();
   const queryClient = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -84,7 +84,7 @@ export default function CommunityChatPanel({
 
   const [messageText, setMessageText] = useState("");
   const [reqLang, setReqLang] = useState(""); // ?userlang= kept on the login link
-  useEffect(() => setReqLang(requestedLang()), []);
+  useEffect(() => setReqLang(requestedLang()), [locale]);
   const [autoModError, setAutoModError] = useState<{
     reason: string;
     action: string;
@@ -375,7 +375,6 @@ export default function CommunityChatPanel({
                       >
                         <bdi>{msg.username}</bdi>
                       </Link>
-                      <UserBadge username={msg.username} role={msg.user_role as any} contestRoles={contestRoles} />
 
                       {msg.is_campaign_chat && (
                         <Badge variant="outline" className="text-xs px-1 py-0 border-warning/30 text-warning">

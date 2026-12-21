@@ -50,7 +50,7 @@ import {
 } from "lucide-react";
 import { UserTagInput } from "@/components/contests/UserTagInput";
 import TalkTemplateBuilder from "@/components/contests/TalkTemplateBuilder";
-import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
+import type { ContestRoleScope } from "@/components/users/UserBadge";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
 import ArticleReviewNote, { ReviewJury, ReviewComment } from "@/components/contests/ArticleReviewNote";
 import StatusText from "@/components/contests/StatusText";
@@ -2071,7 +2071,6 @@ export default function ContestDashboardClient({
                                 >
                                   <bdi>{s.username}</bdi>
                                 </Link>
-                                <UserBadge username={s.username} role={s.role} contestRoles={contestRoles} />
                               </div>
                               <div className="mt-1.5 h-1 w-full max-w-[12rem] rounded-full bg-muted" aria-hidden="true">
                                 <div
@@ -2351,7 +2350,6 @@ export default function ContestDashboardClient({
                                       >
                                         <bdi>{sub.username}</bdi>
                                       </Link>
-                                      <UserBadge username={sub.username} role={sub.role} contestRoles={contestRoles} />
                                     </div>
                                   </TableCell>
                                   <TableCell className="text-end tabular-nums font-semibold text-xs text-foreground">
@@ -2503,7 +2501,6 @@ export default function ContestDashboardClient({
                             <TableCell className="text-xs text-muted-foreground whitespace-normal align-top">
                               <span className="inline-flex items-center gap-1.5 flex-wrap">
                                 <span className="break-words"><bdi>{art.submitter_username}</bdi></span>
-                                <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                               </span>
                             </TableCell>
                             <TableCell className="text-xs align-top">
@@ -2615,7 +2612,6 @@ export default function ContestDashboardClient({
                             </a>
                             <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
                               <span className="break-words">{t("feather-contest-by-user", art.submitter_username)}</span>
-                              <UserBadge username={art.submitter_username} contestRoles={contestRoles} />
                             </div>
                             <ArticleReviewNote reviews={art.reviews} />
                           </div>
@@ -2921,7 +2917,6 @@ export default function ContestDashboardClient({
                                 >
                                   <bdi>{j.username}</bdi>
                                 </Link>
-                                <UserBadge username={j.username} contestRoles={contestRoles} />
                               </div>
                             </TableCell>
                             <TableCell className="text-end font-bold tabular-nums text-xs text-foreground">
@@ -2985,7 +2980,6 @@ export default function ContestDashboardClient({
                               >
                                 {orgName}
                               </Link>
-                              <UserBadge username={orgName} contestRoles={contestRoles} />
                             </div>
                             <div className="text-xs text-muted-foreground">
                               {t("feather-role-organizer")}
@@ -3028,7 +3022,6 @@ export default function ContestDashboardClient({
                             >
                               {juryName}
                             </Link>
-                            <UserBadge username={juryName} contestRoles={contestRoles} />
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {contest.is_umbrella ? t("feather-contest-jury-role-organizer") : t("feather-contest-jury-role-member")}

@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import ArticleDiscussionModal from "@/components/contests/ArticleDiscussionModal";
 import { QueueDoneDrawing } from "@/components/feather/illustrations";
-import UserBadge, { ContestRoleScope } from "@/components/users/UserBadge";
+import type { ContestRoleScope } from "@/components/users/UserBadge";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -2402,7 +2402,7 @@ export default function ReviewQueueClient({
                           <span className="rq-item-meta">
                             {activeTab.id === "others"
                               ? article.reviews?.map((r: any) => r.reviewer).join(", ")
-                              : article.submitted_by}
+                              : <bdi>{article.submitted_by}</bdi>}
                           </span>
                         )}
                       </div>
@@ -2557,8 +2557,7 @@ export default function ReviewQueueClient({
                       </div>
                       <div className="rq-tags">
                         <span className="rq-byline inline-flex items-center gap-1">
-                          <span>{t("feather-review-by-author", currentArticle.submitted_by)}</span>
-                          <UserBadge username={currentArticle.submitted_by} contestRoles={contestRoles} />
+                          <span>{t("feather-review-by-author", `\u2068${currentArticle.submitted_by}\u2069`)}</span>
                         </span>
                         {isOwner && (ownerViewMode === "owner" || (selectedJudge && selectedJudge !== myUsername)) && (
                           <span className="rq-tag rq-tag-view-as inline-flex items-center gap-1">

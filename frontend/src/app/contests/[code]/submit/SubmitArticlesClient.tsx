@@ -747,7 +747,7 @@ export default function SubmitArticlesClient({
             >
               {contest.sub_contests.map((sub) => (
                 <option key={sub.code} value={sub.code}>
-                  <bdi>{sub.name}</bdi> ({sub.wiki_dbname})
+                  {sub.name} ({sub.wiki_dbname})
                 </option>
               ))}
             </select>
@@ -1177,7 +1177,7 @@ export default function SubmitArticlesClient({
                         >
                           {isOk ? (
                             <>
-                              <CheckCircle2 className="h-3 w-3 text-success dark:text-success" />
+                              <Clock className="h-3 w-3 text-warning" />
                               {t("feather-submit-status-submitted")}
                             </>
                           ) : (
@@ -1189,7 +1189,7 @@ export default function SubmitArticlesClient({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {res.error || t("feather-submit-status-submitted")}
+                        {res.error || t("feather-submit-status-awaiting-review")}
                       </TableCell>
                     </TableRow>
                   );

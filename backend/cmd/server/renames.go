@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"log"
 	"time"
 
@@ -46,6 +47,12 @@ func mergeRenamedUsers(db *sql.DB, apply bool) {
 		}
 		for _, name := range batch {
 			if id, ok := central[name]; ok {
+				// A name renamed away and then registered by someone else: the
+				// Feather row may be either person. Leave it for a person.
+				if to, err := mwclient.RenamedTo(name); err == nil && to != "" {
+					log.Printf("[Renames] %q exists (central id %s) but was also renamed to %q once: re-registered name, left for a person to check", name, id, to)
+					continue
+				}
 				// Another row may already hold this id (the person logged in
 				// after Feather began storing ids): then it is the same account.
 				var other string
@@ -89,11 +96,32 @@ func mergeRenamedUsers(db *sql.DB, apply bool) {
 				log.Printf("[Renames] %q was renamed to %q: rename", name, current)
 			}
 			if apply {
-				if _, err := database.RenameUser(db, name, current); err != nil {
+				if _, err := followRename(db, name, current); err != nil {
 					log.Printf("[Renames] %q -> %q FAILED: %v", name, current, err)
 				}
 			}
 		}
 	}
-	log.Printf("[Renames] done: %d central ids stored, %d renamed, %d merged, %d unresolved", ids, renamed, merged, unknown)
+	verb := "would store"
+	if apply {
+		verb = "stored"
+	}
+	log.Printf("[Renames] done: %d central ids %s, %d renames, %d merges, %d unresolved", ids, verb, renamed, merged, unknown)
+}
+
+// followRename applies a wiki rename to the Feather user called oldName,
+// unless that row is a different account: when it has a central id, the
+// new name's account must have the same one.
+func followRename(db *sql.DB, oldName, newName string) (bool, error) {
+	var central sql.NullString
+	if db.QueryRow("SELECT central_id FROM users WHERE wiki_username = ?", oldName).Scan(&central) == nil && central.String != "" {
+		ids, err := mwclient.CentralIDs([]string{newName})
+		if err != nil {
+			return false, err
+		}
+		if ids[newName] != central.String {
+			return false, fmt.Errorf("%q has central id %s but %q has %q: not the same account", oldName, central.String, newName, ids[newName])
+		}
+	}
+	return database.RenameUser(db, oldName, newName)
 }

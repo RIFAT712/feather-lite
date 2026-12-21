@@ -1643,3 +1643,23 @@ func RenamedTo(oldName string) (string, error) {
 	}
 	return res.Query.LogEvents[0].Params.NewUser, nil
 }
+
+// NameOfCentralID returns the current name of the global account with this
+// CentralAuth id, or "" when there is none.
+func NameOfCentralID(centralID string) (string, error) {
+	var res struct {
+		Query struct {
+			GlobalUserInfo struct {
+				Name    string `json:"name"`
+				Missing bool   `json:"missing"`
+			} `json:"globaluserinfo"`
+		} `json:"query"`
+	}
+	if err := metaQuery(url.Values{"meta": {"globaluserinfo"}, "guiid": {centralID}}, &res); err != nil {
+		return "", err
+	}
+	if res.Query.GlobalUserInfo.Missing {
+		return "", nil
+	}
+	return res.Query.GlobalUserInfo.Name, nil
+}

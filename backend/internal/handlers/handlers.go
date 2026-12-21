@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -266,9 +267,30 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == sql.ErrNoRows {
-		err = h.db.QueryRow("SELECT id, wiki_username, role FROM users WHERE wiki_username = ?", profile.Username).Scan(
-			&user.ID, &user.WikiUsername, &user.Role,
+		var rowCentral sql.NullString
+		err = h.db.QueryRow("SELECT id, wiki_username, role, central_id FROM users WHERE wiki_username = ?", profile.Username).Scan(
+			&user.ID, &user.WikiUsername, &user.Role, &rowCentral,
 		)
+		if err == nil && profile.Sub != "" && rowCentral.String != "" && rowCentral.String != profile.Sub {
+			// The row under this name belongs to another account: its owner
+			// was renamed and someone else then registered the old name. Move
+			// that row to its owner's current name; this person is a new user.
+			current, lookupErr := mwclient.NameOfCentralID(rowCentral.String)
+			if lookupErr != nil || current == "" || current == profile.Username {
+				log.Printf("[OAuth] %q is held by central id %s, not %s; current name unknown (%v)", profile.Username, rowCentral.String, profile.Sub, lookupErr)
+				http.Error(w, "This username belongs to another Feather account; please contact the maintainers", http.StatusConflict)
+				return
+			}
+			if _, rErr := database.RenameUser(h.db.DB, profile.Username, current); rErr != nil {
+				log.Printf("[OAuth] Moving %q to %q failed: %v", profile.Username, current, rErr)
+				http.Error(w, "Failed to update renamed user", http.StatusInternalServerError)
+				return
+			}
+			log.Printf("[OAuth] %q (central id %s) was renamed to %q; the name now belongs to central id %s", profile.Username, rowCentral.String, current, profile.Sub)
+			datagen.Bump()
+			user = models.User{}
+			err = sql.ErrNoRows
+		}
 	}
 
 	if err == sql.ErrNoRows {
@@ -5294,6 +5316,25 @@ func jsonResponse(w http.ResponseWriter, status int, data any) {
 
 func jsonError(w http.ResponseWriter, status int, message string) {
 	jsonResponse(w, status, map[string]string{"error": message})
+}
+
+// LiveSession treats a session as logged out when its user no longer exists
+// (merged into another row after a rename, see database.RenameUser) or has
+// been renamed since it was issued: the JWT would otherwise keep writing
+// under a deleted id or the old name. The cookie is cleared; the next login
+// matches the account by its central id.
+func (h *Handler) LiveSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c := auth.GetUser(r.Context()); c != nil {
+			var name string
+			err := h.db.QueryRow("SELECT wiki_username FROM users WHERE id = ?", c.UserID).Scan(&name)
+			if err == sql.ErrNoRows || (err == nil && name != c.WikiUsername) {
+				auth.ClearAuthCookie(w)
+				r = r.WithContext(context.WithValue(r.Context(), auth.UserContextKey, nil))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // HideDeletedContests answers 404 to GET requests for the sub-resources of

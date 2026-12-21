@@ -63,7 +63,7 @@ func main() {
 		// account renames so a renamed user stays one Feather user.
 		lc := livecount.New(db.DB)
 		lc.OnRename = func(oldName, newName string) {
-			renamed, err := database.RenameUser(db.DB, oldName, newName)
+			renamed, err := followRename(db.DB, oldName, newName)
 			switch {
 			case err != nil:
 				log.Printf("[Rename] %q -> %q failed: %v", oldName, newName, err)
@@ -107,6 +107,7 @@ func main() {
 	r.Route("/api", func(api chi.Router) {
 		// Any write invalidates the cached contest aggregates (see aggcache.go).
 		api.Use(handlers.InvalidateOnWrite)
+		api.Use(h.LiveSession)
 		api.Use(h.HideDeletedContests)
 		api.Get("/me", h.GetMe)
 		api.Get("/overview", h.GetOverview)

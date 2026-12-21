@@ -349,7 +349,7 @@ func TestGlobalRenameEventCallsOnRenameOnce(t *testing.T) {
 
 	var meta, local event
 	_ = json.Unmarshal([]byte(`{"type":"log","namespace":-1,"title":"Special:CentralAuth/New Name","server_url":"https://meta.wikimedia.org",
-		"log_type":"gblrename","log_action":"rename","log_params":{"olduser":"Old Name","newuser":"New Name","movepages":"","suppressredirects":""}}`), &meta)
+		"log_type":"gblrename","log_action":"rename","log_params":{"olduser":"Old Name","newuser":"New Name","movepages":true,"suppressredirects":false}}`), &meta)
 	_ = json.Unmarshal([]byte(`{"type":"log","namespace":2,"title":"User:Old Name","server_url":"https://bn.wikipedia.org",
 		"log_type":"renameuser","log_action":"renameuser","log_params":{"olduser":"Old Name","newuser":"New Name","edits":3}}`), &local)
 	w.handle(meta, time.Now())

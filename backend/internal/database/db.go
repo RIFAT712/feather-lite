@@ -301,6 +301,16 @@ func Connect(cfg *config.Config) (*DB, error) {
 		_, _ = db.Exec("INSERT INTO schema_migrations (id) VALUES ('cleanup_legacy_owner_juries_v3');")
 	}
 
+	// One-time migration: turn review notes, comments and re-review
+	// requests that older builds Go-escaped (\" and \n) back into the
+	// text as written.
+	var unescapeApplied int
+	_ = db.QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE id = 'unescape_go_quoted_notes_v1'").Scan(&unescapeApplied)
+	if unescapeApplied == 0 {
+		unescapeGoQuotedNotes(db)
+		_, _ = db.Exec("INSERT INTO schema_migrations (id) VALUES ('unescape_go_quoted_notes_v1');")
+	}
+
 	// Background periodic WAL checkpoint to keep NFS storage clean and prevent malformed disk image errors
 	if cfg.DBType != "mysql" {
 		go func() {

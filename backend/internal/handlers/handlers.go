@@ -2927,7 +2927,7 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 		if reReviewRequested == 1 {
 			var reReviewSysMsg string
 			if strings.TrimSpace(req.Comment) != "" {
-				reReviewSysMsg = fmt.Sprintf("%s completed the re-review and marked the article as %s: %q", reviewer, strings.Title(req.Status), req.Comment)
+				reReviewSysMsg = fmt.Sprintf("%s completed the re-review and marked the article as %s: %s", reviewer, strings.Title(req.Status), quoteNote(req.Comment))
 			} else {
 				reReviewSysMsg = fmt.Sprintf("%s completed the re-review and marked the article as %s.", reviewer, strings.Title(req.Status))
 			}
@@ -2965,7 +2965,7 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 			)
 			var sysComment string
 			if strings.TrimSpace(req.Comment) != "" {
-				sysComment = fmt.Sprintf("%s reviewed and marked this article as Rejected: %q", reviewer, req.Comment)
+				sysComment = fmt.Sprintf("%s reviewed and marked this article as Rejected: %s", reviewer, quoteNote(req.Comment))
 			} else {
 				sysComment = fmt.Sprintf("%s reviewed and marked this article as Rejected.", reviewer)
 			}
@@ -2985,7 +2985,7 @@ func (h *Handler) ReviewArticle(w http.ResponseWriter, r *http.Request) {
 			)
 			sysComment := fmt.Sprintf("%s reviewed and marked this article as Accepted.", reviewer)
 			if strings.TrimSpace(req.Comment) != "" {
-				sysComment = fmt.Sprintf("%s reviewed and marked this article as Accepted: %q", reviewer, req.Comment)
+				sysComment = fmt.Sprintf("%s reviewed and marked this article as Accepted: %s", reviewer, quoteNote(req.Comment))
 			}
 			_, _ = h.db.Exec(`
 				INSERT INTO article_messages (article_id, user_id, message, is_system, created_at)

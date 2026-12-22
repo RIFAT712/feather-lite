@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import {
@@ -334,7 +334,7 @@ export default function ReviewQueueClient({
 
   const [previewSrcdoc, setPreviewSrcdoc] = useState("");
 
-  const commentBoxRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const commentBoxRef = useRef<HTMLTextAreaElement>(null);
   const previewRequestIdRef = useRef(0);
   // Parsed articles by "<wiki>::<title>". The theme is applied when the srcdoc is built,
   // so switching light/dark never refetches. Prefetched entries make the next article instant.
@@ -1460,6 +1460,22 @@ export default function ReviewQueueClient({
       setIsUndoing(false);
     }
   };
+
+  // The note box grows with its text (up to the CSS max-height, then it
+  // scrolls), and shrinks back when the note is cleared.
+  const fitCommentBox = useCallback(() => {
+    const el = commentBoxRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, []);
+  useLayoutEffect(() => {
+    fitCommentBox();
+  }, [comment, currentArticle?.article_id, fitCommentBox]);
+  useEffect(() => {
+    window.addEventListener("resize", fitCommentBox);
+    return () => window.removeEventListener("resize", fitCommentBox);
+  }, [fitCommentBox]);
 
   // Typing a reason also keeps it on the device, so a reload or a lost connection doesn't lose it.
   const updateComment = (value: string) => {
@@ -2889,11 +2905,12 @@ export default function ReviewQueueClient({
                     )}
                     <div className="rq-decision-form">
                       <div className="rq-input-wrapper relative flex-1 min-w-0">
-                        <MessageSquare className="h-4 w-4 text-muted-foreground/60 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          ref={commentBoxRef as any}
-                          type="text"
-                          className="rq-input ps-9"
+                        <MessageSquare className="rq-note-icon h-4 w-4 text-muted-foreground/60 pointer-events-none" />
+                        {/* Multi-line: Enter starts a new line, and the box grows with the note. */}
+                        <textarea
+                          ref={commentBoxRef}
+                          rows={1}
+                          className="rq-input rq-note-input"
                           value={comment}
                           onChange={(e) => updateComment(e.target.value)}
                           disabled={isSubmitting || isLockedByOther || isSelfArticle}

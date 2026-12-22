@@ -1127,15 +1127,15 @@
 
 /* Presets open from inside the note box; the note's width never depends on them. */
 .rq-presets-btn {
-  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  position: absolute; inset-inline-end: 4px; top: 4px;
   display: inline-flex; align-items: center; gap: 4px;
-  height: calc(100% - 8px); padding: 0 8px; border: 0; border-radius: calc(var(--radius) - 2px);
+  height: calc(var(--rq-note-h, 32px) - 8px); padding: 0 8px; border: 0; border-radius: calc(var(--radius) - 2px);
   background: var(--rq-surface-alt); color: var(--rq-text-muted); font-size: .75rem; font-weight: 500;
   white-space: nowrap; cursor: pointer;
 }
 .rq-presets-btn:hover:not(:disabled) { color: var(--rq-text); background: var(--rq-surface-hover); }
 .rq-presets-btn:disabled { opacity: .5; cursor: default; }
-.rq-input-wrapper:has(.rq-presets-btn) .rq-input { padding-right: 112px; }
+.rq-input-wrapper:has(.rq-presets-btn) .rq-input.rq-note-input { padding-inline-end: 112px; }
 @media (max-width: 768px) {
   .rq-queue-btn { height: 40px; }
   .rq-actions-wrapper .rq-btn, .rq-actions-wrapper .rq-btn-ghost { min-height: 48px; }
@@ -1219,4 +1219,37 @@
   .rq-queue-panel.is-overlay.is-collapsed { translate: -12px 0; opacity: 0; }
   .rq-scrim { transition: opacity 200ms var(--ease-out); }
   @starting-style { .rq-scrim { opacity: 0; } }
+}
+
+/* --- NOTE BOX ---
+   A textarea that starts one line tall and grows with the note (the
+   height is set from scrollHeight in ReviewQueueClient), up to
+   max-height, then scrolls. --rq-note-h is the one-line height; the
+   icon and the Presets button stay on that first line as it grows.
+   Logical padding keeps the text clear of the icon (start) and the
+   Presets button (end) in both LTR and RTL. */
+.rq-input-wrapper { --rq-note-h: 32px; }
+.rq-input.rq-note-input {
+  display: block;
+  height: var(--rq-note-h);
+  min-height: var(--rq-note-h);
+  max-height: 160px;
+  overflow-y: auto;
+  padding-block: calc((var(--rq-note-h) - 2px - 1lh) / 2);
+  padding-inline-start: 36px;
+  padding-inline-end: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rq-note-icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: calc((var(--rq-note-h) - 16px) / 2);
+}
+@media (max-width: 1024px) {
+  .rq-input-wrapper { --rq-note-h: 48px; }
+}
+@media (max-width: 768px) {
+  .rq-input-wrapper { --rq-note-h: 40px; }
+  .rq-input.rq-note-input { padding-inline-start: 34px; }
 }

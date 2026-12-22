@@ -169,7 +169,7 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 			&articleID,
 			"article_message",
 			fmt.Sprintf("New comment on '%s'", title),
-			fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
+			fmt.Sprintf("%s commented: %s", currentUser.WikiUsername, quoteNote(snippet)),
 			commentLink,
 		)
 	} else if isSubmitter {
@@ -188,7 +188,7 @@ func (h *Handler) PostArticleMessage(w http.ResponseWriter, r *http.Request) {
 				&articleID,
 				"article_message",
 				fmt.Sprintf("Comment from submitter on '%s'", title),
-				fmt.Sprintf("%s commented: %q", currentUser.WikiUsername, snippet),
+				fmt.Sprintf("%s commented: %s", currentUser.WikiUsername, quoteNote(snippet)),
 				juryLink,
 			)
 		}
@@ -304,7 +304,7 @@ func (h *Handler) RequestArticleReReview(w http.ResponseWriter, r *http.Request)
 	if newWordCount != currentWordCount || newByteCount != currentByteCount {
 		metricsDiff = fmt.Sprintf(" (Refreshed metrics: %d words, %d bytes)", newWordCount, newByteCount)
 	}
-	sysMsg := fmt.Sprintf("%s requested a re-review: %q%s", currentUser.WikiUsername, note, metricsDiff)
+	sysMsg := fmt.Sprintf("%s requested a re-review: %s%s", currentUser.WikiUsername, quoteNote(note), metricsDiff)
 	_, _ = h.db.Exec(`
 		INSERT INTO article_messages (article_id, user_id, message, is_system, created_at)
 		VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)

@@ -336,7 +336,7 @@ export default function ArticleDiscussionModal({
                     <span className="font-semibold text-foreground">
                       <bdi>{msg.username}</bdi>:
                     </span>
-                    <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{msg.message}</span>
+                    <span className="flex-1 min-w-0 break-words whitespace-pre-line [overflow-wrap:anywhere]">{msg.message}</span>
                     <span className="text-[10px] opacity-70 shrink-0">
                       {formatDate(msg.created_at, {
                         hour: "2-digit",

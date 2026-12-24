@@ -1087,7 +1087,7 @@
 	"feather-review-status-skipped": "এড়িয়ে যাওয়া",
 	"feather-review-shortcut-error-reserved": "একটি অক্ষর, সংখ্যা, Enter বা Space বেছে নিন। Esc, Tab, / এবং ? সংরক্ষিত।",
 	"feather-review-shortcut-error-clash": "“$1” ইতোমধ্যে $2-এর জন্য ব্যবহৃত হচ্ছে।",
-	"feather-stats-starts-in": "{{PLURAL:$1|দিন}} পর শুরু হবে",
+	"feather-stats-starts-in": "$1 {{PLURAL:$1|দিন}} পর শুরু হবে",
 	"feather-stats-days-remaining": "আর $1 দিন বাকি",
 	"feather-stats-concluded": "প্রতিযোগিতা শেষ",
 	"feather-stats-refresh": "হালনাগাদ করুন",

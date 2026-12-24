@@ -9,7 +9,11 @@ const __dirname = path.dirname(__filename);
 const i18nDir = path.resolve(__dirname, "../src/i18n");
 const manifestPath = path.resolve(i18nDir, "manifest.generated.json");
 
+// Languages Intl.DisplayNames has no own name for ("skr (Arabic)").
+const NAMES = { "skr-arab": "سرائیکی" };
+
 function getLanguageName(code) {
+  if (NAMES[code]) return NAMES[code];
   try {
     const dn = new Intl.DisplayNames([code], { type: "language" });
     const name = dn.of(code);

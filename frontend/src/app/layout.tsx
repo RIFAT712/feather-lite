@@ -5,7 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { getServerMe } from "@/lib/server-api";
 import { getServerLocale, getServerMessages } from "@/i18n/server";
-import { getLocaleDirection } from "@/i18n/rtl";
+import { getLocaleDirection, RTL_LOCALES } from "@/i18n/rtl";
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://feather.toolforge.org";
 
@@ -149,7 +149,7 @@ export default async function RootLayout({
               try {
                 var q = new URLSearchParams(location.search);
                 var saved = q.get("userlang") || q.get("uselang") || localStorage.getItem("feather_lang");
-                var rtlLangs = ["ar","arc","bcc","bgn","bqi","ckb","dv","fa","glk","he","khw","ks","mzn","pnb","ps","sd","sdh","ug","ur","yi"];
+                var rtlLangs = ${JSON.stringify([...RTL_LOCALES])};
                 if (saved) {
                   document.documentElement.lang = saved;
                   document.documentElement.dir = rtlLangs.indexOf(saved.toLowerCase().split('-')[0]) !== -1 ? "rtl" : "ltr";

@@ -22,6 +22,7 @@ export const RTL_LOCALES = new Set([
   "ps",  // Pashto (پښتو)
   "sd",  // Sindhi (سنڌي)
   "sdh", // Southern Kurdish
+  "skr", // Saraiki (سرائیکی)
   "ug",  // Uyghur (ئۇيغۇرچە)
   "ur",  // Urdu (اردو)
   "yi",  // Yiddish (ייִדיש)

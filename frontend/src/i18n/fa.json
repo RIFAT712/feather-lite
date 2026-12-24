@@ -3,6 +3,7 @@
 		"last_updated": "2026-11-18",
 		"authors": [
 			"Feather Team",
+			"LProfo",
 			"Wikimedia Translators"
 		]
 	},
@@ -78,7 +79,7 @@
 	"feather-create-sec-wiki": "Target Wiki & Timeframe",
 	"feather-create-wiki-preset": "Target Wiki Preset",
 	"feather-create-wiki-url-label": "Wiki URL",
-	"feather-create-wiki-dbname-label": "Database Name",
+	"feather-create-wiki-dbname-label": "نام پایگاه‌داده",
 	"feather-create-wiki-tz-label": "Timezone",
 	"feather-create-start-date": "Start Date & Time",
 	"feather-create-end-date": "End Date & Time",
@@ -206,6 +207,7 @@
 	"feather-submit-detected-count": "$1 titles detected",
 	"feather-submit-btn": "Submit $1 Articles",
 	"feather-submit-submitting": "Submitting...",
+	"feather-submit-success": "Submitted $1 articles successfully!",
 	"feather-home-search-placeholder": "Search...",
 	"feather-home-filter-all": "همه",
 	"feather-home-filter-active": "فعال",
@@ -546,5 +548,7 @@
 	"feather-contest-back-to-contest": "بازگشت به مسابقه",
 	"feather-contest-back-to-all": "بازگشت به همه مسابقات",
 	"feather-contest-settings-rule-mainspace-hint": "مقاله‌های ارسالی باید به فضای نام اصلی مقاله‌ها (۰) تعلق داشته باشند.",
-	"feather-nav-profile": "پروفایل"
+	"feather-stats-min-words": "کمینهٔ واژگان",
+	"feather-nav-profile": "پروفایل",
+	"feather-admin-col-wiki": "ویکی"
 }

@@ -3,6 +3,7 @@
 		"last_updated": "2026-11-18",
 		"authors": [
 			"Feather Team",
+			"Micharalo",
 			"Wikimedia Translators"
 		]
 	},
@@ -206,6 +207,7 @@
 	"feather-submit-detected-count": "$1 titles detected",
 	"feather-submit-btn": "Submit $1 Articles",
 	"feather-submit-submitting": "Submitting...",
+	"feather-submit-success": "Submitted $1 articles successfully!",
 	"feather-home-search-placeholder": "Search...",
 	"feather-home-filter-all": "الكل",
 	"feather-home-filter-active": "النشطة",
@@ -553,5 +555,10 @@
 	"feather-contest-back-to-contest": "العودة إلى المسابقة",
 	"feather-contest-back-to-all": "العودة إلى جميع المسابقات",
 	"feather-contest-settings-rule-mainspace-hint": "يجب أن تنتمي المقالات المقدمة إلى نطاق المقالات الرئيسي (0).",
-	"feather-nav-profile": "الملف الشخصي"
+	"feather-chat-reply": "رد",
+	"feather-chat-replying-to": "رد على $1",
+	"feather-chat-edit": "تعديل رسالة",
+	"feather-chat-edit-cancel": "إلغاء",
+	"feather-nav-profile": "الملف الشخصي",
+	"feather-admin-col-wiki": "ويكي"
 }

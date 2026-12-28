@@ -251,6 +251,7 @@
 	"feather-contest-tab-submissions": "All Submissions",
 	"feather-contest-tab-rules": "قوانین مسابقه",
 	"feather-contest-tab-juries": "هیئت داوران",
+	"feather-stats-zoom-reset": "بازنشانی بزرگ‌نمایی",
 	"feather-contest-export-wikitext": "Export Wikitext",
 	"feather-contest-export-wikitext-title": "Export Standings to Wikitext",
 	"feather-contest-export-wikitext-desc": "Copy this MediaWiki table syntax and paste it directly onto the on-wiki contest page or talk page.",
@@ -411,6 +412,7 @@
 	"feather-campaign-detach-btn": "Detach from Campaign",
 	"feather-campaign-detach-confirm": "Are you sure you want to detach this community from the campaign?",
 	"feather-campaign-detach-success": "Community edition detached successfully.",
+	"feather-campaign-min-words-local": "کمینهٔ واژگان (محلی)",
 	"feather-contest-tab-settings": "Settings",
 	"feather-contest-settings-title": "Contest & Campaign Settings",
 	"feather-contest-settings-desc": "Configure metadata, dates, validation criteria, automated talk page notices, and jury access.",
@@ -540,6 +542,7 @@
 	"feather-jury-no-members": "No jury members registered for this contest.",
 	"feather-jury-no-decisions": "No jury decisions recorded yet.",
 	"feather-jury-rebalance-success": "Reassigned $1 articles fairly across juries.",
+	"feather-jury-export-title": "برون‌بری گزارش",
 	"feather-nav-language-select": "انتخاب زبان",
 	"feather-nav-language-heading": "زبان واسط کاربری",
 	"feather-review-access-restricted-title": "بازبینی داوری محدود است",
@@ -549,6 +552,9 @@
 	"feather-contest-back-to-all": "بازگشت به همه مسابقات",
 	"feather-contest-settings-rule-mainspace-hint": "مقاله‌های ارسالی باید به فضای نام اصلی مقاله‌ها (۰) تعلق داشته باشند.",
 	"feather-stats-min-words": "کمینهٔ واژگان",
+	"feather-stats-min-bytes": "کمینهٔ بایت",
+	"feather-stats-min-refs": "کمینهٔ ارجاع‌ها",
 	"feather-nav-profile": "پروفایل",
-	"feather-admin-col-wiki": "ویکی"
+	"feather-admin-col-wiki": "ویکی",
+	"feather-stats-chart-words-min": "کمینه: $1 واژه"
 }

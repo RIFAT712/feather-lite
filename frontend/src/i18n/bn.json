@@ -72,6 +72,7 @@
 	"feather-contest-action-review": "বিচার করুন",
 	"feather-contest-action-standings": "অবস্থান তালিকা",
 	"feather-contest-days-left": "$1 দিন বাকি",
+	"feather-contest-time-left": "$1 বাকি",
 	"feather-card-judged": "$1% মূল্যায়িত",
 	"feather-card-min-refs": "ন্যূনতম $1টি তথ্যসূত্র",
 	"feather-card-max-per-user": "প্রতিজন সর্বোচ্চ $1টি",

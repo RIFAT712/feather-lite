@@ -72,6 +72,7 @@
     "feather-contest-action-review": "Judge",
     "feather-contest-action-standings": "Standings",
     "feather-contest-days-left": "$1 days left",
+    "feather-contest-time-left": "$1 left",
     "feather-card-judged": "$1% judged",
     "feather-card-min-refs": "Min $1 refs",
     "feather-card-max-per-user": "Up to $1 per person",

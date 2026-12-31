@@ -2,12 +2,13 @@
 
 // Home page contest entries, one shape per phase: a large card for running
 // contests, a compact card for upcoming ones, and a one-line row for ended ones.
-import type * as React from "react";
+import * as React from "react";
 import Link from "next/link";
 import { CheckCircle2, FileText, Globe, Hourglass, Send, ShieldCheck, Trophy } from "lucide-react";
 import type { Contest } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nContext";
 import { getProjectMeta, getWikiInfo } from "@/lib/wikis";
+import { lastDayTimer } from "@/lib/time";
 import { buttonVariants } from "@/components/ui/button";
 import { MetaWikiLogoIcon } from "@/components/icons/CodexIcons";
 import { LiveDot } from "@/components/feather/ui";
@@ -33,6 +34,21 @@ export function contestTimeline(c: Contest, now = Date.now()) {
     daysToStart: Math.ceil(Math.max(0, start - now) / DAY),
     hoursToStart: Math.floor(Math.max(0, start - now) / 3_600_000),
   };
+}
+
+/** The page's clock when it has one; otherwise the card ticks by itself: every second in the
+ *  contest's last 24 hours, every minute before that, not at all once it has ended. */
+function useCardClock(end: string, now?: number) {
+  const [own, setOwn] = React.useState(() => Date.now());
+  const clock = now ?? own;
+  const ended = new Date(end).getTime() <= clock;
+  const every = now != null || ended ? 0 : lastDayTimer(end, clock) ? 1000 : 60_000;
+  React.useEffect(() => {
+    if (!every) return;
+    const id = setInterval(() => setOwn(Date.now()), every);
+    return () => clearInterval(id);
+  }, [every]);
+  return clock;
 }
 
 /** Project logo, name and language: the wiki a contest runs on. */
@@ -104,12 +120,14 @@ export function RuleChips({ c }: { c: Contest }) {
 /** Large card: a contest people can take part in right now. Campaign pages also use it
  *  for their community editions in every phase (AGENTS.md 5.H: one card, 1:1). */
 export function RunningCard({ c, username, now, extra }: { c: Contest; username?: string; now?: number; extra?: React.ReactNode }) {
-  const { t, n, locale } = useI18n();
+  const { t, n, locale, convertDigits } = useI18n();
   const { range, short } = useDates(c);
-  const time = contestTimeline(c, now);
+  const clock = useCardClock(c.end_date, now);
+  const time = contestTimeline(c, clock);
   const isJury = !!username && (c.juries || []).includes(username);
   const running = time.phase === "running";
   const urgent = running && time.daysLeft <= 3;
+  const timer = running ? lastDayTimer(c.end_date, clock) : null;
   const pill =
     time.phase === "ended"
       ? { text: t("feather-contest-status-ended"), tone: "bg-muted text-muted-foreground ring-border", live: false }
@@ -117,7 +135,7 @@ export function RunningCard({ c, username, now, extra }: { c: Contest; username?
       ? { text: t(c.status === "draft" ? "feather-contest-status-draft" : "feather-contest-status-pending-approval"), tone: "bg-warning/10 text-warning ring-warning/25", live: false }
       : time.phase === "upcoming"
       ? { text: time.daysToStart <= 1 ? t("feather-contest-starts-in-today") : t("feather-contest-starts-in-days", n(time.daysToStart)), tone: "bg-info/10 text-info ring-info/25", live: false }
-      : { text: time.daysLeft <= 0 ? t("feather-contest-today-end") : t("feather-contest-days-left", n(time.daysLeft)), tone: urgent ? "bg-warning/10 text-warning ring-warning/25" : "bg-success/10 text-success ring-success/25", live: true };
+      : { text: timer ? t("feather-contest-time-left", convertDigits(timer)) : t("feather-contest-days-left", n(time.daysLeft)), tone: urgent ? "bg-warning/10 text-warning ring-warning/25" : "bg-success/10 text-success ring-success/25", live: true };
 
   const total = c.total_articles || 0;
   const accepted = c.accepted_articles || 0;
@@ -175,7 +193,8 @@ export function RunningCard({ c, username, now, extra }: { c: Contest; username?
         </div>
         <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${pill.tone}`}>
           <LiveDot live={pill.live} />
-          {pill.text}
+          {/* The home page has no server clock: the seconds may differ for one tick. */}
+          <span role={timer ? "timer" : undefined} className="tabular-nums" suppressHydrationWarning>{pill.text}</span>
         </span>
       </div>
 

@@ -14,7 +14,7 @@ import { cn } from "cn";
 import { useI18n } from "@/i18n/I18nContext";
 import { approveContest, type Contest, type UserSession } from "@/lib/api";
 import { getProjectMeta, getWikiInfo, getOnwikiPageLink } from "@/lib/wikis";
-import { getTimeRemaining } from "@/lib/time";
+import { getTimeRemaining, lastDayTimer } from "@/lib/time";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge, DateRange, contestPhase } from "@/components/feather/ui";
 import { RuleChips } from "@/components/home/ContestCard";
@@ -69,7 +69,7 @@ export default function ContestShell({
   menu?: React.ReactNode; // extra actions after Share (e.g. Export on the dashboard)
   children: React.ReactNode;
 }) {
-  const { t, n, locale } = useI18n();
+  const { t, n, locale, convertDigits } = useI18n();
   const queryClient = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -81,8 +81,11 @@ export default function ContestShell({
   const umbrella = Boolean(contest.is_umbrella);
   const open = phase === "active" || phase === "upcoming";
 
-  const timeText =
-    phase === "active"
+  // The last 24 hours count down by the second (the dashboard ticks `now`).
+  const timer = phase === "active" ? lastDayTimer(contest.end_date, clock) : null;
+  const timeText = timer
+    ? t("feather-contest-time-left", convertDigits(timer))
+    : phase === "active"
       ? t("feather-contest-days-left", n(time.diffDays))
       : phase === "upcoming"
       ? time.diffDays > 1
@@ -175,7 +178,11 @@ export default function ContestShell({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
             <span className="flex items-center gap-2">
               <StatusBadge phase={phase} />
-              {timeText && <span className="font-medium text-foreground">{timeText}</span>}
+              {timeText && (
+                <span role={timer ? "timer" : undefined} className={cn("font-medium tabular-nums", timer ? "text-warning" : "text-foreground")}>
+                  {timeText}
+                </span>
+              )}
             </span>
             <DateRange start={contest.start_date} end={contest.end_date} tz={contest.wiki_tz || "UTC"} />
             {wikiHref ? (

@@ -276,5 +276,15 @@ export function getTimeRemaining(
   return { percent, diffDays, hours, diffMs, isEnded: false, notStarted: false };
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "05:12:33" to the end during a contest's last 24 hours, otherwise null (show days instead). */
+export function lastDayTimer(endDateStr: string, now: number): string | null {
+  const left = new Date(endDateStr).getTime() - now;
+  if (!(left > 0 && left <= DAY_MS)) return null;
+  const s = Math.floor(left / 1000);
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, "0")).join(":");
+}
+
 
 

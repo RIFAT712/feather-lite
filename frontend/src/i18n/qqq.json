@@ -72,6 +72,7 @@
 	"feather-contest-action-review": "Button label (a verb) that opens the jury review console, where juries judge the contest's submissions.",
 	"feather-contest-action-standings": "Action button to view contest standings.",
 	"feather-contest-days-left": "Badge showing days remaining in contest. $1 is number of days.",
+	"feather-contest-time-left": "Countdown in the last 24 hours of a contest, updated every second. $1 is the time left as hours:minutes:seconds, e.g. 05:12:33.",
 	"feather-card-judged": "Contest card: share of submitted articles the juries have already judged. $1 is a percentage number.",
 	"feather-card-min-refs": "Contest card rule chip: articles need at least this many references. $1 is the number.",
 	"feather-card-max-per-user": "Contest card rule chip: the most articles one participant may submit. $1 is the number.",
